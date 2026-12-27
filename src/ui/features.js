@@ -73,31 +73,44 @@ function ideaData() {
     障碍: m.pain,
     现有替代: m.old,
     已有设计: m.name + ' · ' + m.plan,
-    参考案例: m.a.brand + ' · ' + m.a.product,
-    创新方法: m.a.tag,
-    案例做法: m.a.way,
+    参考案例: m.methods.map((x) => x.brand + ' · ' + x.product).join(' / '),
+    创新方法: methodLine(m.methods),
+    案例做法: m.methods.map((x) => x.id + ' ' + x.way).join(' / '),
     用户观察: linkName(temp) ? '' : approvedSignal(brief),
     销售渠道: m.channel,
     ...innovationBasis(),
   }
 }
 function ideaKey() {
-  return JSON.stringify([active, choice, temp.review, temp.originStudy, ideaData()])
+  return JSON.stringify([
+    active,
+    choice,
+    temp.review,
+    temp.originStudy,
+    temp.comparison,
+    linkName(temp)?.rev,
+    priorStudy(temp)?.rev,
+    ideaData(),
+  ])
 }
 function innovationUI() {
   const id = ideaKey(),
     a = ideaResult?.id === id ? ideaResult : null
-  return `<section class="modelRead" id="ideaRead"><div class="sline">${routeChip('idea')}<button type="button" id="runIdea" class="outlined" ${ideaWork ? 'disabled' : ''}>${ideaWork ? '推演中…' : a ? '换一个方向' : 'AI 推演新版'}</button></div>
+  return `<section class="modelRead" id="ideaRead"><div class="sline">${routeChip('idea')}<button type="button" id="runIdea" class="outlined" ${ideaWork ? 'disabled' : ''}>${ideaWork ? '推演中…' : a ? '换一个方向' : temp.layers ? 'AI 融合推演' : 'AI 推演新版'}</button></div>
  ${a?.error ? `<p>${safe(a.error)}</p>` : a ? `<small>待验证 · ${safe(a.model)}</small>${aiParagraphs(a, ideaLabels)}<button type="button" class="primary" id="useIdea">采用为新版</button>` : ''}</section>`
 }
 async function generateIdea() {
   if (ideaWork) return
+  if (temp.layers && currentNeed().stage === 'pause') return toast('请先核对需求依据')
   const ctx = ideaData(),
     id = ideaKey()
   ideaWork = id
   renderIdea()
   try {
-    const result = await textRun('idea', '/innovate', { ctx })
+    const layers = temp.layers?.map(id => ({ id, action: layerAction(brief, id) }))
+    const result = await textRun('idea', '/innovate', { ctx, layers })
+    if (ideaKey() !== id) return
+    if (temp.layers) result.texts[3] = mixTrial(temp.base, brief, [choice, ...temp.layers])
     ideaResult = { ...result, id }
   } catch (e) {
     ideaResult = { error: tellError(e), id }
@@ -114,11 +127,13 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'jumpMarket') $('marketRead')?.scrollIntoView({ block: 'center' })
   if (e.target.id === 'runIdea') generateIdea()
   if (e.target.id === 'useIdea' && ideaResult?.id === ideaKey()) {
+    if (temp.layers && currentNeed().stage === 'pause') return toast('请先核对需求依据')
     const [name, opp, plan, trial] = ideaResult.texts,
       goal = model(brief, choice, temp).goal
     savePlan()
     if (!storageOK) return
     temp = {
+      ...(temp.layers ? { layers: temp.layers, base: temp.base, screening: currentNeed().label } : {}),
       name,
       opp,
       plan,
@@ -140,6 +155,7 @@ const sampleScene = '__SCENE__'
 function sampleFor(p) {
   if (
     demo &&
+    !temp.layers &&
     !temp.plan &&
     !temp.name &&
     choice === '10A' &&
@@ -154,6 +170,7 @@ function sampleFor(p) {
     p.label === '挂耳分水桥' &&
     p.sub === '挂耳咖啡   /   DRIP COFFEE' &&
     p.series === 'S E R I E S   /   01'
-  ) return { image: sampleScene, name: '匀滴', file: '匀滴-茶水间场景图.webp' }
+  )
+    return { image: sampleScene, name: '匀滴', file: '匀滴-茶水间场景图.webp' }
   return null
 }

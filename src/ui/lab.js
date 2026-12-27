@@ -72,6 +72,11 @@ const projectShelf = recordStore(labKey, (z) => {
     throw Error()
   if (
     isHot(byid.get(z.choice)) ||
+    (z.temp.layers != null &&
+      (!Array.isArray(z.temp.layers) ||
+        !validSet([z.choice, ...z.temp.layers]) ||
+        !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
+    (z.temp.comparison != null && (!z.temp.layers || !compareResult(z.temp.comparison))) ||
     !Number.isInteger(b.focus) ||
     b.focus < -1 ||
     b.focus >= needs.length ||
@@ -210,12 +215,13 @@ function card(a, b) {
   return `<button class="pick" data-lab="pick" aria-pressed="${choice === a.id}" data-id="${a.id}"><span class="letter">${a.id}</span><span><small>${a.tag}</small><b>${safe(r.title)}</b><em>${a.short}</em></span></button>`
 }
 function renderLab() {
+  resetExplorer()
   const b = brief,
     rs = choose(b),
     ids = rs.ids.includes(choice) ? rs.ids : [choice, ...rs.ids.slice(0, 5)]
   $('labResult').innerHTML =
     `<div id="basis" class="rline"></div><section id="req" hidden aria-label="当前方案的推演依据"></section>
- <div class="worktable"><section class="alternatives"><div class="lhead"><b>探索方向</b>${labButton('all', '全部 96 种 ↗', 'linkbtn')}</div><div class="choices">${ids.map((id) => card(byid.get(id), b)).join('')}</div></section><article id="plan"></article></div>`
+ <section id="explorer" aria-label="探索模式"></section><div class="worktable"><section class="alternatives"><div class="lhead"><b>探索方向</b>${labButton('all', '全部 96 种 ↗', 'linkbtn')}</div><div class="choices">${ids.map((id) => card(byid.get(id), b)).join('')}</div></section><article id="plan"></article></div>`
   drawPlan()
   const track = document.querySelector('.choices'),
     selected = track.querySelector('[aria-pressed=true]')
@@ -277,7 +283,13 @@ function model(b, c, ed = {}) {
     : prioritise
       ? n.doit + '。'
       : '先保留能改善「' + metric + '」的部分，其他改动等试用后再决定。'
+  const methods = methodsOf(c, ed)
+  if (methods.includes(ref)) {
+    ref = null
+    desc = ''
+  }
   return {
+    methods,
     d,
     a,
     n,
@@ -330,21 +342,22 @@ function drawPlan() {
   const result = $('plan')
   if (!result) return
   $('basis').innerHTML = basisBar()
-  const selected = document.querySelector('.choices [aria-pressed="true"] b')
-  if (selected) selected.textContent = name
-  result.innerHTML = `<div class="ptop"><span>${a.id}　${a.tag}　/　${n.label}</span><small>待验证概念</small></div>
- <div class="feature"><div><h2>${safe(name)}</h2><p class="focusline">${safe(user)}，${safe(scene)}，希望${safe(goal)}。</p><p>${safe(plan)}</p></div>
+  renderExplorer()
+  const selected = document.querySelector('.choices [data-id="' + choice + '"] b')
+  if (selected && !temp.layers) selected.textContent = name
+  result.innerHTML = `<div class="ptop"><span>${methodLine(m.methods)}　/　${n.label}</span><small>待验证概念</small></div>
+ <div class="feature"><div><h2>${safe(name)}</h2><p class="focusline">${safe(user)}，${safe(scene)}，希望${safe(goal)}。</p><p class="planSteps">${safe(plan)}</p></div>
  <div class="cover">${planCover()}</div></div>
  <div class="tools2">${labButton('edit', '编辑方案', 'outlined')}${labButton('save', active ? '更新方案' : '保存方案', 'primary')}${labButton('export', '导出方案 ↓', 'outlined')}<button type="button" class="outlined toBrand" data-art="enter">品牌与包装 ↗</button></div>
- ${planLink()}${sessionNonce ? innovationUI() : ''}
+ ${mixReview()}${planLink()}${sessionNonce ? innovationUI() : ''}
  ${phase(
    1,
    '需求假设',
    `
  ${b.signal ? '<div class="quote"><b>用户观察</b><p>“' + safe(b.signal) + '”</p><small>' + safe(b.source || '来源待补充') + '</small></div>' : ''}
  <p>${safe(pain)}</p><p><b>现有替代</b>　${safe(old)}</p>
- <details id="sourceDeck"><summary>案例与来源 · ${a.short}${ref ? ' / ' + ref.brand : ''}</summary>
- ${researchNote(b)}<div class="egrid">${evidence(a, '')}${ref ? evidence(ref, desc, true) : ''}</div></details>`,
+ <details id="sourceDeck"><summary>案例与来源 · ${m.methods.map((x) => x.short).join(' / ')}${ref ? ' / ' + ref.brand : ''}</summary>
+ ${researchNote(b)}<div class="egrid">${m.methods.map((x) => evidence(x, '')).join('')}${ref ? evidence(ref, desc, true) : ''}</div></details>`,
  )}
  ${phase(
    2,
@@ -362,7 +375,7 @@ function drawPlan() {
 function pickLab(id) {
   if (!byid.has(id)) return
   $('modal').close()
-  if (id === choice) {
+  if (id === choice && !temp.layers) {
     if (small.matches) $('plan').scrollIntoView({ block: 'start' })
     return
   }
@@ -471,9 +484,7 @@ function archive() {
          '</label><small>' +
          safe(z.brief.q) +
          '　/　' +
-         z.choice +
-         ' ' +
-         m.a.tag +
+         methodLine(m.methods) +
          '　/　' +
          safe(m.verdict) +
          '　/　' +
@@ -494,6 +505,8 @@ function contrast() {
   const pair = checked.map((uid) => projects.find((x) => x.uid === uid)),
     ms = pair.map((z) => model(z.brief, z.choice, z.temp))
   const lines = [
+    ['创新方向', (m) => methodLine(m.methods)],
+    ['组合对照', (m, i) => compareResult(pair[i].temp.comparison) || '—'],
     ['面向人群', 'user'],
     ['触发场景', 'scene'],
     ['需求假设', 'why'],
@@ -510,13 +523,10 @@ function contrast() {
     ],
     ['设计方案', 'plan'],
     ['品类机会', 'opp'],
-    ['案例依据', (m) => m.a.brand + ' · ' + m.a.design],
+    ['案例依据', (m) => m.methods.map((x) => x.brand + ' · ' + x.design).join(' / ')],
     ['验证实验', 'trial'],
     ['观察指标', 'metric'],
-    [
-      '验证记录',
-      (m, i) => m.verdict + '　' + m.proof + ' ' + experimentStats(pair[i].temp.experiment).text,
-    ],
+    ['验证记录', (m, i) => m.verdict + '　' + m.proof + ' ' + experimentStats(pair[i].temp.experiment).text],
   ]
   modal(
     '比较两个方案',
@@ -541,7 +551,7 @@ function exportPlans(items) {
   const rows = items
     .map(({ brief: b, choice: c, temp: t }) => {
       const m = model(b, c, t),
-        { a, n, ref, desc } = m
+        { n, ref, desc } = m
       const src = (x) =>
         [
           x.id + ' ' + x.brand + ' · ' + x.product + '（' + x.market + '）',
@@ -557,7 +567,10 @@ function exportPlans(items) {
           .join('\n\n')
       return [
         '# ' + m.name,
-        b.q + ' · ' + a.id + ' ' + a.tag + ' · ' + n.label,
+        b.q + ' · ' + methodLine(m.methods) + ' · ' + n.label,
+        t.layers ? '组合前　' + t.screening + '\n\n单一版　' + t.base.name + ' · ' + t.base.plan : '',
+        t.layers ? '组合复核　' + needCheck(linkName(t), t.comparison).label : '',
+        t.comparison ? compareResult(t.comparison) + '　' + t.comparison.source : '',
         '## 需求与证据',
         '用户与场景　' + m.user + '，' + m.scene,
         '目标　' + m.goal,
@@ -581,12 +594,7 @@ function exportPlans(items) {
         '当前判断　' + m.verdict,
         m.proof || '暂无实验记录',
         ...(lensOf(b)
-          ? [
-              lensOf(b).pagesText,
-              lensOf(b).name + '　' + lensOf(b).material,
-              lensOf(b).move,
-              lensOf(b).check,
-            ]
+          ? [lensOf(b).pagesText, lensOf(b).name + '　' + lensOf(b).material, lensOf(b).move, lensOf(b).check]
           : []),
         t?.brandPack ? packText(t.brandPack) : '',
         t.iteration || '',
@@ -596,7 +604,7 @@ function exportPlans(items) {
             ? '## 前版参考，需重新验证\n' + reportText(priorStudy(t))
             : '',
         '## 可追溯的参考案例',
-        src(a),
+        ...m.methods.map(src),
         ref ? src(ref) : '',
         desc,
         '以上概念来自本地推演或模型建议与用户输入。案例表现无法证明本方案有需求，实际效果须另行验证。',
@@ -721,9 +729,19 @@ document.addEventListener('click', (e) => {
       $('brief').scrollIntoView({ block: 'start' })
       break
     case 'pick':
+      if (explorer.mode === 'mix') {
+        $('modal').close()
+        const ids = explorer.ids
+        if (ids.includes(id)) ids.splice(ids.indexOf(id), 1)
+        else if (ids.length < maxMethods) ids.push(id)
+        else return toast('最多选择 6 个方向')
+        renderExplorer()
+        break
+      }
       pickLab(id)
       break
     case 'all':
+      if (explorer.mode === 'mix') return chooseLayer(null)
       allLab()
       break
     case 'edit':
@@ -738,13 +756,16 @@ document.addEventListener('click', (e) => {
       const changed = ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k])
       if (changed && temp.brandPack) {
         temp.artId = crypto.randomUUID()
-        if (temp.brandPack.label === old.name.slice(0, 28))
-          temp.brandPack.label = temp.name.slice(0, 28)
+        if (temp.brandPack.label === old.name.slice(0, 28)) temp.brandPack.label = temp.name.slice(0, 28)
       }
-      if (changed && (temp.review || temp.experiment || old.proof || old.verdict !== '尚未实测')) {
+      if (
+        changed &&
+        (temp.review || temp.comparison || temp.experiment || old.proof || old.verdict !== '尚未实测')
+      ) {
         if (temp.review) Object.assign(temp, priorReference(brief.q))
         delete temp.review
         delete temp.experiment
+        delete temp.comparison
         active = ''
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'

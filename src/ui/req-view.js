@@ -194,7 +194,7 @@ function fromPlan(withExample = false) {
       trial: m.trial,
       original: true,
     }
-  if (withExample && choice === '10A' && brief.q === '咖啡' && !temp.name) {
+  if (withExample && !temp.layers && choice === '10A' && brief.q === '咖啡' && !temp.name) {
     r.example = true
     exampleMarket(r)
   }
@@ -245,6 +245,7 @@ function storeR(touch = true) {
   }
   rBank = [study, ...rBank.filter((r) => r.uid !== study.uid)]
   writeResearch(rBank)
+  if (inResearch()) drawPlan()
   if ($('rSaved')) {
     $('rSaved').textContent = rStored ? '已存本机' : '未保存，请备份'
     $('rSaved').classList.toggle('warn', !rStored)

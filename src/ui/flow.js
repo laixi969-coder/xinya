@@ -161,6 +161,20 @@ function iterate(ai = false) {
       aiDraft: true,
       ideaModel: a.model,
     })
+  if (temp.layers && currentNeed().stage !== 'pause') {
+    const ids = unique([id, ...temp.layers])
+    if (ids.length < 2 && choice !== id) ids.push(choice)
+    const { name, plan, goal, old, scene } = model(d, id)
+    const base = { name, plan, goal, old, scene }
+    if (ai) Object.assign(base, { name: edit.name, plan: edit.plan, goal: edit.goal })
+    const result = combineDesign(d, ids, base)
+    Object.assign(edit, result, {
+      layers: ids.slice(1),
+      base,
+      screening: currentNeed().label,
+      trial: j.what + ' ' + result.trial + ' ' + j.halt,
+    })
+  }
   if (!rStored) return toast(studyWarning || '请先备份未保存的依据')
   savePlan()
   if (!storageOK) return

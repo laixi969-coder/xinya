@@ -12,12 +12,13 @@ SERVER = ROOT / "src/server"
 OUT = ROOT / "dist"
 PAGE = "新芽 xinya.html"
 LAUNCHER = "启动新芽.command"
-STYLES = ["app", "lab", "req", "studio", "layout"]
+STYLES = ["app", "lab", "req", "studio", "layout", "explore"]
 SCRIPTS = [
     "storage",
     "engine",
     "notes",
     "experiment",
+    "combine",
     "lab",
     "analog",
     "req-core",
@@ -32,6 +33,7 @@ SCRIPTS = [
     "features",
     "photo",
     "flow",
+    "explore",
 ]
 
 

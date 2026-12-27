@@ -35,10 +35,7 @@ async function testOffline(browser, errors, width) {
   const { click, product, add } = actions(p)
   await p.goto(pathToFileURL(file).href)
   const fits = async () =>
-    assert(
-      await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
-      'overflow at ' + width,
-    )
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at ' + width)
   assert.equal(await p.locator('[data-page=req]').count(), 0)
   assert.doesNotMatch(
     await p.innerText('#lab'),
@@ -111,13 +108,91 @@ async function testOffline(browser, errors, width) {
   await p.close()
   console.log('离线推演、市场价格、反证、成本、版本隔离、旧链接、导出通过', width)
 }
+async function testMix(browser, errors, width) {
+  const p = await browser.newPage({ viewport: { width, height: 850 } })
+  p.setDefaultTimeout(4500)
+  p.on('pageerror', (e) => errors.push(e))
+  const { click, product, add } = actions(p)
+  const op = (name, value) =>
+    click('[data-mix=' + name + ']' + (value == null ? '' : '[data-value="' + value + '"]'))
+  const fits = async () => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await p.goto(pathToFileURL(file).href)
+  await product('护手霜')
+  await op('mode', 'auto')
+  for (const depth of [0, 1, 2]) {
+    await op('depth', depth)
+    assert.equal(await p.locator('.mixGrid button').count(), 6)
+    await fits()
+  }
+  await op('select')
+  assert.equal(await p.locator('.mixTag').count(), 5)
+  await op('mode', 'single')
+  await product('护手霜')
+  await click('#basis [data-r=fromPlan]')
+  await add('old', '为了继续打字，用户只涂手背。')
+  await click('#req [data-r=tolab]')
+  await op('mode', 'mix')
+  assert.match(await p.innerText('#explorer'), /需求有行为依据/)
+  await op('add')
+  assert.equal(await p.locator('#mixList button').count(), 96)
+  assert.ok(await p.isDisabled('#mixList [data-value="10E"]'))
+  await op('insert', '07D')
+  await op('replace', 1)
+  await op('insert', '09E')
+  await op('add')
+  await op('insert', '07D')
+  await op('remove', 1)
+  await op('apply')
+  await fits()
+  assert.match(await p.innerText('#plan .ptop'), /10E.*07D/)
+  assert.match(await p.innerText('#plan .feature'), /替换单元/)
+  assert.match(await p.innerText('.mixReview'), /需求待验证/)
+  assert.equal(await p.locator('#plan .cover img').count(), 0)
+  await op('compare')
+  const inputs = p.locator('#mixForm input')
+  for (const [i, n] of ['8', '3', '6', '9'].entries()) await inputs.nth(i).fill(n)
+  await p.fill('#mixForm textarea', '工位测试，打字时键帽无可见油印')
+  await click('#mixForm button')
+  assert.match(await p.innerText('#mixError'), /不能超过/)
+  await inputs.nth(3).fill('5')
+  await click('#mixForm button')
+  assert.match(await p.innerText('.mixReview'), /未超过单一版/)
+  await p.reload()
+  await click('[data-lab=archive]')
+  await p.locator('.summary').filter({ hasText: '07D' }).locator('[data-lab=load]').click()
+  assert.equal(await p.locator('.mixTag').count(), 2)
+  assert.match(await p.innerText('.mixReview'), /未超过单一版/)
+  const dl = p.waitForEvent('download')
+  await click('[data-lab=export]')
+  const report = fs.readFileSync(await (await dl).path(), 'utf8')
+  for (const item of ['10E', '07D', '键帽无可见油印', '未超过单一版', '替换单元'])
+    assert.ok(report.includes(item), item)
+  await click('.mixReview [data-r=fromPlan]')
+  assert.equal(await p.locator('#rContent .ecard').count(), 0)
+  await add('noNeed', '办公时没有这个问题')
+  await click('#req [data-r=tolab]')
+  await op('mode', 'auto')
+  assert.match(await p.innerText('#explorer'), /暂停叠加/)
+  assert.equal(await p.locator('.mixOption').count(), 0)
+  await op('mode', 'mix')
+  await op('add')
+  await op('insert', '09E')
+  assert.ok(await p.isDisabled('[data-mix=apply]'))
+  await product('酸奶')
+  assert.equal(await p.locator('.mixTag').count(), 0)
+  assert.doesNotMatch(await p.innerText('#lab'), /键帽|07D 模块 × 重组.*10E|未超过单一版|暂停叠加/)
+  await fits()
+  await p.close()
+  console.log('多方向、真需求前置、三组对照、存取和反证拦截通过', width)
+}
 async function testModels(browser, errors) {
   const p = await browser.newPage()
   p.setDefaultTimeout(4500)
   p.on('pageerror', (e) => errors.push(e))
   const { click, product, add } = actions(p)
   const calls = []
-  let finishIdea, finishArt
+  let finishIdea, finishArt, finishRank
+  const waitingRank = new Promise((resolve) => (finishRank = resolve))
   const waitingIdea = new Promise((resolve) => (finishIdea = resolve))
   const waitingArt = new Promise((resolve) => (finishArt = resolve))
   await p.route('**/*', async (route) => {
@@ -143,6 +218,13 @@ async function testModels(browser, errors) {
         anchor: 'E2',
         model: 'fixture',
       })
+    if (path === '/explore') {
+      await waitingRank
+      return respond({
+        model: '组合模型',
+        picks: data.pairs.map((pair, i) => ({ index: 1, reason: '备选路径' + i })),
+      })
+    }
     if (path === '/innovate') {
       await waitingIdea
       return respond({ texts: ['迟到的创意', '假设', '设计', '验证'], used: [], model: 'fixture' })
@@ -174,10 +256,31 @@ async function testModels(browser, errors) {
   for (const needle of ['竞品低价套装', '清洗太麻烦', '竞品假设', '需求假设样本', 'E2'])
     assert.ok(JSON.stringify(ctx).includes(needle), needle)
   assert.ok(!JSON.stringify(calls).includes('这条取消了模型授权'))
+  await click('[data-mix=mode][data-value=auto]')
+  const pairRequest = p.waitForRequest('**/explore')
+  await click('[data-mix=rank]')
+  const selection = (await pairRequest).postDataJSON()
+  assert.equal(selection.pairs.length, 6)
+  assert.match(JSON.stringify(selection), /清洗太麻烦/)
+  assert.doesNotMatch(JSON.stringify(selection), /取消了模型授权/)
   await product('电动牙刷')
+  finishRank()
   finishIdea()
   await p.waitForSelector('#runIdea:enabled')
-  assert.doesNotMatch(await p.innerText('#plan'), /迟到的创意|清洗太麻烦/)
+  assert.doesNotMatch(await p.innerText('#lab'), /组合模型|迟到的创意|清洗太麻烦/)
+  await click('[data-mix=mode][data-value=auto]')
+  await click('[data-mix=rank]')
+  await p.waitForSelector('[data-mix=rank]:enabled')
+  assert.match(await p.innerText('#explorer'), /组合模型/)
+  await click('[data-mix=select]')
+  await click('[data-mix=apply]')
+  await click('#runIdea')
+  await p.waitForSelector('#useIdea')
+  assert.match(calls.filter((x) => x.path === '/innovate').at(-1).data.ctx.创新方法, /＋/)
+  await click('#useIdea')
+  assert.equal(await p.locator('.mixTag').count(), 2)
+  assert.match(await p.innerText('#plan'), /单一版.*组合版/)
+  await product('电动牙刷测试款')
   await click('[data-art=enter]')
   await click('[data-art=save]')
   await click('[data-art=render]')
@@ -194,7 +297,7 @@ async function testModels(browser, errors) {
   assert.equal(await p.locator('#packImage img').count(), 0)
   assert.ok(await p.isDisabled('[data-art=remote]'))
   await click('[data-art=projects]')
-  await p.locator('.summary').filter({ hasText: '电动牙刷' }).locator('[data-art=load]').click()
+  await p.locator('.summary').filter({ hasText: '电动牙刷测试款' }).locator('[data-art=load]').click()
   await p.waitForSelector('[data-art=remote]:enabled')
   assert.equal(await p.locator('#packImage img').count(), 0)
   await click('[data-art=remote]')
@@ -227,6 +330,7 @@ async function testModels(browser, errors) {
   const errors = []
   try {
     for (const width of [1400, 390]) await testOffline(browser, errors, width)
+    for (const width of [1400, 390]) await testMix(browser, errors, width)
     await testModels(browser, errors)
   } finally {
     await browser.close()

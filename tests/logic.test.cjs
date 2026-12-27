@@ -4,11 +4,12 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const kit = JSON.parse(fs.readFileSync('data/kit.json'))
 const cases = JSON.parse(fs.readFileSync('data/cases.json'))
-const body = ['engine', 'notes', 'experiment', 'req-core', 'req-files']
+const body = ['engine', 'notes', 'experiment', 'req-core', 'req-files', 'combine']
   .map((f) => fs.readFileSync('src/ui/' + f + '.js', 'utf8'))
   .join('\n')
 const lib = vm.runInNewContext(
-  body + '\n;({choose, design, judge, economics, readStudy, identify, experimentStats})',
+  body +
+    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult})',
   {
     kit,
     unique: (xs) => [...new Set(xs)],
@@ -159,4 +160,50 @@ test('每个品类和创新动作都能生成完整的设计与实验', () => {
       }
     }
   }
+})
+
+test('组合从矩阵取材，每种品类与深度都能给出六组不同候选', () => {
+  for (const bad of [['01A'], ['01A', '01A'], ['01A', 'H01'], ['01A', '00F']])
+    assert.equal(lib.validSet(bad), false)
+  const check = lib.needCheck()
+  for (const profile of kit.profiles) {
+    const b = { ...lib.identify(profile[0].split('|')[0]), focus: -1 }
+    const main = lib.choose(b).ids[0]
+    for (const x of cases.items.slice(0, 96)) {
+      const action = lib.layerAction(b, x.id)
+      assert.ok(action.length)
+      assert.doesNotMatch(action, /undefined|\{.*\}/)
+    }
+    for (const depth of [0, 1, 2]) {
+      const pairs = lib.candidatePairs(b, main, depth, check)
+      assert.equal(pairs.length, 6)
+      const seen = new Set()
+      for (const pair of pairs) {
+        assert.equal(pair.length, 2)
+        for (const { ids } of pair) {
+          assert.ok(lib.validSet(ids))
+          assert.ok([[2], [3, 4], [5]][depth].includes(ids.length))
+          if (depth === 2)
+            assert.equal(new Set(ids.map((id) => cases.items.find((x) => x.id === id).sector)).size, 5)
+          seen.add(ids.slice().sort().join())
+        }
+      }
+      assert.equal(seen.size, 12)
+    }
+  }
+})
+test('组合判断区分问题、选择和成本，三组对照只提供本组线索', () => {
+  const check = (...kinds) => lib.needCheck({ ev: kinds.map((kind) => ({ ...cycle, kind })) }).stage
+  assert.equal(check('voice', 'market'), 'probe')
+  assert.equal(check('old'), 'test')
+  assert.equal(check('old', 'reject'), 'repair')
+  assert.equal(check('paid', 'unsustainable'), 'cost')
+  assert.equal(check('noNeed', 'paid', 'unsustainable'), 'pause')
+  const result = (...counts) => lib.compareResult({ counts, source: '同组轮换' })
+  assert.equal(result(0, 0, 0, 0), '')
+  assert.equal(result(8, 3, 5, 9), '')
+  assert.equal(result(8, 3, 5, 5.5), '')
+  assert.match(result(8, 7, 6, 7), /未超过旧做法/)
+  assert.match(result(8, 3, 7, 7), /未超过单一版/)
+  assert.match(result(8, 5, 6, 7), /换组复测/)
 })

@@ -76,6 +76,46 @@ class BridgeTests(unittest.TestCase):
         for call in self.network.call_args_list:
             self.assertTrue(call.args[0].endswith("/models"))
 
+    def test_combination_requires_one_change_per_layer(self):
+        data = {"ctx": {"品类": "护手霜"}, "layers": [
+            {"id": "07D", "action": "可替换单元"},
+            {"id": "09E", "action": "随身版"},
+        ]}
+
+        def answer(payload, req):
+            props = req["response_format"]["json_schema"]["schema"]["properties"]
+            return dict.fromkeys(props, "方案") | {"落实07D": "替换滚头", "落实09E": "折叠握柄"}, "fixture"
+
+        with patch.dict(bridge, structured=answer):
+            text = bridge["extra_call"](data, False)["texts"][2]
+            self.assertIn("07D · 替换滚头", text)
+            self.assertIn("09E · 折叠握柄", text)
+            data["layers"].append(data["layers"][0])
+            with self.assertRaises(ValueError):
+                bridge["extra_call"](data, False)
+
+    def test_naming_accepts_design_without_innovation_fields(self):
+        names = {"结构品牌名": "清露", "结构理由": "瓶口像水滴"}
+        with patch.dict(bridge, structured=Mock(return_value=(names, "fixture"))):
+            result = bridge["name_call"]({"品类": "香水", "设计": "水滴形瓶口"})
+        self.assertEqual(result["names"][0][0], "清露")
+
+    def test_explore_restricts_model_to_supplied_choices(self):
+        data = {"ctx": {"品类": "护手霜", "无关": "不发送"}, "pairs": [["A", "B"]] * 6}
+        for invalid in [[], [["A", "A"]] * 6, [["A", None]] * 6]:
+            with self.assertRaises(ValueError):
+                bridge["explore_call"]({**data, "pairs": invalid})
+        with patch.dict(bridge, structured=Mock()) as scope:
+            reply = {f"选择{i}": "乙" for i in range(1, 7)}
+            reply.update({f"理由{i}": "待核实" for i in range(1, 7)})
+            scope["structured"].return_value = (reply, "fixture")
+            out = bridge["explore_call"](data)
+            self.assertEqual([x["index"] for x in out["picks"]], [1] * 6)
+            req = scope["structured"].call_args.args[1]
+            self.assertNotIn("不发送", req["messages"][1]["content"])
+            schema = req["response_format"]["json_schema"]["schema"]
+            self.assertEqual(schema["properties"]["选择1"]["enum"], ["甲", "乙"])
+
     def test_innovation_uses_evidence_and_selected_model(self):
         ctx = {
             "品类": "香水",
