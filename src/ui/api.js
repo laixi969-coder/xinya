@@ -39,10 +39,11 @@ const artConfigKey = 'category-room/image-prefs-v1',
   jobKey = 'category-room/image-job-v1',
   profilesArt = {}
 let chosenArt = 'atlas',
-  artBusy = false,
+  artBusy = null,
   artNote = '',
   atlasJob = '',
   jobOwner = '',
+  jobForm = '',
   jobVersion = '',
   artDraft = null,
   checkSeq = 0
@@ -75,6 +76,7 @@ try {
     if (/^[\w-]{1,130}$/.test(saved?.job || '')) {
       atlasJob = saved.job
       if (typeof saved.owner === 'string') jobOwner = saved.owner
+      if (typeof saved.form === 'string' && Object.hasOwn(packForms, saved.form)) jobForm = saved.form
     }
   }
 } catch {}
@@ -105,7 +107,7 @@ function artSettings(k = chosenArt) {
   if (!sessionNonce) {
     modal(
       '启用出图接口',
-      `<div class="rhelp"><p>在 Mac 上双击同目录的「启动新芽.command」，保持终端窗口打开，然后进入「品牌包装 → 出图接口」。</p><p><a href="http://127.0.0.1:17361/#studio" class="primary" target="_blank" rel="noopener noreferrer">打开已启动的本机版 ↗</a></p><p>支持 Atlas Cloud、GPT Image、Nano Banana、Seedream 及 OpenAI 兼容接口。离线版可直接下载包装预览。两个版本分别存储，可复制当前提示词到本机版使用。</p></div>`,
+      `<div class="rhelp"><p>在 Mac 上双击同目录的「启动新芽.command」，保持终端窗口打开，然后进入「${studioTitle(brief)} → 出图接口」。</p><p><a href="http://127.0.0.1:17361/#studio" class="primary" target="_blank" rel="noopener noreferrer">打开已启动的本机版 ↗</a></p><p>支持 Atlas Cloud、GPT Image、Nano Banana、Seedream 及 OpenAI 兼容接口。离线版可直接下载设计预览。两个版本分别存储，可复制当前提示词到本机版使用。</p></div>`,
     )
     return
   }
@@ -233,17 +235,21 @@ function renderStatus() {
   const cfg = profilesArt[chosenArt]
   $('renderLine').innerHTML =
     `<b>${artProviders[chosenArt][0]}</b><span>${safe(cfg.model || '待选择模型')}</span>`
-  document.querySelector('[data-art=render]').disabled = artBusy || !!atlasJob
-  $('artMessage').textContent =
-    artNote ||
-    (sessionNonce
-      ? hasArtKey(chosenArt, cfg)
-        ? '确认后提交画面描述和选中的包装参考图，平台可能收费。'
-        : '配置 API Key 后可生成效果图。下载本地预览无需密钥。'
-      : '双击「启动新芽.command」可连接出图服务。')
+  document.querySelector('[data-art=render]').disabled = !!artBusy || !!atlasJob
+  const otherTask = artBusy && (artBusy.owner !== artOwner() || artBusy.form !== packDraft?.form)
+  $('artMessage').textContent = otherTask
+    ? '另一方案或表现形式正在出图，结果会归入原来的生成记录。'
+    : artNote ||
+      (sessionNonce
+        ? hasArtKey(chosenArt, cfg)
+          ? '默认只发送文字。请在确认出图时核对内容，平台可能收费。'
+          : '配置 API Key 后可生成效果图。下载本地预览无需密钥。'
+        : '双击「启动新芽.command」可连接出图服务。')
   $('jobActions').innerHTML = atlasJob
     ? '<small>Atlas Cloud 任务　' +
       safe(atlasJob) +
+      (jobOwner && jobOwner !== artOwner() ? ' · 其他方案' : '') +
+      (jobForm ? ' · ' + safe(packForms[jobForm]) : '') +
       '</small> ' +
       (artBusy
         ? ''
@@ -254,14 +260,154 @@ function renderStatus() {
   // A legacy or abandoned job may have no reachable plan. Offer its file
   // separately, never as a preview or history item of the current product.
   const last = artShots[0]
-  if (last && last.owner !== artOwner() && !projects.some((z) => (z.temp.artId || z.uid) === last.owner))
+  if (
+    last &&
+    (!last.form ||
+      !last.owner ||
+      (last.owner !== artOwner() && !projects.some((z) => (z.temp.artId || z.uid) === last.owner)))
+  )
     $('jobActions').innerHTML += artButton('detachedFile', '下载上一任务原图 ↓', 'linkbtn')
+}
+// A reference belongs to one open confirmation, never to a plan or its history.
+const artSubmissions = new WeakMap()
+const artRefRules = {
+  layout:
+    '附图仅供参考构图、位置与比例。请按文字要求呈现视角、材质和光影。除非文字明确要求，否则不沿用示意图的扁平画风、标注或箭头。',
+  texture:
+    '只从附图提取材质与光影。观察光线方向、阴影边缘、不同表面的高光宽度、明暗层次与色彩对比，按当前主体的真实尺度重现。光影描述冲突时以附图为准。主体、造型、用途和构图遵循文字，不复制附图的商品、道具、人物、文字、标志、水印或背景。',
+}
+async function artReference(source, draft, file) {
+  // Re-encode pixels locally. No original metadata or filename goes to /art.
+  const image =
+    source === 'layout' ? await previewCanvas(studioVisual(draft), 1100) : await createImageBitmap(file)
+  try {
+    // /art accepts 1 MiB in total. Reserve 64 KiB for the JSON fields.
+    for (let edge = 1600; edge >= 400; edge = Math.floor(edge * 0.75)) {
+      const ratio = Math.min(1, edge / Math.max(image.width, image.height))
+      const canvas = document.createElement('canvas')
+      canvas.width = Math.max(1, Math.round(image.width * ratio))
+      canvas.height = Math.max(1, Math.round(image.height * ratio))
+      const ctx = canvas.getContext('2d')
+      ctx.fillStyle = '#fff'
+      ctx.fillRect(0, 0, canvas.width, canvas.height)
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+      const url = canvas.toDataURL('image/jpeg', 0.92)
+      if (url.startsWith('data:image/jpeg;base64,/9j/') && url.length <= 960 * 1024)
+        return { url, width: canvas.width, height: canvas.height }
+    }
+    throw Error('无法压缩参考图。')
+  } finally {
+    image.close?.()
+  }
+}
+function bindArtReview(draft, provider) {
+  const root = $('artReview')
+  const submit = root.querySelector('[data-art=confirmArt]')
+  const owner = artOwner()
+  const version = artVersion(draft)
+  const image = $('artRefImage'),
+    file = $('artRefFile')
+  let source = 'none',
+    revision = 0,
+    ref
+  const current = () =>
+    root.isConnected &&
+    $('modal').open &&
+    view === 'studio' &&
+    packDraft === draft &&
+    artOwner() === owner &&
+    chosenArt === provider
+  function review() {
+    const base = $('artFinal').value.trim()
+    const rule = artRefRules[source] || ''
+    const prompt = rule ? base + '\n\n' + rule : base
+    const length = Array.from(prompt).length
+    const problem =
+      Array.from(base).length < 2
+        ? '请填写至少两个字的画面描述。'
+        : length > 3600
+          ? '含附加说明最多 3600 字，请再精简 ' + (length - 3600) + ' 字。'
+          : ''
+    $('artPromptError').textContent = problem
+    $('artRule').textContent = rule
+    $('artRuleBlock').hidden = !rule
+    submit.disabled = !!problem || (source !== 'none' && !ref)
+    return submit.disabled ? null : { base, prompt, ref, source }
+  }
+  artSubmissions.set(root, () => {
+    const checked = root.querySelector('[name=artSource]:checked')
+    if (
+      !current() ||
+      version !== artVersion(draft) ||
+      (file && (!checked || checked.disabled || checked.value !== source))
+    ) {
+      toast('当前方案已变化，请重新确认出图。')
+      return null
+    }
+    return review()
+  })
+  $('artFinal').oninput = review
+  review()
+  if (!file) return
+  const note = $('artRefNote')
+  async function select(next, upload) {
+    const seq = ++revision
+    source = next
+    ref = undefined
+    file.value = ''
+    image.hidden = true
+    image.removeAttribute('src')
+    note.classList.remove('rdError')
+    $('artRefFileRow').hidden = source !== 'texture'
+    $('artRefClear').hidden = source === 'none'
+    review()
+    if (source === 'none') {
+      note.textContent = '仅按文字生成，不发送图片。'
+      return
+    }
+    if (source === 'texture' && !upload) {
+      note.textContent = '请选择一张本次使用的图片。确认前只在本机预览，关闭后清除。'
+      return
+    }
+    if (upload && !['image/png', 'image/jpeg', 'image/webp'].includes(upload.type)) {
+      note.classList.add('rdError')
+      note.textContent = '请选择 JPG、PNG 或 WebP 图片。'
+      return
+    }
+    note.textContent = '正在本机准备参考图…'
+    const prepared = await artReference(next, draft, upload).catch(() => null)
+    if (seq !== revision || !current()) return
+    if (!prepared) {
+      note.classList.add('rdError')
+      note.textContent =
+        next === 'layout'
+          ? '布局预览生成失败，请重试或改用仅文字。'
+          : '图片读取失败，请换一张可打开的图片或清空参考图。'
+      return
+    }
+    image.src = prepared.url
+    image.hidden = false
+    ref = prepared.url.split(',')[1]
+    note.textContent =
+      '将发送这张 JPEG · ' + prepared.width + ' × ' + prepared.height + '。请核对隐私，并确认模型支持参考图。'
+    review()
+  }
+  root.querySelectorAll('[name=artSource]').forEach((el) => (el.onchange = () => select(el.value)))
+  file.onchange = () => {
+    if (source === 'texture' && current()) select('texture', file.files[0])
+    else file.value = ''
+  }
+  $('artRefClear').onclick = () => {
+    $('artRefNone').checked = true
+    select('none')
+  }
 }
 function confirmArt() {
   if (artBusy || atlasJob) return
   const cfg = profilesArt[chosenArt],
     p = packDraft
   if (!sessionNonce || !hasArtKey(chosenArt, cfg) || !cfg.model) return artSettings()
+  const allowLayout = p.form !== 'product' || !!productShape(brief.q)
   if (!p.prompt?.trim()) {
     toast('请先填写提示词')
     $('artBrief').open = true
@@ -269,61 +415,85 @@ function confirmArt() {
   }
   modal(
     '确认出图',
-    `<div class="artConfig rform"><b>${artProviders[chosenArt][0]}　/　${safe(cfg.model)}</b><small class="apiBase">${safe(cfg.base)}</small><p class="apiTip">将下方文字、勾选的参考图和图片参数提交到所选平台，可能按接口计费。请删除敏感信息。不会发送讲义、证据原件或案例图片。</p>
- ${['openai', 'gemini', 'ark'].includes(chosenArt) ? `<label class="refCheck"><input type="checkbox" id="artRef" ${hardware(brief) ? '' : 'checked'}>附上本地包装设计图，保留图案与配色</label><small>需要模型支持参考图。仅发送当前包装排版，若只支持文生图请取消勾选。</small>` : '<small>此接口按文字生成，细节可能与本地排版不同。</small>'}
- <small>${p.customPrompt ? '手动提示词' : photoStyles[activeLook(p)]} · ${frames[p.frame]}，实际尺寸以模型支持为准。</small><label>实际发送的提示词<textarea rows="10" id="artFinal" maxlength="3600">${safe(p.prompt)}</textarea></label><small>只提交一次请求，不自动重试。生成记录保留在当前页面，刷新前请下载。</small>
+    `<div class="artConfig rform" id="artReview"><b>${artProviders[chosenArt][0]}　/　${safe(cfg.model)}</b><small class="apiBase">${safe(cfg.base)}</small>
+ <p class="apiTip">确认后向所选平台提交下方提示词、所选参考图与画面参数，可能收费。请移除敏感信息。</p>
+ ${
+   ['openai', 'gemini', 'ark'].includes(chosenArt)
+     ? `
+ <fieldset class="artSources"><legend>参考图 · 选填一张</legend><div>
+   <label><input type="radio" name="artSource" id="artRefNone" value="none" checked>仅文字</label>
+   <label><input type="radio" name="artSource" id="artRef" value="layout" ${allowLayout ? '' : 'disabled'}>本地布局示意</label>
+   <label><input type="radio" name="artSource" id="artRefTexture" value="texture">本次上传的质感参考图</label>
+ </div></fieldset>
+ ${allowLayout ? '' : '<small>当前物品没有对应的外形示意，已停用布局参考。可用文字描述或选择质感参考图。</small>'}
+ <label id="artRefFileRow" hidden>选择本机图片 · JPG、PNG 或 WebP<input type="file" id="artRefFile" accept="image/jpeg,image/png,image/webp">
+ <small>在本机转为 JPEG，去除原文件的定位等元数据。仅本次使用，原图不保存到方案。</small></label>
+ <div class="artRefPreview"><img hidden id="artRefImage" alt="即将发送的参考图"><small id="artRefNote" role="status">仅按文字生成，不发送图片。</small>
+ <button class="linkbtn" id="artRefClear" type="button" hidden>清空参考图</button></div>`
+     : '<small>此接口仅支持纯文生图，不发送图片。</small>'
+ }
+ <small>${p.customPrompt ? '手动提示词，请核对当前表现形式' : photoStyles[activeLook(p)]} · ${frames[p.frame]}，实际尺寸以模型支持为准。</small>
+ <label>实际发送的提示词<textarea rows="7" id="artFinal" maxlength="3600">${safe(p.prompt)}</textarea></label>
+ <div hidden id="artRuleBlock"><b>本次追加至提示词末尾，不保存到方案</b><div id="artRule"></div></div>
+ <div id="artPromptError" class="rdError" role="alert"></div>
+ <small>只提交一次请求，不自动重试。本页共保留最近 6 张生成图，刷新后清空，请及时下载。</small>
  <div class="apiActions">${artButton('confirmArt', '确认生成 1 张', 'primary') + artButton('close', '取消')}</div></div>`,
   )
+  bindArtReview(p, chosenArt)
 }
-function setJob(job, owner = '', version = '') {
+function setJob(job, owner = '', version = '', form = '') {
   atlasJob = job
   jobOwner = owner
+  jobForm = form
   jobVersion = version
   try {
     // Do not persist the prompt. After reload, require explicit history selection.
-    if (job) sessionStorage.setItem(jobKey, JSON.stringify({ job, owner }))
+    if (job) sessionStorage.setItem(jobKey, JSON.stringify({ job, owner, form }))
     else sessionStorage.removeItem(jobKey)
   } catch {}
 }
 async function startArt(resume = false) {
-  if (artBusy || (!resume && !$('artFinal'))) return
+  if (artBusy || resume !== !!atlasJob) return
+  const submission = !resume && artSubmissions.get($('artReview'))?.()
+  if (!resume && !submission) return
   const k = resume ? 'atlas' : chosenArt,
     conf = { ...profilesArt[k] },
     item = structuredClone(packDraft)
-  let prompt = ''
-  const withRef = !resume && $('artRef')?.checked
   if (!resume) {
-    prompt = $('artFinal').value.trim()
-    if (!prompt) return toast('请填写画面描述')
-    if (prompt !== item.prompt) {
-      item.prompt = prompt
+    const { base } = submission
+    if (base !== item.prompt.trim()) {
+      item.prompt = base
       item.customPrompt = true
       packDraft = structuredClone(item)
-      $('packPrompt').value = prompt
+      $('packPrompt').value = base
       temp.brandPack = structuredClone(item)
     }
     $('modal').close()
+    // The previous result must not look like the output of a pending or failed
+    // edit. Its source remains available in this form's explicit history.
+    artIndex = -1
+    paintShot()
   }
   const owner = resume ? jobOwner : artOwner(),
+    form = resume ? jobForm : item.form,
+    source = resume ? 'none' : submission.source,
     version = resume ? jobVersion : artVersion(item)
-  artBusy = true
+  artBusy = { owner, form }
   artNote = '正在请求效果图，可能需要几分钟。请保持页面打开。'
   renderStatus()
   try {
-    const ref = withRef
-      ? (await previewCanvas(item, 1100)).toDataURL('image/jpeg', 0.94).split(',')[1]
-      : undefined
     let result = resume
       ? { job: atlasJob }
       : await apiCall(k, conf, 'generate', {
           model: conf.model,
-          prompt,
-          ref,
+          prompt: submission.prompt,
+          ref: submission.ref,
+          refSource: source,
           frame: item.frame,
           confirm: true,
         })
     if (result.job) {
-      setJob(result.job, owner, version)
+      setJob(result.job, owner, version, form)
       artNote = '平台已接单，正在查询原任务。'
       renderStatus()
       for (let i = 0; i < 50 && result.job; i++) {
@@ -347,29 +517,42 @@ async function startArt(resume = false) {
     const previous = projectShots()[artIndex]
     artShots.unshift({
       owner,
+      form,
+      source,
       version,
       image: result.image,
       name: resume ? 'Atlas Cloud 任务' : item.name,
       model: resume ? '恢复查询' : conf.model,
     })
     artShots = artShots.slice(0, 6)
-    const same = owner && owner === artOwner() && temp.brandPack && version === artVersion(temp.brandPack)
-    artNote = (same ? '已生成。' : '之前的任务已完成。') + '刷新前请下载原图。'
+    const same =
+      owner &&
+      owner === artOwner() &&
+      form === temp.brandPack?.form &&
+      version &&
+      version === artVersion(temp.brandPack)
+    artNote =
+      (same
+        ? '已生成。'
+        : form && owner
+          ? '之前的任务已完成，请回原方案的「' + packForms[form] + '」查看生成记录。'
+          : '原任务已完成，无法核对方案或表现形式。') + '刷新前请下载原图。'
     if (view === 'studio') {
       if (same) artIndex = 0
       else if (artIndex >= 0) artIndex = projectShots().indexOf(previous)
       paintShot()
       if (same) $('packImage').scrollIntoView({ block: 'nearest' })
     } else {
-      if (view === 'lab' && same) $('plan').querySelector('.cover').innerHTML = planCover()
-      toast('包装图已生成，请在品牌包装中下载')
+      const cover = view === 'lab' && same && $('plan')?.querySelector('.cover')
+      if (cover) cover.innerHTML = planCover()
+      toast('效果图已生成，请回到设计页面下载')
     }
   } catch (e) {
     artNote =
       (e.name === 'EncodingError' ? '返回图片无法打开。' : tellError(e)) +
       (atlasJob ? ' 可继续查询原任务。' : ' 请求可能已提交，请先核对平台记录。')
   } finally {
-    artBusy = false
+    artBusy = null
     renderStatus()
   }
 }
@@ -379,6 +562,7 @@ function resumeAtlas() {
 }
 $('modal').addEventListener('close', () => {
   if (!$('modal').open) {
+    $('artReview')?.remove()
     artDraft = null
     checkSeq++
     if ($('artKey')) $('artKey').value = ''

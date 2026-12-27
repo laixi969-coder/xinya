@@ -4,14 +4,33 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const kit = JSON.parse(fs.readFileSync('data/kit.json'))
 const cases = JSON.parse(fs.readFileSync('data/cases.json'))
-const body = ['engine', 'notes', 'experiment', 'req-core', 'req-files', 'combine']
+const body = [
+  'engine',
+  'notes',
+  'experiment',
+  'opportunity',
+  'spec',
+  'sales',
+  'landscape',
+  'gates',
+  'supply',
+  'project',
+  'technology',
+  'team',
+  'req-core',
+  'req-files',
+  'combine',
+]
   .map((f) => fs.readFileSync('src/ui/' + f + '.js', 'utf8'))
   .join('\n')
 const lib = vm.runInNewContext(
   body +
-    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview})',
+    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview, salesStatus, salesReport, saleDraft, salesGroups, scopedSales, validStart, opportunityRoutes, gateChecks, projectGroups, projectJudgement, projectBranch})',
   {
     kit,
+    document: { addEventListener() {} },
+    structuredClone,
+    projects: [],
     unique: (xs) => [...new Set(xs)],
     reqFields: { q: '', payer: '', book: '', period: '' },
     biases: { regular: '', unknown: '', discount: '' },
@@ -39,6 +58,27 @@ const cycle = {
   id: 'E1',
   include: true,
 }
+const firstBatch = {
+  id: 'sale1',
+  date: '2026-03-01',
+  sampleId: 'sample1',
+  sampleName: '首版',
+  source: '园区',
+  channel: '快闪店',
+  proof: '订单1-5',
+  bias: 'regular',
+  independent: true,
+  reach: 25,
+  paid: 5,
+  delivered: 5,
+  refunded: 0,
+  repeat: null,
+  price: 19.9,
+  variable: 49.5,
+  spend: 10,
+  fixed: 5,
+}
+const secondBatch = { ...firstBatch, id: 'sale2', date: '2026-03-10', proof: '订单6-10', repeat: 2 }
 const record = {
   uid: 'abcdefgh',
   kind: 'goods',
@@ -52,8 +92,8 @@ const record = {
   period: '本月',
 }
 const tags = (r) => Array.from(lib.judge(r).items, (i) => i.tag)
-test('126 个案例及 96 个坐标可查，每种品类的别名映射稳定', () => {
-  assert.equal(new Set(cases.items.map((x) => x.id)).size, 126)
+test('案例编号唯一、96 个坐标可查，每种品类的别名映射稳定', () => {
+  assert.equal(new Set(cases.items.map((x) => x.id)).size, cases.items.length)
   for (let i = 0; i < 96; i++)
     assert.equal(cases.items[i].id, String(1 + Math.floor(i / 6)).padStart(2, '0') + 'ABCDEF'[i % 6])
   for (const [names, t] of kit.profiles) assert.equal(lib.identify(names.split('|')[0]).t, t)
@@ -67,9 +107,139 @@ test('市场热度、意愿、AI 勾选状态和提示词都不能替代付费�
     '待验证',
     '待验证',
   ])
-  assert.deepEqual(tags({ ...record, ev: [{ ...cycle, include: false }] }), ['有支持', '有支持', '有支持'])
+  assert.deepEqual(tags({ ...record, ev: [{ ...cycle, include: false }] }), ['有支持', '有支持', '待验证'])
   assert.equal(tags({ ...record, ev: [{ ...cycle, bias: 'discount' }] })[2], '待验证')
   assert.equal(tags({ ...record, ev: [cycle, { ...cycle, kind: 'reject', id: 'E2' }] })[1], '有反证')
+})
+const reconciled = {
+  ...record,
+  ev: [],
+  batches: [firstBatch, secondBatch],
+  period: '2026-03',
+  cost: { ...cost, buyers: '10' },
+}
+test('独立试销按样品、报价、来源和凭据核验，并与同期实账交叉核对', () => {
+  assert.equal(lib.salesStatus().done, false)
+  assert.equal(lib.salesStatus(record).done, false)
+  assert.deepEqual(tags(reconciled), ['有支持', '有支持', '有支持'])
+  assert.equal(lib.judge(reconciled).resource, '有条件扩大一批')
+  assert.equal(lib.salesStatus(reconciled).done, true)
+  assert.equal(lib.salesStatus({ ...reconciled, period: '2026 年 3 月' }).done, true)
+  for (const change of [
+    { bias: 'discount' },
+    { independent: false },
+    { date: firstBatch.date },
+    { price: 18 },
+    { sampleId: 'sample2' },
+    { paid: 6 },
+    { refunded: 5, repeat: 0 },
+  ]) {
+    const batches = [firstBatch, { ...secondBatch, ...change }]
+    assert.equal(tags({ ...reconciled, batches })[2], '待验证', JSON.stringify(change))
+  }
+  for (const change of [
+    { actual: false },
+    { period: '2026-04' },
+    { payer: '' },
+    { book: '' },
+    { cost: { ...reconciled.cost, orders: '11' } },
+    { cost: { ...reconciled.cost, spend: '1' } },
+    { cost: { ...reconciled.cost, capacity: '' } },
+  ])
+    assert.equal(tags({ ...reconciled, ...change })[2], '待验证')
+  for (const kind of ['noNeed', 'reject', 'unsustainable']) {
+    const status = lib.salesStatus({ ...reconciled, ev: [{ ...cycle, kind }] })
+    assert.equal(status.blocked, true)
+    assert.equal(status.done, false)
+  }
+})
+test('规格变更、重新打样、未验收及试销早于样品时旧批次仅供参照', () => {
+  const spec = { id: 'spec1' }
+  const a = { id: 'sample1', name: '首版', date: '2026-02-02', spec, checks: [{ result: 'pass' }] }
+  const b = { ...a, id: 'sample2', name: '第二版' }
+  const check = (t) => lib.salesStatus(lib.scopedSales(reconciled, t)).done
+  assert.equal(check({ spec, samples: [a] }), true)
+  // A restored study without the referenced sample cannot claim that it passed acceptance.
+  assert.equal(check({}), false)
+  const unbound = {
+    ...reconciled,
+    batches: reconciled.batches.map((b) => ({ ...b, sampleName: '', sampleId: '' })),
+  }
+  const early = lib.scopedSales(unbound, {})
+  assert.deepEqual(tags(early), ['有支持', '有支持', '待验证'])
+  assert.equal(lib.salesStatus(early).done, false)
+  assert.match(lib.salesStatus(early).detail, /未绑定样品/)
+  assert.doesNotMatch(lib.judge(early).resource, /扩大一批/)
+  assert.equal(lib.salesStatus(lib.scopedSales(unbound, { spec, samples: [a] })).done, false)
+  for (const t of [
+    { spec: { id: 'spec2' }, samples: [a] },
+    { spec, samples: [a, b] },
+    { spec, samples: [a, { ...b, checks: [{ result: 'fail' }] }] },
+    { spec, samples: [a, { ...b, checks: [{ result: 'pending' }] }] },
+    { spec, samples: [{ ...a, date: '2026-03-07' }] },
+    { spec, samples: [] },
+  ])
+    assert.equal(check(t), false)
+  assert.equal(reconciled.batches.length, 2)
+  assert.match(lib.salesReport(reconciled, { spec, samples: [a, b] }), /历史参照/)
+  assert.doesNotMatch(lib.salesReport(reconciled, { spec, samples: [a] }), /历史参照/)
+})
+test('替代来源按交付未退款人数核对，缺失项不能冒充增量', () => {
+  const record = { ...reconciled, batches: [{ ...firstBatch, refunded: 1, newUse: 2, own: 1 }] }
+  assert.match(lib.salesReport(lib.readStudy(record)), /原来不买 2 人.*自家旧品转入 1 人.*未核实 1 人/)
+  for (const switched of [2, -1, '0', true, 0.1])
+    assert.throws(() => lib.readStudy({ ...record, batches: [{ ...record.batches[0], switched }] }))
+})
+test('试销草案扣除退款，首单与复购分开，不覆盖实账', () => {
+  const sample = { ...reconciled, batches: [{ ...firstBatch, refunded: 1 }], actual: false }
+  const group = lib.salesGroups(sample)[0]
+  const draft = lib.saleDraft(sample, group)
+  assert.equal(draft.cost.revenue, '15.92')
+  assert.equal(draft.cost.orders, '5')
+  assert.equal(draft.cost.buyers, '5')
+  assert.equal(draft.actual, false)
+  assert.equal(draft.cost.capacity, undefined)
+  assert.equal(group.total.balance, 1510)
+  assert.equal(lib.saleDraft(reconciled, group), null)
+  assert.equal(reconciled.cost.revenue, '19.9')
+  assert.match(lib.salesReport(sample), /复购 未追踪/)
+  assert.match(lib.salesReport(sample), /报价后交付未退 16.0%/)
+  assert.match(lib.salesReport(sample), /交付后全退 20.0%/)
+  assert.match(lib.salesReport(sample), /交付未退者复购 未测/)
+  assert.match(lib.salesReport(reconciled), /复购 2/)
+  assert.equal(lib.salesGroups({ ...sample, batches: [{ ...firstBatch, delivered: 0 }] })[0].cost, null)
+})
+test('备份保留试销明细，未授权为 AI 证据，拒绝重复与非法字段', () => {
+  const restored = lib.readStudy(JSON.parse(JSON.stringify(reconciled)))
+  assert.equal(restored.batches.length, 2)
+  assert.equal(restored.ev.length, 0)
+  assert.equal(restored.batches[1].proof, secondBatch.proof)
+  assert.equal(lib.salesStatus(restored).done, true)
+  assert.equal(lib.readStudy(record).batches.length, 0)
+  for (const change of [
+    { id: firstBatch.id },
+    { proof: '订单 1-5' },
+    { proof: [] },
+    { proof: '' },
+    { sampleId: [] },
+    { reach: 4 },
+    { paid: '5' },
+    { paid: 6.2 },
+    { delivered: 6 },
+    { refunded: -1 },
+    { repeat: 6 },
+    { repeat: false },
+    { date: '2025-02-29' },
+    { date: '3000-12-01' },
+    { price: 1.001 },
+    { spend: true },
+    { fixed: -1 },
+    { independent: 'true' },
+    { bias: 'fake' },
+    { variable: null },
+  ])
+    assert.throws(() => lib.readStudy({ ...record, batches: [firstBatch, { ...secondBatch, ...change }] }))
+  for (const batches of [true, null, {}, [null]]) assert.throws(() => lib.readStudy({ ...record, batches }))
 })
 test('正常经营与反证分开，预估支出和内部工具不冒充实账', () => {
   assert.equal(lib.economics(cost).surplus, 7000)
@@ -221,4 +391,288 @@ test('逐项对照区分未测、零人、无改善和有改善，整组胜出�
   assert.ok(lib.compareResult(old, 2))
   assert.equal(lib.layerReview(['09D', '11E'], old, 'test')[0].label, '待单测')
   assert.equal(lib.layerReview(['09D'], old, 'test')[0].drop, true)
+})
+
+test('四类创新起点的每条假设均可按指定方法推演，补充条件保留且不冒充证据', () => {
+  for (const [kind, seed, context = ''] of [
+    ...[
+      '经常一个人出差的上班族',
+      '银发人群',
+      '宠物主人',
+      '独居青年',
+      '办公室白领',
+      '健身爱好者',
+      '零售门店经理',
+      '纺织厂主',
+      '人工智能开发者',
+    ].map((seed) => ['audience', seed]),
+    ['audience', '夜班护士', '回来时不要吵到家人'],
+    ['tech', '无源温度识别标签', '冷链超温可追溯'],
+    ['tech', '快速吸水材料'],
+    ['resource', '闲置的注塑工厂'],
+    ['resource', '有一条闲置产线', '只接小批量的订单'],
+    ...['雨天没地方晾湿雨衣', '找不到钥匙', '漏单', '噪音', '难洗', '只能单手操作', '长'.repeat(160)].map(
+      (seed) => ['problem', seed],
+    ),
+  ]) {
+    const routes = lib.opportunityRoutes(kind, seed, context)
+    assert.equal(routes.length, 3)
+    assert.equal(new Set(routes.map((b) => b.q)).size, 3, seed)
+    for (const b of routes) {
+      assert.ok(lib.validStart(b.start), seed + ' — ' + b.q)
+      assert.equal(b.signal, '')
+      assert.equal(b.vals.length, 10)
+      assert.equal(lib.choose(b).ids[0], b.start.method)
+      const d = lib.design(b, b.start.method)
+      assert.equal(d.what, b.start.design)
+      assert.equal(d.trial, b.start.test)
+      if (b.t === 'house') {
+        assert.ok(d.mock.includes(b.vals[5]))
+        assert.ok(d.mock.includes(b.vals[9]))
+      }
+      assert.ok(d.what.includes(context))
+    }
+  }
+})
+
+function pilotFixture() {
+  const spec = { id: 'spec1', revision: 1, items: [{}] }
+  const sample = {
+    id: 'sample1',
+    name: '首版',
+    date: '2026-02-02',
+    spec,
+    stage: '小批试产',
+    checks: [{ result: 'pass' }],
+  }
+  const study = { ...reconciled, ev: [{ ...cycle, kind: 'market' }] }
+  const quote = {
+    id: 'q1',
+    specId: 'spec1',
+    name: '甲厂',
+    moq: 10,
+    unit: 10,
+    processing: 0,
+    testing: 0,
+    mold: 0,
+    freight: 0,
+    storage: 0,
+    sampleDays: 3,
+    lead: 10,
+    yieldPct: 100,
+    deposit: 100,
+    balanceDays: 0,
+    qc: 'pass',
+  }
+  const s = {
+    id: 's1',
+    name: '首批',
+    quote,
+    production: 10,
+    sales: 10,
+    price: 18,
+    budget: 100,
+    returns: 0,
+    fee: 0,
+    cac: 1,
+    days: 3,
+    collection: 5,
+  }
+  const t = { spec, samples: [sample], supply: { selected: s.id, scenarios: [s], quotes: [quote] } }
+  return { t, study, s, sample, spec }
+}
+
+test('试销盈利后仍核对技术复测和关键任务，任务通过不能替代技术验证', () => {
+  const { t, study, s } = pilotFixture()
+  s.budget = 120
+  const check = () => lib.gateChecks(t, {}, study)
+  const advice = () => lib.projectJudgement(study, t).resource
+  assert.equal(check()[7].done, true)
+  const route = { id: 'seal', name: '密封圈', revision: 1 }
+  const failed = {
+    routeId: route.id,
+    revision: 1,
+    specId: t.spec.id,
+    metric: '漏水',
+    actual: '有水滴',
+    proof: '密封试验单',
+    result: 'fail',
+  }
+  t.technology = { selected: route.id, routes: [route], checks: [failed] }
+  assert.equal(check()[3].target, 'technology')
+  assert.equal(check()[4].done, true)
+  assert.equal(check()[7].blocked, true)
+  assert.match(advice(), /技术验证失败/)
+  const review = {
+    stage: 3,
+    title: '确认变更',
+    critical: true,
+    status: '待复核',
+    reviewer: '品管',
+    deadline: '2026-04-01',
+  }
+  t.team = { tasks: [review] }
+  assert.equal(check()[3].target, 'team')
+  review.status = '已通过'
+  assert.equal(check()[3].done, false)
+  t.technology.checks.push({ ...failed, result: 'pass', actual: '无水滴', proof: '二次试验单' })
+  assert.equal(check()[3].done, true)
+  const final = { ...review, stage: 7, status: '待复核' }
+  t.team.tasks.push(final)
+  assert.equal(check()[7].blocked, true)
+  assert.match(advice(), /关键任务复核/)
+  final.status = '已通过'
+  assert.equal(check()[7].done, true)
+  assert.equal(advice(), '有条件扩大一批')
+  route.revision++
+  assert.equal(check()[7].done, false)
+  assert.match(advice(), /复测技术路线/)
+})
+
+test('阶段证据按本版重算，当前销售、试产、供应、上市与实验分别判断', () => {
+  const { t, study, s, sample, spec } = pilotFixture()
+  const check = () => lib.gateChecks(t, {}, study)
+  assert.equal(check().length, 8)
+  assert.equal(check()[4].target, 'supply')
+  assert.equal(check()[5].done, false)
+  assert.equal(check()[6].done, true)
+  assert.equal(check()[7].blocked, true)
+  assert.match(lib.projectJudgement(study, t).resource, /资金风险/)
+  s.budget = 120
+  assert.ok(check().every((x) => x.done && !x.blocked))
+  assert.equal(lib.projectJudgement(study, t).resource, '有条件扩大一批')
+  sample.stage = '功能样'
+  assert.equal(check()[3].done, true)
+  assert.equal(check()[5].done, false)
+  assert.equal(check()[7].target, 'sample')
+  sample.stage = '小批试产'
+  t.gates = { cards: [{ stage: 3 }], history: [{ stage: 0, to: 0, decision: '暂时搁置' }] }
+  assert.equal(check()[7].done, false)
+  assert.equal(lib.projectJudgement(study, t).resource, '暂时搁置')
+  assert.deepEqual(tags(study), ['有支持', '有支持', '有支持'])
+  t.gates.cards[0].result = { outcome: '未达标' }
+  assert.equal(check()[7].blocked, true)
+  t.gates.cards[0].result = { outcome: '达标' }
+  assert.equal(check()[7].done, true)
+  t.spec = { ...spec, id: 'spec2', revision: 2 }
+  assert.ok(
+    check()
+      .slice(3)
+      .every((x) => !x.done),
+  )
+})
+
+test('另存、组合和从品类研究派生的版本按项目归组，不按标题合并或继承结论', () => {
+  const source = {
+    landscape: { rows: [{ text: '早期观察' }] },
+    gates: {
+      name: '产品改版',
+      owner: '李',
+      deadline: '2026-12-30',
+      next: '试产',
+      history: [{ decision: '继续投入' }],
+      cards: [{}],
+    },
+    review: 'r1',
+    supply: {},
+    samples: [{}],
+    category: {},
+  }
+  const branch = lib.projectBranch(source, 'A')
+  assert.deepEqual(Object.keys(branch).sort(), ['familyId', 'gates', 'landscape', 'parentId'])
+  assert.equal(branch.gates.owner, '李')
+  assert.equal(branch.gates.history.length, 0)
+  assert.equal(branch.gates.cards.length, 0)
+  branch.landscape.rows[0].text = '新版观察'
+  assert.equal(source.landscape.rows[0].text, '早期观察')
+  const child = lib.projectBranch(branch, 'B')
+  const rows = [
+    { uid: 'C', temp: child },
+    { uid: 'B', temp: branch },
+    { uid: 'X', temp: { name: '产品改版' } },
+    { uid: 'A', temp: source },
+  ]
+  assert.equal(lib.projectGroups(rows).length, 2)
+  assert.equal(lib.projectGroups(rows.slice(0, 3))[0].length, 2)
+})
+
+test('评审按当前对象核对实际试点，原型只支持技术验证，资金风险仍生效', () => {
+  for (const [type, stage, proto] of [
+    ['venue', '空间试点'],
+    ['service', '服务试点'],
+    ['app', '应用试运行', '界面原型'],
+    ['content', '内容试发行', '内容试读'],
+    ['event', '活动试办'],
+    ['solution', '方案试行'],
+  ]) {
+    const { t, study, sample } = pilotFixture()
+    const check = () => lib.gateChecks(t, { t: type }, study)
+    sample.stage = stage
+    assert.equal(check()[5].blocked, true, type)
+    delete t.supply
+    assert.equal(check()[5].done, true, type)
+    assert.equal(check()[3].done, true, type)
+    sample.checks[0].result = 'fail'
+    assert.equal(check()[5].done, false, type)
+    sample.checks[0].result = 'pass'
+    sample.stage = '小批试产'
+    assert.equal(check()[3].done, false, type)
+    assert.equal(check()[5].done, false, type)
+    if (proto) {
+      sample.stage = proto
+      assert.equal(check()[3].done, true, type)
+      assert.equal(check()[5].done, false, type)
+      assert.ok(check()[5].detail.includes(stage))
+    }
+  }
+})
+test('备份区分设计对象与收费方式，旧记录可读，非法对象不导入', () => {
+  const data = { uid: 'manual01', q: '零食', stage: 'blind', kind: 'undecided', ev: [] }
+  assert.equal(lib.readStudy(data).subject, undefined)
+  assert.equal(lib.readStudy({ ...data, subject: 'venue' }).subject, 'venue')
+  for (const subject of ['constructor', '错误', null, ['venue']])
+    assert.throws(() => lib.readStudy({ ...data, subject }))
+})
+test('独立组保存每组人数，历史同组记录不会被重新解释', () => {
+  const data = { counts: [10, 4, 5, 6], source: '签到记录' }
+  assert.match(lib.compareResult({ ...data, independent: true }), /独立分组，每组 10 人/)
+  assert.match(lib.compareResult(data), /同组 10 人/)
+  assert.equal(lib.compareResult({ ...data, independent: 'false' }), '')
+})
+
+test('五年新品完整覆盖 2022—2026 年，每个案例都有热度依据、三步图解与可打开的矩阵关联', () => {
+  const examples = cases.items.slice(96)
+  const matrix = new Set(cases.items.slice(0, 96).map((x) => x.id))
+  const counts = {}
+  assert.ok(examples.length >= 50)
+  for (const x of examples) {
+    assert.match(x.id, /^H[0-9]+$/)
+    assert.match(x.date, /^202[2-6]\.(0[1-9]|1[0-2])$/, x.id)
+    const year = x.date.slice(0, 4)
+    counts[year] = (counts[year] || 0) + 1
+    for (const k of [
+      'market',
+      'brand',
+      'subject',
+      'product',
+      'title',
+      'sector',
+      'channel',
+      'metric',
+      'proof',
+      'design',
+      'way',
+    ])
+      assert.ok(x[k].trim(), x.id + k)
+    assert.ok(['新产品', '新品牌', '新品类'].includes(x.tag))
+    assert.ok(['线上商品', '线上服务', '线上线下', '线下门店', '实体商品'].includes(x.channel), x.id)
+    assert.ok(
+      x.refs.length > 0 && x.refs.every(([label, url]) => label && new URL(url).protocol === 'https:'),
+      x.id,
+    )
+    assert.ok(x.near.length === 2 && x.near.every((id) => matrix.has(id)), x.id)
+    assert.equal(kit.steps[x.id].length, 3, x.id)
+  }
+  assert.deepEqual(Object.keys(counts), ['2022', '2023', '2024', '2025', '2026'])
+  assert.ok(counts[2022] >= 10 && counts[2023] >= 10)
 })

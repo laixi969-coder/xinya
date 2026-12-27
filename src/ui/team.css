@@ -1,0 +1,119 @@
+#modal #teamForm {
+  margin-top: 16px;
+}
+#modal #teamForm .teamCritical {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  cursor: pointer;
+}
+#teamForm .teamCritical input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.teamTask time {
+  white-space: nowrap;
+}
+.teamMember {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.teamDrafts {
+  margin-top: 16px;
+  padding: 12px 16px;
+  border-radius: 6px;
+  background: var(--bg);
+}
+.teamDrafts .rdRow {
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.teamDrafts > summary,
+.teamLog summary {
+  color: var(--accent);
+  cursor: pointer;
+  width: fit-content;
+}
+.teamDrafts[open] > summary {
+  margin-bottom: 8px;
+}
+.teamTask {
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+#rdPanel .teamTask h4 {
+  margin: 4px 0;
+}
+.teamState {
+  font-weight: 600;
+  color: var(--accent);
+  font-size: 13px;
+}
+.teamState.closed {
+  color: #14634c;
+}
+.teamState.risk {
+  color: #a7391f;
+}
+.teamBody,
+.teamLatest,
+.teamLog p {
+  margin: 9px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.teamLatest {
+  background: var(--bg);
+  padding: 10px 12px;
+}
+.teamFilters {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.teamFilters select {
+  max-width: min(100%, 220px);
+}
+.teamFilters span {
+  color: var(--sub);
+  font-size: 13px;
+}
+.teamLog {
+  margin-top: 9px;
+  font-size: 13px;
+}
+@media (max-width: 620px) {
+  .teamMember {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .teamMember > label:first-child {
+    grid-column: 1 / -1;
+  }
+  .teamDrafts {
+    padding: 12px;
+  }
+  .teamFilters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .teamFilters select {
+    width: 100%;
+    max-width: none;
+  }
+  .teamTask .rdRow {
+    gap: 4px;
+  }
+  .teamTask .rdActions {
+    gap: 7px 13px;
+  }
+  .teamLog summary {
+    padding: 6px 0;
+  }
+}

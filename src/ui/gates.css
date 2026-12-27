@@ -1,0 +1,70 @@
+.gatePath {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  margin: 10px 0;
+  list-style: none;
+  padding: 0;
+  gap: 4px;
+}
+#modal #gateForm {
+  margin-top: 14px;
+}
+.gatePath button {
+  width: 100%;
+  text-align: left;
+  padding: 12px 8px;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  background: var(--bg);
+  border-bottom: 3px solid transparent;
+}
+.gatePath span {
+  display: block;
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--sub);
+  margin-bottom: 4px;
+}
+.gatePath button:is(:hover, [aria-current]) {
+  background: var(--wash);
+  color: var(--accent);
+  border-bottom-color: var(--primary);
+}
+.gateHistory {
+  border-bottom: 1px solid var(--line);
+  padding: 12px 0;
+}
+.gateHistory summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+.gateReading {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+}
+.gateWarning {
+  background: #fff6ed;
+  color: #823b17;
+  padding: 9px 12px;
+  font-size: 13.5px;
+}
+#modal .rdForm .gateWarning label {
+  color: inherit;
+}
+@media (max-width: 890px) {
+  .gatePath {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 460px) {
+  .gatePath button {
+    font-size: 13px;
+    padding: 9px 3px;
+    text-align: center;
+  }
+  .gatePath span {
+    font-size: 11px;
+  }
+}

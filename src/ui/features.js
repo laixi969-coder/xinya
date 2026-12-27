@@ -1,5 +1,5 @@
 const marketLabels = ['竞品与渠道对照', '需求假设', '其他解释', '下一步核实'],
-  ideaLabels = ['产品名', '品类机会', '设计方案', '验证实验']
+  ideaLabels = ['方案名', '品类机会', '设计方案', '验证实验']
 let marketWork = null,
   ideaWork = null,
   ideaResult = null
@@ -40,6 +40,7 @@ async function analyzeMarket() {
     const result = await textRun('market', '/market', {
       ctx: {
         品类: r.q,
+        设计对象: designObject(researchBrief(r)),
         方案: r.title,
         人群: r.user,
         场景: r.scene,
@@ -67,6 +68,7 @@ function ideaData() {
   const m = model(brief, choice, temp)
   return {
     品类: brief.q,
+    设计对象: designObject(brief),
     用户: m.user,
     时刻: m.scene,
     目标: m.goal,
@@ -74,7 +76,7 @@ function ideaData() {
     现有替代: m.old,
     已有设计: m.name + ' · ' + m.plan,
     参考案例: m.methods.map((x) => x.brand + ' · ' + x.product).join(' / '),
-    创新方法: methodLine(m.methods),
+    创新方法: methodLine(m.methods, brief),
     案例做法: m.methods.map((x) => x.id + ' ' + x.way).join(' / '),
     用户观察: linkName(temp) ? '' : approvedSignal(brief),
     销售渠道: m.channel,
@@ -156,6 +158,7 @@ document.addEventListener('click', (e) => {
       goal,
       aiDraft: true,
       ...priorReference(brief.q),
+      ...projectBranch(temp, active),
       ideaModel: ideaResult.model,
     }
     active = ''
@@ -168,6 +171,27 @@ document.addEventListener('click', (e) => {
 })
 const sampleScene = '__SCENE__'
 function sampleFor(p) {
+  if (
+    brief.t === 'venue' &&
+    (brief.q === '零食超市' || brief.q === '生鲜超市') &&
+    choice === '09D' &&
+    !brief.custom &&
+    !temp.layers &&
+    !temp.plan &&
+    !temp.name &&
+    !temp.goal &&
+    !temp.scene &&
+    p.form === 'venue' &&
+    !p.customPrompt &&
+    p.style === defaultPack().style &&
+    p.prompt === packPrompt(defaultPack())
+  ) {
+    if (brief.q === '生鲜超市')
+      return p.prompt === '__FRESH_PROMPT__'
+        ? { image: '__FRESH__', name: '巷口集', file: '巷口集-生鲜超市空间品牌主图.webp', featured: true }
+        : null
+    return { image: '__STORE__', name: '巷口集', file: '巷口集-零食超市双动线.webp' }
+  }
   if (
     demo &&
     !temp.layers &&

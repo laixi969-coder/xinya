@@ -1,0 +1,70 @@
+.specRead p,
+.specCriterion,
+.specCheck {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.specRead p {
+  margin: 5px 0 12px;
+}
+.specRead summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.specRead .rdActions {
+  margin-top: 12px;
+}
+.specCriterion {
+  margin-top: 12px;
+}
+.specPhoto {
+  display: block;
+  max-width: min(100%, 260px);
+  max-height: 220px;
+  object-fit: contain;
+  margin-block: 8px;
+}
+.specItem,
+.specCheck {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 12px;
+  min-width: 0;
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+.specItem legend,
+.specCheck legend {
+  padding: 0 6px;
+  font-weight: 600;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#specItems,
+#specBom {
+  display: grid;
+  gap: 12px;
+}
+#specItems:has(.specItem:only-child) .linkbtn,
+#specBom:empty {
+  display: none;
+}
+.specMaterial {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr auto;
+  align-items: end;
+  gap: 10px;
+}
+.specItem .linkbtn {
+  justify-self: end;
+}
+#specForm .fields,
+#sampleForm .fields {
+  margin: 0;
+}
+@media (max-width: 620px) {
+  .specMaterial {
+    grid-template-columns: 1fr 1fr;
+  }
+}

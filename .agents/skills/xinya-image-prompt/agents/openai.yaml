@@ -1,0 +1,4 @@
+interface:
+  display_name: "新芽商业摄影与空间提示词"
+  short_description: "用参考图校准新芽的产品摄影、空间主图与实际出图提示词"
+  default_prompt: "用 $xinya-image-prompt 对照参考图与新芽的实际成片，优化当前设计的生图提示词并复测。"

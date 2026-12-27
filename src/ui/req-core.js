@@ -7,18 +7,19 @@ const reqTypes = {
   use: '已实际使用',
   sale: '已付费未核交付',
   paid: '已付费且交付',
-  cycle: '多批次正常价交付',
+  cycle: '自报多批正常价交付',
   noNeed: '反证 · 需求',
   reject: '反证 · 方案',
   unsustainable: '反证 · 模式',
 }
 const reqPurposes = {
-  goods: ['商品与服务', '记录收到真实报价、按约交付、退款和下一次自发选择。不要用领样人数代替付费人数。'],
+  undecided: ['待确认', '先确认谁使用、谁付费、交付什么，以及按次、按期或其他结算方式。在「验证条件」中选择合适的方式。'],
+  goods: ['单次交易与交付', '记录收到真实报价、按约交付、退款和下一次自发选择。不要用领样人数代替付费人数。'],
   rare: [
     '低频或耐用品',
     '看单次净贡献、交付质量、退款、转介绍与下一批新客。季节性和产能要单独检查，无须短期复购。',
   ],
-  subscription: ['订阅与软件', '跟踪激活、拿到报价、实际付费和续约。注册不说明用户用过核心功能。'],
+  subscription: ['订阅与续费', '跟踪激活、拿到报价、实际付费和续约。注册不说明用户用过核心功能。'],
   feature: [
     '已有产品的新功能',
     '只判断新增功能。记录原任务频次与人工替代，安排可撤回的试点，核算多留住或新增加的收入。已有客户不会自动计入。',
@@ -75,12 +76,9 @@ function economics(f = {}) {
     cap = number('capacity'),
     buyers = number('buyers')
   let contribution = got !== null && cost !== null ? got - cost : null
-  let breakEven =
-    contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
+  let breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
   let surplus =
-    qty !== null && contribution !== null && fixed !== null
-      ? qty * contribution - fixed - (spend ?? 0)
-      : null
+    qty !== null && contribution !== null && fixed !== null ? qty * contribution - fixed - (spend ?? 0) : null
   const overflow =
     surplus !== null && (!Number.isSafeInteger(qty * contribution) || !Number.isSafeInteger(surplus))
   if (overflow) surplus = null
@@ -148,22 +146,23 @@ function judge(r) {
         !/忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(e.text),
     ),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
-    clean = valid.filter((e) => e.bias === 'regular'),
+    sales = salesEvidence(r),
     prior = match('old'),
     tested = match('use'),
-    paid = match('paid', 'cycle'),
-    sold = match('sale'),
-    cycles = clean.filter((e) => e.kind === 'cycle' && e.limit?.trim() && e.when),
+    delivered = !!match('paid', 'cycle').length || sales.paid,
+    sold = !!match('sale').length || sales.sold,
     noncommercial = r.kind === 'internal',
     ads = r.kind === 'platform',
     scope = r.kind === 'feature',
-    pos = [match(...supportive), match('use', 'sale', 'paid', 'cycle'), cycles],
+    pos = [match(...supportive), match('use', 'sale', 'paid', 'cycle'), []],
+    hasProblem = !!pos[0].length || sales.paid || sales.sold,
+    hasChoice = !!pos[1].length || sales.paid || sales.sold,
     neg = adverse.map((k) => match(k)),
     hot = match('commit'),
     moneySupported =
       cost.covered &&
       r.actual &&
-      cycles.length &&
+      sales.complete &&
       !!r.payer?.trim() &&
       !!r.period?.trim() &&
       !!r.book?.trim(),
@@ -177,15 +176,15 @@ function judge(r) {
   const items = [
     verdict(
       0,
-      pos[0].length,
+      hasProblem,
       neg[0].length,
       neg[0].length
-        ? pos[0].length
+        ? hasProblem
           ? '不同观察相互冲突，先复核是否属于同一场景。'
           : '在本次观察范围内有人并未遇到预设问题。'
         : prior.length
           ? '目标用户已为替代方法付出时间、金钱或精力，问题有行为依据。'
-          : pos[0].length
+          : hasProblem
             ? '已记录目标场景中的使用或交易。还需排除礼赠、折扣等其他动机。'
             : hot.length
               ? '已有带成本的承诺，仍需查看用户原有行为或实际使用。'
@@ -193,15 +192,15 @@ function judge(r) {
     ),
     verdict(
       1,
-      pos[1].length,
+      hasChoice,
       neg[1].length,
       neg[1].length
-        ? pos[1].length
+        ? hasChoice
           ? '已有选择和弃用同时存在，先分开核对渠道、退款及交付条件。'
           : '在记录的条件下有人拒绝或放弃。先排查价格、信任与交付。'
-        : paid.length
+        : delivered
           ? '已记录真实付费及交付，只支持该批次、该价格和渠道下的选择。'
-          : sold.length
+          : sold
             ? '有成交记录，仍未核验交付与退款。'
             : tested.length
               ? '只支持发生过实际使用。付费与持续采用需另验。'
@@ -212,8 +211,7 @@ function judge(r) {
     verdict(
       2,
       moneySupported,
-      neg[2].length ||
-        !!(economicsRisk && r.actual && r.period?.trim() && r.book?.trim() && !cost.conflict),
+      neg[2].length || !!(economicsRisk && r.actual && r.period?.trim() && r.book?.trim() && !cost.conflict),
       cost.conflict
         ? cost.issue
         : cost.loss
@@ -226,9 +224,7 @@ function judge(r) {
                 ? '已记录交付、资金或激励方面的反证。'
                 : moneySupported
                   ? '有多批正常价交付和同期正结余记录。仍要检查获客可复制性、回款与关键依赖。'
-                  : cost.contribution > 0
-                    ? '单笔贡献为正。还需多批正常价交付、同期实账、获客成本、产能与回款依据。'
-                    : '尚缺多批次交付和可比口径的收入、成本或产能记录。',
+                  : sales.summary,
     ),
   ]
   if (noncommercial) {
@@ -279,7 +275,7 @@ function judge(r) {
     measure = '完成时间、返工次数、结果质量及维护时间。'
     goOn = '收益足以抵消学习和维护投入时保留。'
     halt = '没有改善或维护负担更重就收缩范围。'
-  } else if (!pos[0].length) {
+  } else if (!hasProblem) {
     resource = '先验证问题'
     why = '已有资料不足以支持投入开发。先确认顾客上一次为解决问题做了什么。'
     what =
@@ -291,7 +287,7 @@ function judge(r) {
     measure = '复现过具体代价的人数 / 有过该场景的受访人数，另记实际耗时或支出。'
     goOn = '若独立用户反复展示同一阻碍和真实代价，再进入新旧方案对照。'
     halt = '若只得到礼貌偏好，先换招募渠道。确认场景后仍找不到代价，就暂停此假设。'
-  } else if (weakOffer || !paid.length) {
+  } else if (weakOffer || !delivered) {
     resource = weakOffer ? '做一次新旧对照' : '核实付费和交付'
     why = weakOffer
       ? '用户有原来的解决办法，换成新方案的理由仍需行为证明。'
@@ -331,11 +327,11 @@ function judge(r) {
           ? '已有使用者为什么拒绝、弃用或退款？是否只改变一处就能改善？'
           : noncommercial
             ? '谁愿意长期维护、实际节约了什么？'
-            : !pos[0].length
+            : !hasProblem
               ? '用户上一次在这个场景中，用什么办法解决问题，付出了哪些实际代价？'
               : weakOffer
                 ? '给出真实价格和旧方案后，使用者会选什么，谁来拍板？'
-                : !paid.length
+                : !delivered
                   ? '交付后谁实际付了多少，有哪些退款或撤销？'
                   : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
   const alt = ads
@@ -346,7 +342,7 @@ function judge(r) {
         ? '采购未通过也可能因为预算周期、验收或决策权分散。'
         : r.kind === 'rare'
           ? '客户可能只在特定节点购买。需比较相同季节的下一批新客，不把短期不复购当成没有需求。'
-          : !pos[0].length
+          : !hasProblem
             ? '用户也许认为现有做法已经足够好，或者只是在礼貌性表达兴趣。'
             : '已有选择也可能来自折扣、渠道便利或熟人关系。用独立客源与正常价复核。'
   const rank = ['cycle', 'paid', 'sale', 'use', 'old', 'commit', 'voice'],
@@ -356,6 +352,7 @@ function judge(r) {
   return {
     items,
     cost,
+    sales,
     support,
     against,
     alt,

@@ -166,14 +166,20 @@ function applyFile() {
   renderR()
   toast('新增 ' + count + ' 条线索，重复片段已跳过')
 }
-function reportText(r) {
+function reportText(r, t = salesPlan(r)) {
   if (!r) return ''
-  const j = judge(r),
+  const j = projectJudgement(r, t),
     c = j.cost,
     a = r.ai
   return [
     '# 真需求研究 · ' + (r.title || r.q),
-    '研究对象　' + r.q + ' / ' + reqPurposes[r.kind][0] + ' / ' + (r.date || dayR()),
+    '研究对象　' +
+      r.q +
+      (r.subject && Object.hasOwn(types, r.subject) ? ' / ' + types[r.subject][0] : '') +
+      ' / ' +
+      reqPurposes[r.kind][0] +
+      ' / ' +
+      (r.date || dayR()),
     ...Object.keys(reqFields)
       .slice(2)
       .filter((k) => r[k])
@@ -192,7 +198,14 @@ function reportText(r) {
         unique([...x.plus, ...x.minus].map((e) => e.id)).join(' '),
     ),
     '## 依据与缺口',
-    '最强线索　' + (j.support ? j.support.id + ' ' + j.support.text : '待核实'),
+    '最强线索　' +
+      (j.support
+        ? j.support.id + ' ' + j.support.text
+        : j.sales.paid
+          ? '见试销台账的交付记录'
+          : j.sales.sold
+            ? '见试销台账的订单记录'
+            : '待核实'),
     '最强反证　' +
       (j.against ? j.against.id + ' ' + j.against.text : '尚未确认直接反证，另看经济与交付边界。'),
     '替代解释　' + j.alt,
@@ -209,6 +222,7 @@ function reportText(r) {
           '金额按元计。假设获客支出单列、未计其他未列费用，现金缓冲按稳定消耗估算。',
         ]
       : []),
+    salesReport(r, t),
     ...marketSignals(r).map(
       ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
     ),
@@ -257,8 +271,8 @@ function downloadR(text, name, type = 'text/markdown') {
 function historyR() {
   modal(
     '历史依据 · 打开对应方案',
-    '<div class="rform"><small>仅在当前浏览器保存。可把已保存的研究导出为 JSON，切换到本机版后再导入。不会同步原始文件。</small><div class="tools2">' +
-      (rBank.length ? rbutton('backup', '下载全部备份', 'outlined') : '') +
+    '<div class="rform"><small>研究备份（JSON）仅含验证材料、成本及试销记录，不含品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。</small><div class="tools2">' +
+      (rBank.length ? rbutton('backup', '下载研究备份', 'outlined') : '') +
       rbutton('restore', '导入备份', 'outlined') +
       '<input type="file" id="restoreFile" accept=".json" hidden>' +
       rbutton('coffee', '看咖啡示例', 'linkbtn') +
@@ -274,7 +288,7 @@ function historyR() {
                 ' · ' +
                 r.ev.length +
                 ' 条材料 · ' +
-                safe(judge(r).resource) +
+                safe(projectJudgement(r, salesPlan(r)).resource) +
                 '</small><div>' +
                 rbutton('open', '打开方案', 'linkbtn', r.uid) +
                 rbutton('drop', '移除', 'subtle', r.uid) +
@@ -337,12 +351,17 @@ function readStudy(raw) {
   const clean = (x, n = 200) => (typeof x === 'string' ? x.slice(0, n) : ''),
     r = blankStudy()
   r.uid = raw.uid
+  r.batches = readBatches(raw.batches)
   for (let k of Object.keys(reqFields)) r[k] = clean(raw[k], 1800)
   r.pivot = full.some((x) => x.id === raw.pivot) ? raw.pivot : ''
   r.trial = clean(raw.trial, 1800)
   r.date = clean(raw.date)
   r.stage = raw.stage
   r.kind = raw.kind
+  if (raw.subject !== undefined) {
+    if (typeof raw.subject !== 'string' || !Object.hasOwn(types, raw.subject)) throw Error()
+    r.subject = raw.subject
+  }
   r.actual = raw.actual === true
   r.example = raw.example === true
   r.original = raw.original === true

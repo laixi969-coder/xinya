@@ -1,8 +1,11 @@
 """Test the actual launcher code. No Keychain or outside service calls."""
 
+import base64
 import json
 import sys
 import unittest
+from email import policy
+from email.parser import BytesParser
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -76,6 +79,77 @@ class BridgeTests(unittest.TestCase):
         for call in self.network.call_args_list:
             self.assertTrue(call.args[0].endswith("/models"))
 
+    def test_reference_choice_and_payload_must_agree_before_generating(self):
+        request = dict(provider="openai", action="generate", confirm=True,
+                       model="fixture", key="fixture", prompt="空间入口")
+        for params in [
+            {"ref": []}, {"ref": False}, {"ref": None}, {"ref": ""},
+            {"ref": "/9j/AAAA"}, {"ref": "/9j/abc"},
+            {"refSource": "layout"}, {"refSource": "texture"},
+            {"refSource": "none", "ref": "/9j/AAAA"},
+            {"refSource": "legacy"}, {"provider": "atlas", "ref": "/9j/AAAA"},
+        ]:
+            with self.subTest(params=params), self.assertRaisesRegex(ValueError, "参考图"):
+                bridge["art_call"]({**request, **params})
+        self.network.assert_not_called()
+
+    def test_image_platforms_receive_only_the_confirmed_prompt_and_reference(self):
+        # A one-pixel black JPEG drawn on a fresh canvas.
+        jpeg = (
+            "/9j/4AAQSkZJRgABAQAAAQABAAD/4gHYSUNDX1BST0ZJTEUAAQEAAAHIAAAAAAQwAABtbnRyUkdCIFhZWiAH"
+            "4AABAAEAAAAAAABhY3NwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAA9tYAAQAAAADTLQAAAAAAAAAA"
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAlkZXNjAAAA8AAAACRyWFlaAAAB"
+            "FAAAABRnWFlaAAABKAAAABRiWFlaAAABPAAAABR3dHB0AAABUAAAABRyVFJDAAABZAAAAChnVFJDAAABZAAA"
+            "AChiVFJDAAABZAAAAChjcHJ0AAABjAAAADxtbHVjAAAAAAAAAAEAAAAMZW5VUwAAAAgAAAAcAHMAUgBHAEJY"
+            "WVogAAAAAAAAb6IAADj1AAADkFhZWiAAAAAAAABimQAAt4UAABjaWFlaIAAAAAAAACSgAAAPhAAAts9YWVog"
+            "AAAAAAAA9tYAAQAAAADTLXBhcmEAAAAAAAQAAAACZmYAAPKnAAANWQAAE9AAAApbAAAAAAAAAABtbHVjAAAA"
+            "AAAAAAEAAAAMZW5VUwAAACAAAAAcAEcAbwBvAGcAbABlACAASQBuAGMALgAgADIAMAAxADb/2wBDAAYEBQYF"
+            "BAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBD"
+            "AQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgo"
+            "KCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAA"
+            "AAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AJUA"
+            "B//Z"
+        )
+        prompt = "照明柔和\n\n仅参考附图的光影"
+        response = {"data": [{"b64_json": jpeg}], "candidates": [
+            {"content": {"parts": [{"inlineData": {"data": jpeg}}]}}
+        ]}
+        self.network.side_effect = None
+        self.network.return_value = response
+        for provider in ("openai", "ark", "gemini"):
+            for source in ("none", "layout", "texture"):
+                with self.subTest(provider=provider, source=source):
+                    self.network.reset_mock()
+                    args = dict(provider=provider, action="generate", confirm=True,
+                                model="fixture", key="fixture", prompt=prompt, refSource=source)
+                    if source != "none":
+                        args["ref"] = jpeg
+                    bridge["art_call"](args)
+                    self.network.assert_called_once()
+                    url, _, payload = self.network.call_args.args
+                    if provider == "gemini":
+                        parts = payload["contents"][0]["parts"]
+                        expected = [{"text": prompt}]
+                        if "ref" in args:
+                            expected.insert(0, {"inlineData": {"mimeType": "image/jpeg", "data": jpeg}})
+                        self.assertEqual(parts, expected)
+                    elif provider == "openai" and "ref" in args:
+                        self.assertTrue(url.endswith("/images/edits"))
+                        boundary, body = payload
+                        header = f"Content-Type: multipart/form-data; boundary={boundary}\r\n\r\n"
+                        message = BytesParser(policy=policy.default).parsebytes(header.encode() + body)
+                        fields = {part.get_param("name", header="content-disposition"):
+                                  part.get_payload(decode=True) for part in message.iter_parts()}
+                        self.assertEqual(fields["prompt"], prompt.encode())
+                        self.assertEqual(fields["image[]"], base64.b64decode(jpeg))
+                    else:
+                        self.assertTrue(url.endswith("/images/generations"))
+                        self.assertEqual(payload["prompt"], prompt)
+                        if "ref" in args:
+                            self.assertEqual(payload["image"], "data:image/jpeg;base64," + jpeg)
+                        else:
+                            self.assertNotIn("image", payload)
+
     def test_combination_requires_one_change_per_layer(self):
         data = {"ctx": {"品类": "护手霜"}, "layers": [
             {"id": "07D", "action": "可替换单元"},
@@ -93,6 +167,33 @@ class BridgeTests(unittest.TestCase):
             data["layers"].append(data["layers"][0])
             with self.assertRaises(ValueError):
                 bridge["extra_call"](data, False)
+
+    def test_design_subject_is_consistent_across_idea_selection_and_naming(self):
+        cases = [
+            ("零食超市", "空间场所", "动线", "门头"),
+            ("零食超市配送服务", "服务体验", "交接", "口述"),
+            ("零食超市小程序", "数字应用", "界面", "应用名"),
+            ("咖啡课程", "内容与课程", "篇章", "作品名"),
+            ("咖啡节", "活动与赛事", "入场", "报名页"),
+            ("咖啡店数字化解决方案", "综合方案", "验收", "方案名称"),
+        ]
+        for title, kind, concept, naming in cases:
+            ctx = {"品类": title, "设计对象": kind}
+            messages = []
+
+            def answer(payload, req):
+                messages.append(req["messages"])
+                fields = req["response_format"]["json_schema"]["schema"]["properties"]
+                return {k: v.get("enum", ["概念方案"])[0] for k, v in fields.items()}, "fixture"
+
+            with patch.dict(bridge, structured=answer):
+                bridge["extra_call"]({"ctx": ctx, "layers": [{"id": "06D", "action": "分区"}]}, False)
+                bridge["explore_call"]({"ctx": ctx, "pairs": [["A", "B"]] * 6})
+                bridge["name_call"](ctx)
+            for (system, material), hint in zip(messages, [concept, concept, naming]):
+                self.assertEqual(json.loads(material["content"])["设计对象"], kind)
+                self.assertIn(hint, system["content"])
+                self.assertNotIn("印在包装", system["content"])
 
     def test_naming_accepts_design_without_innovation_fields(self):
         names = {"结构品牌名": "清露", "结构理由": "瓶口像水滴"}

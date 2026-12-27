@@ -119,11 +119,13 @@ const lenses = [
 function lensOf(b) {
   let x = lenses[b.lens]
   if (!x) return
+  const focus = experienceDesign(b, x.ids[0])
   let v = b.vals,
     keys = { 景: v[1], 事: v[2], 件: v[5], 选: v[6], 伴: v[7], 点: v[8], 品: b.q }
   return {
     ...x,
-    move: x.move.replace(/\{(.)\}/g, (_, k) => keys[k]),
+    move: focus?.what || x.move.replace(/\{(.)\}/g, (_, k) => keys[k]),
+    check: focus?.trial || x.check,
     pagesText: '《产品创新之新消费品牌》第 ' + x.pages.join('、') + ' 页',
   }
 }

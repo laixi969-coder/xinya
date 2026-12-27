@@ -1,0 +1,127 @@
+.landTopics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  margin: 16px 0 10px;
+}
+.landTopic {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: white;
+  border-radius: 5px;
+  font-size: 14px;
+  color: var(--sub);
+  text-align: left;
+}
+.landTopic span {
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+}
+.landTopic:hover {
+  border-color: var(--primary);
+}
+.landTopic.hasRows {
+  background: var(--wash);
+  color: var(--navy);
+}
+.landIdea details {
+  margin-top: 8px;
+}
+.landIdea .rdHead {
+  margin-bottom: 8px;
+}
+.landIdea .rdActions {
+  margin-top: 12px;
+}
+.landCompare > div > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 9px;
+}
+.landCompare .rdNote,
+.landCompare button,
+.landCompare > div > p + p {
+  margin-top: 8px;
+}
+.landEntry {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+}
+.landEntry time {
+  display: block;
+  color: var(--navy);
+  font-variant-numeric: tabular-nums;
+}
+.landEntry small {
+  font-size: 13px;
+  color: var(--accent);
+}
+.landEntry .rdNote {
+  margin-top: 5px;
+}
+.landEntry .rdNote a {
+  color: var(--accent);
+}
+#landForm summary {
+  margin-bottom: 6px;
+}
+#landForm .landRefs {
+  border: 1px solid var(--line);
+  padding: 8px 12px;
+  border-radius: 5px;
+  min-width: 0;
+  max-height: 210px;
+  overflow: auto;
+}
+#landForm .landRefs label {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.landRefs span {
+  display: block;
+  margin-left: 21px;
+  font-weight: 400;
+  color: var(--ink);
+}
+@media (max-width: 1050px) {
+  .landTopics {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .landTopics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .landTopic {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .landEntry {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  .landEntry > div:nth-child(2) {
+    grid-column: 1/-1;
+  }
+  .landEntry .rdActions {
+    grid-area: 1/2;
+  }
+  .landEntry time {
+    display: inline-block;
+    margin-right: 8px;
+  }
+}
+.landShift summary {
+  padding: 8px 0;
+  color: var(--accent);
+}
+.landShift .rdGrid {
+  margin-bottom: 8px;
+}

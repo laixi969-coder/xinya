@@ -32,12 +32,12 @@ function setupR() {
     '<form id="setupR" class="rform"><small></small><div class="fields">' +
       ri('q', s.q, '必填，如便携牙膏') +
       ri('title', s.title, '例如出差三晚装') +
-      '<label>使用方式' +
+      '<label>交付与收费方式' +
       selectR(
         'rKind',
         Object.fromEntries(Object.entries(reqPurposes).map(([k, a]) => [k, a[0]])),
         s.kind,
-        '使用方式',
+        '交付与收费方式',
       ) +
       '</label>' +
       ri('decision', s.decision) +
@@ -109,7 +109,7 @@ function recordForm(id = '', source) {
         use: '仅限目标用户主动使用本方案。免费试用未证明付费。',
         sale: '有本方案的实际成交记录，仍需核对交付、退款与折扣。',
         paid: '只记录按约交付并核对退款后的真实订单。',
-        cycle: '需要多批独立样本的实际交付，填明周期、条件和范围。',
+        cycle: '这条自报记录只支持本次选择。要判断是否能扩大，请在试销台账逐批记录正常价交付。',
         noNeed: '目标场景里问题不成立的实际观察。没有资料不等于反证。',
         reject: '真实用户拒绝、弃用或退款。注明方案、价格与原因。',
         unsustainable: '当前交付能力、资金、利益或依赖确实构成障碍的记录。',
@@ -166,6 +166,7 @@ function rMarket() {
   return (
     '<div class="rrow">' +
     rbutton('addMarket', '＋ 录入竞品', 'outlined') +
+    rdButton('landscape', '品类研究 →') +
     rbutton('import', '导入资料', 'linkbtn') +
     '</div>' +
     (sessionNonce ? '<button class="linkbtn" type="button" id="jumpMarket">查看市场分析 →</button>' : '') +
@@ -256,9 +257,7 @@ function asLead(it) {
       '检索 · ' +
       searchState.date +
       ' 查阅 · ' +
-      (it.kind === 'review'
-        ? '外部应用评论，非本方案交易。'
-        : '仅据搜索摘要或公开介绍，原文与口径待核实。'),
+      (it.kind === 'review' ? '外部应用评论，非本方案交易。' : '仅据搜索摘要或公开介绍，原文与口径待核实。'),
     text: [it.title, it.body].filter(Boolean).join('。').slice(0, 1600),
   }
 }
@@ -345,12 +344,13 @@ async function doAI() {
     id = r.uid,
     rev = r.rev,
     material = r.ev.filter((e) => e.include).slice(0, 15),
-    b = judge({ ...r, ev: material })
+    b = judge({ ...r, ev: material, batches: [] })
   const pivot = pivotFor(r),
     variable = pivotPlan(r, pivot)
-  const inferred = emptyBrief(r.q)
+  const inferred = researchBrief(r)
   const ctx = {
     产品: r.q,
+    设计对象: designObject(inferred),
     人群假设: r.user || inferred.vals[0],
     场景假设: r.scene || inferred.vals[1],
     任务假设: r.task || inferred.vals[2],
@@ -360,9 +360,9 @@ async function doAI() {
     价格: r.price,
     付费角色: r.payer,
     决策: r.decision,
-    应用类型: reqPurposes[r.kind][0],
+    交付与收费方式: reqPurposes[r.kind][0],
     需要核实: b.gap,
-    指定的创新方法: pivot.tag,
+    指定的创新方法: methodTag(inferred, pivot),
     优先采用的设计思路: variable.what,
     判断边界: b.items.map((x, i) => reqStatus[i] + x.tag).join('，'),
   }
@@ -397,6 +397,10 @@ async function doAI() {
   }
 }
 
+function researchBrief(r) {
+  const b = projects.find((x) => x.temp.review === r.uid)?.brief || emptyBrief(r.q, r.subject)
+  return { ...b, vals: [...b.vals] }
+}
 function pivotFor(r) {
   const fallback = {
     food: '07D',
@@ -410,11 +414,9 @@ function pivotFor(r) {
     service: '16D',
     other: '02A',
   }
-  const d = emptyBrief(r.q),
-    method = r.pivot || fallback[d.t]
-  return byid.get(
-    method === r.method && !r.pivot ? routes[d.t].split(' ').find((x) => x !== method) : method,
-  )
+  const d = researchBrief(r),
+    method = r.pivot || fallback[d.t] || routes[d.t].split(' ')[0]
+  return byid.get(method === r.method && !r.pivot ? routes[d.t].split(' ').find((x) => x !== method) : method)
 }
 function pivotUI(r) {
   const cur = pivotFor(r)
@@ -433,7 +435,7 @@ function pivotUI(r) {
   )
 }
 function pivotPlan(r, x) {
-  const d = emptyBrief(r.q)
+  const d = researchBrief(r)
   ;[r.user, r.scene, r.task, r.pain, r.alt].forEach((v, i) => {
     if (v) d.vals[i] = v
   })

@@ -15,13 +15,16 @@ function mixButton(action, label, value = '', cls = 'linkbtn', attrs = '') {
 function mixContext() {
   return JSON.stringify([ideaKey(), explorer.depth])
 }
+function mixLabel(id) {
+  return experienceDesign(brief, id)?.label || byid.get(id).tag
+}
 function draftTags() {
   return explorer.ids
     .map((id, i) => {
-      const a = byid.get(id)
-      if (!i) return `<span class="mixTag mixBase">单一版 · ${a.tag}</span>`
-      return `<span class="mixTag">${mixButton('replace', a.tag, i, '', 'title="替换方向"')}
-    ${mixButton('remove', '×', i, '', `aria-label="移除 ${a.tag}"`)}</span>`
+      const label = mixLabel(id)
+      if (!i) return `<span class="mixTag mixBase">单一版 · ${label}</span>`
+      return `<span class="mixTag">${mixButton('replace', label, i, '', 'title="替换方向"')}
+    ${mixButton('remove', '×', i, '', `aria-label="移除 ${label}"`)}</span>`
     })
     .join('')
 }
@@ -47,7 +50,7 @@ function suggested(check) {
             : layerAction(brief, x.ids[1])
         return mixButton(
           'select',
-          `<b>${x.angle}</b><span>${x.ids.map((id) => byid.get(id).tag.replace(' × ', '')).join(' ＋ ')}</span>
+          `<b>${x.angle}</b><span>${x.ids.map((id) => mixLabel(id).replace(' × ', '')).join(' ＋ ')}</span>
       <small>${safe(reason) + ' · 观察' + x.metric}</small>`,
           x.ids.join(','),
           'mixOption',
@@ -84,11 +87,11 @@ function renderExplorer() {
       ? `
     <div class="mixDraft">
       <label>单一版还有什么问题？<input maxlength="160" id="mixGap" value="${safe(explorer.gap)}" placeholder="选填 · 写下仍未解决的具体困难"></label>
-      <details><summary>调整新增设计 · ${ids.length - 1} 项</summary>
+      <details ${experienceDesign(brief, choice) ? 'open' : ''}><summary>调整新增设计 · ${ids.length - 1} 项</summary>
         ${ids
           .slice(1)
           .map(
-            (id) => `<label>${id}　${byid.get(id).tag}
+            (id) => `<label>${id}　${mixLabel(id)}
         <input data-move="${id}" maxlength="300" value="${safe(layerAction(brief, id, explorer.moves))}"></label>`,
           )
           .join('')}
@@ -173,7 +176,7 @@ function chooseLayer(index) {
       .map((a) =>
         mixButton(
           'insert',
-          `<small>${a.id}　${a.tag} · ${safe(a.short)}</small><b>${safe(design(brief, a.id).title)}</b>`,
+          `<small>${a.id}　${methodTag(brief, a)} · ${safe(a.short)}</small><b>${safe(design(brief, a.id).title)}</b>`,
           a.id,
           'mixOption',
           explorer.ids.includes(a.id) ? 'disabled' : '',
@@ -209,7 +212,10 @@ async function rankSets() {
           (x) =>
             x.angle +
             ' · ' +
-            methodLine(x.ids.map((id) => byid.get(id))) +
+            methodLine(
+              x.ids.map((id) => byid.get(id)),
+              brief,
+            ) +
             ' · ' +
             x.ids.map((id) => layerAction(brief, id).slice(0, 48)).join(' / '),
         ),
@@ -256,7 +262,7 @@ function applyMix() {
   startVersion({ ...result, base, layers, moves, gap: explorer.gap.trim(), screening: check.label })
 }
 function startVersion(draft) {
-  temp = { ...draft, ...priorReference(brief.q) }
+  temp = { ...draft, ...priorReference(brief.q), ...projectBranch(temp, active) }
   active = ''
   demo = false
   labStart()
@@ -266,7 +272,7 @@ function startVersion(draft) {
 function savedControl() {
   const base = temp.base
   return projects.find((z) => {
-    if (z.temp.layers || z.choice !== choice || z.brief.q !== brief.q) return false
+    if (z.temp.layers || z.choice !== choice || z.brief.q !== brief.q || z.brief.t !== brief.t) return false
     if (base.uid ? z.uid !== base.uid : !temp.originStudy || z.temp.review !== temp.originStudy) return false
     const m = model(z.brief, z.choice, z.temp)
     return ['name', 'plan', 'goal', 'scene', 'old'].every((k) => m[k] === base[k])
@@ -284,14 +290,14 @@ function returnToSingle() {
   }
   $('explorer').scrollIntoView({ block: 'start' })
 }
-function reviewLines(t) {
+function reviewLines(t, b = brief) {
   if (!t.comparison) return []
-  const { stage } = needCheck(linkName(t), t.comparison)
+  const { stage } = needCheck(scopedSales(linkName(t), t), t.comparison)
   return layerReview(t.layers, t.comparison, stage).map(
     ({ id, without, label }) =>
       id +
       ' ' +
-      byid.get(id).tag +
+      methodTag(b, byid.get(id)) +
       ' · ' +
       (without == null ? '' : '撤去后 ' + without + ' 人达标 · ') +
       label,
@@ -299,12 +305,12 @@ function reviewLines(t) {
 }
 function mixReview() {
   if (!temp.layers) return ''
-  const check = needCheck(linkName(temp), temp.comparison)
+  const check = needCheck(scopedSales(linkName(temp), temp), temp.comparison)
   const summary = compareResult(temp.comparison)
   const controls = temp.layers
     .map((id) => {
       const a = byid.get(id)
-      return `<p><b>${a.tag}</b>　${safe(layerAction(brief, id, temp.moves))}。观察${safe(needs[intent(a)].metric)}。</p>`
+      return `<p><b>${mixLabel(id)}</b>　${safe(layerAction(brief, id, temp.moves))}。观察${safe(experienceDesign(brief, id)?.metric || needs[intent(a)].metric)}。</p>`
     })
     .join('')
   return `<section class="mixReview"><div class="mixLine"><b>组合复核</b>
@@ -322,11 +328,13 @@ function mixReview() {
 function compareForm() {
   if (!temp.layers || draftChanged()) return
   const prev = temp.comparison
+  // Older records always used one cohort. Never reinterpret their counts.
+  const independent = prev ? !!prev.independent : !!experienceTrack(brief)?.group
   const extra =
     temp.layers.length < 2
       ? ''
       : `<p>逐项撤去后达标人数 · 选填</p>
-    <small>每次只撤去一项，其余不变。未测试请留空。</small>
+    <small>每次只撤去一项，其余不变。${independent ? '每次另用人数相同的独立组。' : ''}未测试请留空。</small>
     <div class="fields">${temp.layers
       .map(
         (id, i) =>
@@ -336,10 +344,15 @@ function compareForm() {
       .join('')}</div>`
   modal(
     '再次验证需求',
-    `<form id="mixForm" class="editor"><p>同一批人轮换三种方案，按同一标准记录达标人数。</p>
+    `<form id="mixForm" class="editor"><p>${independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标人数。</p>
     ${temp.gap ? '<p>待核对 · ' + safe(temp.gap) + '</p>' : ''}
     <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
-    <div class="fields">${['参与人数', '旧做法达标', '单一版达标', '组合版达标']
+    <div class="fields">${[
+      independent ? '每组参与人数' : '参与人数',
+      '旧做法达标',
+      '单一版达标',
+      '组合版达标',
+    ]
       .map(
         (v, i) =>
           `<label>${v}<input name="count" type="number" min="${i ? 0 : 1}" step="1" required value="${prev?.counts[i] ?? ''}"></label>`,
@@ -362,6 +375,7 @@ function compareForm() {
     const form = new FormData(e.target)
     const data = { counts: form.getAll('count').map(Number), source: form.get('source').trim() }
     const without = form.getAll('without').map((v) => (v === '' ? null : Number(v)))
+    if (independent) data.independent = true
     if (without.length) data.without = without
     if (!compareResult(data, temp.layers.length))
       return ($('mixError').textContent = '请核对记录来源和人数，达标人数不能超过参与人数。')
@@ -377,7 +391,7 @@ function trimForm() {
   const { base, layers, comparison } = temp
   if (!comparison || draftChanged()) return
   if (!storageOK || !rStored) return toast('请先备份未保存的记录')
-  const check = needCheck(linkName(temp), comparison)
+  const check = needCheck(scopedSales(linkName(temp), temp), comparison)
   const pause = currentNeed().stage === 'pause'
   const rows = layerReview(layers, comparison, check.stage)
   const lines = reviewLines(temp)
@@ -453,7 +467,10 @@ function trimForm() {
       '由「' +
       temp.name +
       '」剔除 ' +
-      methodLine(drop.map((id) => byid.get(id))) +
+      methodLine(
+        drop.map((id) => byid.get(id)),
+        brief,
+      ) +
       '。' +
       compareResult(comparison) +
       (reason ? ' 取舍理由 · ' + reason : '')

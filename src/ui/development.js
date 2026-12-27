@@ -1,0 +1,214 @@
+// The plan owns design, spec and category revisions. Trading evidence stays with its linked study.
+let rdView = 'design'
+const rdSections = {
+  design: '方案推演',
+  landscape: '品类研究',
+  technology: '技术与工艺',
+  spec: '研发任务书',
+  sample: '样品验收',
+  supply: '供应链与资金',
+  sales: '试销台账',
+  category: '品类开创',
+  review: '研发评审',
+  gates: '阶段决策',
+  team: '团队协作',
+  assets: '创新资产库',
+}
+function developmentSections(m) {
+  return m.delivery ? { ...rdSections, sample: '试点验收', supply: '容量与资金' } : rdSections
+}
+function developmentState(t, m) {
+  const study = linkName(t)
+  const r = scopedSales(study, t)
+  const j = judge(r || { ev: [], user: m.user, scene: m.scene, alt: m.old, title: m.name })
+  const need = j.items[0]
+  const checks = {
+    landscape: landscapeStatus(t, study),
+    research: {
+      label: need.tag,
+      detail: need.why,
+      done: need.tag === '有支持',
+      blocked: need.tag === '有反证',
+    },
+    technology: technologyStatus(t, study),
+    spec: specStatus(t),
+    sample: sampleStatus(t, m.delivery),
+    supply: supplyStatus(t, study),
+    sales: salesStatus(r, j),
+    category: categoryStatus(t),
+    gates: gatesStatus(t, study),
+    team: teamStatus(t, study),
+    assets: assetsStatus(t, study),
+  }
+  const { research, spec, sample, sales } = checks
+  // Category work is optional. A stronger name cannot offset a failed sample or a losing order.
+  function next() {
+    const limit = investmentLimit(t, study)
+    if (limit?.[0] === 'gates') return limit
+    if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
+    if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
+    if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
+    if (
+      limit &&
+      (checks.supply.blocked ||
+        checks.supply.stale ||
+        checks.technology.blocked ||
+        checks.technology.stale ||
+        sales.done)
+    )
+      return limit
+    if (!research.done) return ['research', '先核实用户付出的代价', j.what]
+    if (weakMix(t.comparison)) return ['design', '先精简组合设计', compareResult(t.comparison)]
+    if (!spec.done) return ['spec', '把承诺写成验收标准', spec.detail]
+    if (!sample.done)
+      return [
+        'sample',
+        m.delivery ? '按当前任务书验收' + m.delivery.stage : '按当前任务书验收样品',
+        sample.detail,
+      ]
+    if (limit && limit[0] === 'technology') return limit
+    if (checks.team.blocked) return ['team', '先完成关键任务复核', checks.team.detail]
+    if (m.delivery) {
+      const pilot = m.delivery.pilot || m.delivery.stage
+      const stage = latestSample(t).stage
+      if (stage !== pilot)
+        return [
+          'sample',
+          '登记' + pilot + '结果',
+          '当前验收的是' + stage + '。请另行记录实际试行的范围、结果和依据。',
+        ]
+    }
+    if (j.noncommercial) return ['research', j.resource, j.what]
+    if (!sales.done && !r?.batches?.length)
+      return [
+        'sales',
+        m.delivery ? '记录当前版本的真实交易' : '记录当前样品的真实试销',
+        study?.batches?.length
+          ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
+          : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
+      ]
+    if (sales.done) return ['sales', j.resource, j.what + ' ' + j.halt]
+    if (j.sales.complete && !r.payer?.trim())
+      return ['research', '补充付款与决策方', '在验证条件中填写实际付款方，区分使用者、采购人和验收人。']
+    return ['sales', '继续小试，核对交付与成本', sales.detail]
+  }
+  const [target, title, reason] = next()
+  return { checks, target, title, reason }
+}
+function developmentText(t, m) {
+  const sections = developmentSections(m)
+  const { checks, title, reason } = developmentState(t, m)
+  return [
+    '研发评审 · ' + title,
+    reason,
+    ...Object.entries(checks).map(
+      ([key, v]) => (sections[key] || '真实需求') + '　' + v.label + ' · ' + v.detail,
+    ),
+  ].join('\n\n')
+}
+function rdButton(key, label, style = 'linkbtn') {
+  return `<button type="button" class="${style}" data-rd="${key}">${safe(label)}</button>`
+}
+function renderDevelopment(m) {
+  const r = linkName(temp)
+  const { checks, target, title, reason } = developmentState(temp, m)
+  const nav = $('rdNav')
+  const panel = $('rdPanel')
+  const atPlan = rdView === 'design'
+  const sections = developmentSections(m)
+  const names = { ...sections, research: '真需求验证', cost: '成本测算' }
+  const tone = (x) => (x?.blocked || x?.stale ? 'risk' : x?.done ? 'ok' : '')
+  nav.innerHTML = Object.entries(sections)
+    .map(([key, name]) => {
+      const state = key === 'design' ? checks.research : checks[key]
+      return `<button type="button" data-rd="${key}" class="${tone(state)}" aria-pressed="${rdView === key}">
+      ${safe(name)}${state?.done || state?.blocked || state?.stale ? `<small>${state.done ? '✓' : '!'}</small>` : ''}</button>`
+    })
+    .join('')
+  $('rdDesign').hidden = !atPlan
+  panel.hidden = atPlan
+  if (atPlan) {
+    panel.replaceChildren()
+    return
+  }
+  const section = {
+    landscape: () => landscapePanel(temp, m, r),
+    technology: () => technologyPanel(temp, m, r),
+    team: () => teamPanel(temp, m, r),
+    assets: () => assetsPanel(temp, m, r),
+    gates: () => gatesPanel(temp, m, r),
+    supply: () => supplyPanel(temp, m, r),
+    spec: () => specPanel(temp, m, r),
+    sample: () => samplePanel(temp, m, r),
+    sales: () => salesPanel(r),
+    category: () => {
+      const origins = buyerOrigins(scopedSales(r, temp)?.batches || [])
+      return (
+        categoryPanel(temp, m, r) +
+        (origins
+          ? `<div class="rdSection"><b>试销时顾客原来的选择</b><p>${safe(origins)}</p>
+          <p class="rdNote">按当前版本各批首单汇总，包含特殊样本，可能跨批重复。用来找访谈对象，不能单独证明品类增量。</p>
+          ${rdButton('sales', '回看试销来源 →')}</div>`
+          : '')
+      )
+    },
+    review: () => `<div class="rdHead"><div><h3>${safe(title)}</h3><p>${safe(reason)}</p></div>
+      ${rdButton(target, '去' + names[target] + ' →', 'primary')}</div>
+      <div class="rdList">${Object.entries(checks)
+        .map(
+          ([key, x]) =>
+            `<div class="rdRow verdictRow"><b>${names[key]}</b><strong class="${tone(x)}">${safe(x.label)}</strong>
+        <span>${safe(x.detail)}</span>${rdButton(key, '查看 →')}</div>`,
+        )
+        .join('')}</div>
+      <p class="rdNote">品类判断与产品投入分开。验收取当前规格的最新版本，订单按绑定版本核对。记录来自团队自报，请保留原始凭据。</p>
+      ${m.proof ? '<p class="rdSection"><b>团队记录</b>　' + safe(m.proof) + '</p>' : ''}
+      <div class="rdActions">${rdButton('gates', '记录阶段决策 →', 'primary')}${labButton('edit', '记录取舍', 'outlined')}
+        ${r ? rbutton('iterate', '推演下一版', 'outlined') : ''}
+        <button type="button" data-art="enter" class="linkbtn">${studioTitle(brief)} ↗</button></div>`,
+  }
+  const next = {
+    landscape: 'design',
+    technology: 'spec',
+    team: 'gates',
+    gates: 'assets',
+    spec: 'sample',
+    sample: 'supply',
+    supply: 'sales',
+    sales: 'category',
+    category: 'review',
+    review: 'gates',
+  }
+  const parent = projects.find((z) => z.uid === temp.parentId)
+  panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
+      ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
+      <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
+    ${section[rdView]()}
+    <div class="rdFoot">
+      ${labButton('export', '导出完整方案 ↓', 'outlined')}
+      ${next[rdView] ? rdButton(next[rdView], names[next[rdView]] + ' →') : rdButton('design', '返回方案推演')}
+    </div>`
+}
+function switchDevelopment(key, scroll = true) {
+  if (key === 'market' || key === 'research' || key === 'cost')
+    return jumpStudy(key === 'research' ? 'records' : key)
+  if (!Object.hasOwn(rdSections, key)) return
+  if (inResearch()) {
+    $('req').hidden = true
+    $('req').replaceChildren()
+    renderExplorer()
+  }
+  rdView = key
+  renderDevelopment(model(brief, choice, temp))
+  if (scroll) $('labResult').scrollIntoView({ block: 'start' })
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-rd]')
+  if (!b || b.disabled) return
+  if (b.closest('#rdNav') && $('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
+  if (b.dataset.rd === 'gates' && rdView === 'gates' && b.closest('#rdPanel'))
+    return $('gateExperiments').scrollIntoView({ block: 'center' })
+  const fromResearch = rdView === 'landscape' && b.dataset.rd === 'category' && b.closest('#rdPanel')
+  switchDevelopment(b.dataset.rd)
+  if (fromResearch) categoryDefinitionForm(true)
+})

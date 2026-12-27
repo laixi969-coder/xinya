@@ -37,8 +37,9 @@ function zoom(x) {
   modal(x.brand + ' · ' + x.product, '<div class="zoom">' + photo(x) + sourcePic(x) + flow(x) + '</div>')
 }
 const labKey = 'category-room/ideas-v1',
-  emptyBrief = (q) => ({
-    ...identify(q),
+  emptyBrief = (q, manual = '') => ({
+    ...identify(q, manual),
+    manual,
     focus: -1,
     signal: '',
     source: '',
@@ -86,6 +87,17 @@ const projectShelf = recordStore(labKey, (z) => {
     (z.temp.retention != null && (!z.temp.comparison || typeof z.temp.retention !== 'string')) ||
     (z.temp.refinedFrom != null &&
       (typeof z.temp.refinedFrom !== 'string' || !/^\w+$/.test(z.temp.refinedFrom))) ||
+    (b.start !== undefined && !validStart(b.start)) ||
+    (z.temp.parentId != null && (typeof z.temp.parentId !== 'string' || !/^\w+$/.test(z.temp.parentId))) ||
+    (z.temp.familyId != null && (typeof z.temp.familyId !== 'string' || !/^\w+$/.test(z.temp.familyId))) ||
+    (z.temp.landscape !== undefined && !validLandscape(z.temp.landscape)) ||
+    (z.temp.supply !== undefined && !validSupply(z.temp.supply)) ||
+    (z.temp.gates !== undefined && !validGates(z.temp.gates)) ||
+    (z.temp.team !== undefined && !validTeam(z.temp.team)) ||
+    (z.temp.technology !== undefined && !validTechnology(z.temp.technology)) ||
+    (z.temp.assets !== undefined && !validAssets(z.temp.assets)) ||
+    !validSpecData(z.temp) ||
+    (z.temp.category !== undefined && !validCategory(z.temp.category)) ||
     !Number.isInteger(b.focus) ||
     b.focus < -1 ||
     b.focus >= needs.length ||
@@ -127,22 +139,22 @@ const option = (a, value) =>
 function labStart() {
   const b = brief
   $('lab').innerHTML =
-    `<div class="labtitle"><h1>创新推演</h1>${labButton('archive', '我的方案　' + projects.length, 'outlined', '')}</div>
- <form id="brief"><div class="inputline"><div class="entry"><label for="idea">产品或品类</label><input id="idea" type="search" maxlength="60" autocomplete="off" required placeholder="例如 护手霜、宠物食品、健身房" value="${demo ? '' : safe(b.q)}"></div>
+    `<div class="labtitle"><h1>创新推演</h1><div class="rdActions"><button type="button" class="linkbtn" data-exchange="inbox">协作收件</button>${labButton('projects', '项目总览', 'linkbtn')}${labButton('archive', '我的方案　' + projects.length, 'outlined', '')}</div></div>
+ <form id="brief">${entryChoices()}<div class="inputline"><div class="entry"><label for="idea">创新对象</label><input id="idea" type="search" maxlength="60" autocomplete="off" required placeholder="如 咖啡店、订餐 App、咖啡课" value="${demo ? '' : safe(b.q)}"></div>
+ <label class="focus objectKind"><span>类型</span><select id="kind" aria-label="创新对象类型">${option([['', '自动识别'], ...Object.entries(types).map(([k, v]) => [k, physicalTypes.includes(k) && k !== 'other' ? '实物 · ' + v[0] : k === 'app' ? '数字应用 · App' : v[0]])], b.manual || '')}</select></label>
  <label class="focus"><span>优先需求</span><select id="focus">${option([[-1, '综合推演'], ...needs.map((n, i) => [i, n.label])], b.focus)}</select></label><button type="submit" class="primary">开始推演　→</button></div>
- <div class="examples"><span>试试</span>${['咖啡', '香水', '保温杯', '猫砂', '记账 App', '便利店'].map((q) => labButton('sample', q, '', q)).join('')}${labButton('index', '浏览 ' + profiles.length + ' 个品类 ↗', 'linkbtn')}${b.from ? labButton('unforce', '已指定 ' + (b.hot || b.from) + ' ×', 'forced') : ''}</div>
+ <div class="examples"><span>试试</span>${['咖啡', '香水', '保温杯', '猫砂', '记账 App', '便利店', '零食超市', '生鲜超市', '上门保洁'].map((q) => labButton('sample', q, '', q)).join('')}${labButton('index', '浏览品类与示例 ↗', 'linkbtn')}${b.from ? labButton('unforce', '已指定 ' + (b.hot || b.from) + ' ×', 'forced') : ''}</div>
  <div id="lensRow">${lensOptions()}</div>
  <details id="extra" ${b.signal ? 'open' : ''}><summary>补充场景与观察 <small>选填</small></summary>
  <div class="fields"><label>真实观察或用户原话<textarea id="observed" maxlength="800" rows="2" placeholder="例如，送礼怕选错香味，先买了三支小样。">${safe(b.signal)}</textarea></label>
  <label>来源、日期与样本范围<textarea id="origin" maxlength="300" rows="2" placeholder="日期、来源、样本量，请隐去个人信息。">${safe(b.source)}</textarea></label></div>
- <div class="fieldhead"><label>产品类型　<select id="kind">${option([['', '自动识别'], ...Object.entries(types).map(([k, v]) => [k, v[0]])], b.manual || '')}</select></label><span id="matched"></span></div><div id="attributes" class="fields"></div>
+ <div class="fieldhead"><span id="matched"></span></div><div id="attributes" class="fields"></div>
  <div class="fieldhead"><button class="outlined" type="submit">重新推演</button></div></details></form>
  <div id="labResult"></div>`
   $('idea').oninput = () => {
     const changed = norm($('idea').value) !== norm(brief.q)
-    if (changed) $('kind').value = ''
-    else $('kind').value = brief.manual || ''
-    syncProfile(!changed)
+    if (!$('kind').dataset.picked) $('kind').value = changed ? '' : brief.manual || ''
+    syncProfile(!changed && !$('kind').dataset.picked)
     if (!demo && changed && $('observed').value === brief.signal && $('origin').value === brief.source) {
       $('observed').value = ''
       $('origin').value = ''
@@ -151,9 +163,46 @@ function labStart() {
   $('extra').ontoggle = () => {
     if ($('extra').open && demo && !$('idea').value) $('idea').value = brief.q
   }
-  $('kind').onchange = () => syncProfile()
+  $('kind').onchange = () => {
+    const q = $('idea').value.trim()
+    const manual = $('kind').value
+    if (!q) {
+      $('kind').dataset.picked = 'true'
+      syncProfile()
+      return
+    }
+    // A manual change has the same effect as submitting the form. If only the
+    // auto/manual flag changed, keep the active design and its edited fields.
+    const next = identify(q, manual)
+    if (!demo && norm(q) === norm(brief.q) && next.t === brief.t) {
+      brief = { ...brief, manual, uncertain: next.uncertain }
+      delete $('kind').dataset.picked
+      const warning = document.querySelector('#labResult .kindCorrection')
+      if (warning || next.uncertain) renderLab()
+      return
+    }
+    // A saved observation belongs to the original object. Keep newly typed input.
+    if (
+      active &&
+      next.t !== brief.t &&
+      $('observed').value === brief.signal &&
+      $('origin').value === brief.source
+    ) {
+      $('observed').value = ''
+      $('origin').value = ''
+    }
+    syncProfile()
+    runLab(false)
+  }
   $('brief').onsubmit = (e) => {
     e.preventDefault()
+    const q = $('idea').value.trim()
+    if (
+      !$('kind').value &&
+      q !== brief.q &&
+      /没地方|不方便|每次.+都|不知道怎么|很难|怎么办|无法|总是|找不到/.test(q)
+    )
+      return openStart('problem', q)
     runLab()
   }
   $('focus').onchange = () => {
@@ -169,9 +218,24 @@ function labStart() {
   renderLab()
 }
 function syncProfile(useExisting = false) {
-  const m = useExisting ? brief : identify($('idea').value.trim() || '新产品', $('kind').value)
-  $('matched').textContent = m.match ? m.match + ' / ' + m.label : '通用 · ' + m.label
-  $('attributes').innerHTML = labels
+  const q = $('idea').value.trim()
+  const auto = identify(q || brief.q)
+  const m = useExisting ? brief : $('kind').value ? identify(q || brief.q, $('kind').value) : auto
+  $('kind').options[0].textContent = q
+    ? auto.uncertain
+      ? '待确认 · 综合方案'
+      : '自动 · ' + auto.label
+    : '自动识别'
+  $('matched').textContent = (m.match || '自定义场景') + ' / ' + types[m.t][0]
+  const fields = {
+    venue: ['核心区域', '分区与动线', '配套设施与导视', '试点场所'],
+    service: ['核心服务流程', '可选服务', '配套与交接', '服务触点'],
+    app: ['核心功能', '可选功能', '配套工具', '使用入口'],
+    content: ['核心篇章', '拓展与练习', '索引与辅助资料', '阅读或收听入口'],
+    event: ['核心环节', '场次与互动', '入场与现场支持', '参与地点'],
+    solution: ['关键步骤与验收', '可选模块', '分工与支持', '试行场景'],
+  }[m.t]
+  $('attributes').innerHTML = (fields ? [...labels.slice(0, 5), ...fields, labels[9]] : labels)
     .map(
       (l, i) =>
         '<label>' + l + '<input class="factval" maxlength="160" value="' + safe(m.vals[i]) + '"></label>',
@@ -181,7 +245,7 @@ function syncProfile(useExisting = false) {
 function runLab(scroll = true, force = false) {
   let q = $('idea').value.trim()
   if (!q) {
-    toast('请输入产品或品类')
+    toast('请输入要推演的创新对象')
     $('idea').focus()
     return
   }
@@ -189,11 +253,16 @@ function runLab(scroll = true, force = false) {
     m = identify(q, manual),
     vals = Array.from(document.querySelectorAll('.factval'), (e, i) => e.value.trim() || m.vals[i])
   const previous = brief
+  delete $('kind').dataset.picked
+  const sameSubject = norm(previous.q) === norm(q) && previous.t === m.t
+  const start = sameSubject ? previous.start : undefined
   brief = {
     ...m,
-    evidenceOrigin: $('observed').value.trim() === brief.signal ? brief.evidenceOrigin : undefined,
+    evidenceOrigin:
+      sameSubject && $('observed').value.trim() === brief.signal ? brief.evidenceOrigin : undefined,
     manual,
-    custom: vals.some((x, i) => x !== m.vals[i]),
+    start,
+    custom: !!start || vals.some((x, i) => x !== m.vals[i]),
     vals,
     signal: $('observed').value.trim(),
     source: $('origin').value.trim(),
@@ -206,14 +275,21 @@ function runLab(scroll = true, force = false) {
     !force &&
     !demo &&
     active &&
-    ['q', 't', 'from', 'hot', 'lens', 'focus', 'signal', 'source'].every((k) => previous[k] === brief[k]) &&
+    ['q', 't', 'manual', 'from', 'hot', 'lens', 'focus', 'signal', 'source'].every(
+      (k) => previous[k] === brief[k],
+    ) &&
     previous.vals.every((v, i) => v === vals[i])
   if (same) brief = previous
   else {
     choice = choose(brief).ids[0]
     demo = false
+    temp = sameSubject
+      ? {
+          ...priorReference(q),
+          ...(hasProjectWork(temp) && projectBranch(temp, active)),
+        }
+      : {}
     active = ''
-    temp = priorReference(q)
   }
   $('extra').open = false
   renderLab()
@@ -221,16 +297,23 @@ function runLab(scroll = true, force = false) {
 }
 function card(a, b) {
   const r = design(b, a.id)
-  return `<button class="pick" data-lab="pick" aria-pressed="${choice === a.id}" data-id="${a.id}"><span class="letter">${a.id}</span><span><small>${a.tag}</small><b>${safe(r.title)}</b><em>${a.short}</em></span></button>`
+  return `<button class="pick" data-lab="pick" aria-pressed="${choice === a.id}" data-id="${a.id}"><span class="letter">${a.id}</span><span><small>${methodTag(b, a)}</small><b>${safe(r.title)}</b><em>${r.action ? '方法参考 · ' : ''}${a.short}</em></span></button>`
 }
 function renderLab() {
+  document.querySelector('[data-page=studio]').textContent = studioTitle(brief)
+  rdView = 'design'
+  for (const node of document.querySelectorAll('.startOptions [data-start]'))
+    node.setAttribute('aria-pressed', String(node.dataset.start === (brief.start?.kind || 'product')))
   resetExplorer()
   const b = brief,
     rs = choose(b),
     ids = rs.ids.includes(choice) ? rs.ids : [choice, ...rs.ids.slice(0, 5)]
+  const corrected = active && !b.manual && !b.start && identify(b.q)
+  const mismatch = corrected && corrected.t !== b.t
   $('labResult').innerHTML =
-    `<div id="basis" class="rline"></div><section id="req" hidden aria-label="当前方案的推演依据"></section>
- <section id="explorer" aria-label="探索模式"></section><div class="worktable"><section class="alternatives"><div class="lhead"><b>探索方向</b>${labButton('all', '全部 96 种 ↗', 'linkbtn')}</div><div class="choices">${ids.map((id) => card(byid.get(id), b)).join('')}</div></section><article id="plan"></article></div>`
+    `${b.uncertain && !b.manual ? '<div class="kindCorrection">仅凭名称还无法确定类型。先按综合方案推演，可在上方「类型」中指定交付形式。</div>' : ''}${mismatch ? '<div class="kindCorrection">原方案按「' + types[b.t][0] + '」保存。' + labButton('reclassify', '按「' + corrected.label + '」重新推演，保留原稿 →', 'linkbtn') + '</div>' : ''}<div id="basis" class="rline"></div><section id="req" hidden aria-label="当前方案的推演依据"></section>
+ <div id="rdNav" role="group" aria-label="研发流程"></div><section id="rdPanel" hidden aria-label="产品研发"></section>
+ <div id="rdDesign"><section id="explorer" aria-label="探索模式"></section><div class="worktable"><section class="alternatives"><div class="lhead"><b>探索方向</b>${labButton('all', '全部 96 种 ↗', 'linkbtn')}</div><div class="choices">${ids.map((id) => card(byid.get(id), b)).join('')}</div></section><article id="plan"></article></div></div>`
   drawPlan()
   const track = document.querySelector('.choices'),
     selected = track.querySelector('[aria-pressed=true]')
@@ -264,6 +347,7 @@ function model(b, c, ed = {}) {
     metric = s[10]
     channel = s[11]
   }
+  if (!b.custom && d.metric) metric = d.metric
   let name = ed.name || d.title,
     goal = ed.goal || job,
     plan = ed.plan || d.what,
@@ -282,11 +366,14 @@ function model(b, c, ed = {}) {
     proof = ed.proof || '',
     verdict = ed.verdict || '尚未实测'
   let prioritise = !d.featured
-  let why = d.second
-    ? '这个场景中，「' + job + '」也许和基础功能一样重要。'
-    : prioritise
-      ? n.hyp + '。'
-      : '用户可能愿意为「' + job + '」单独改变现有做法。'
+  let why =
+    b.start?.method === c
+      ? '先请目标用户复现「' + pain + '」，再验证这个方向。'
+      : d.second
+        ? '这个场景中，「' + job + '」也许和基础功能一样重要。'
+        : prioritise
+          ? n.hyp + '。'
+          : '用户可能愿意为「' + job + '」单独改变现有做法。'
   let guide = d.second
     ? '访谈后再用实际的选择和复用来核对动机。'
     : prioritise
@@ -298,6 +385,8 @@ function model(b, c, ed = {}) {
     desc = ''
   }
   return {
+    t: b.t,
+    delivery: deliveryProfile(b),
     methods,
     d,
     a,
@@ -353,15 +442,16 @@ function drawPlan() {
   $('basis').innerHTML = basisBar()
   const selected = document.querySelector('.choices [data-id="' + choice + '"] b')
   if (selected && !temp.layers) selected.textContent = name
-  result.innerHTML = `<div class="ptop"><span>${methodLine(m.methods)}　/　${n.label}</span><small>待验证概念</small></div>
+  result.innerHTML = `<div class="ptop"><span>${methodLine(m.methods, b)}　/　${n.label}</span><small>待验证概念</small></div>
  <div class="feature"><div><h2>${safe(name)}</h2><p class="focusline">${safe(user)}，${safe(scene)}，希望${safe(goal)}。</p><p class="planSteps">${safe(plan)}</p></div>
- <div class="cover">${planCover()}</div></div>
- <div class="tools2">${labButton('edit', '编辑方案', 'outlined')}${labButton('save', active ? '更新方案' : '保存方案', 'primary')}${labButton('export', '导出方案 ↓', 'outlined')}<button type="button" class="outlined toBrand" data-art="enter">品牌与包装 ↗</button></div>
+ <div class="cover">${planCover(m)}</div></div>
+ <div class="tools2">${labButton('edit', '编辑方案', 'outlined')}${labButton('save', active ? '更新方案' : '保存方案', 'primary')}${labButton('export', '导出方案 ↓', 'outlined')}<button type="button" class="outlined toBrand" data-art="enter">${studioTitle(b)} ↗</button></div>
  ${mixReview()}${planLink()}${sessionNonce ? innovationUI() : ''}
  ${phase(
    1,
    '需求假设',
    `
+ ${b.start ? '<p><b>机会假设</b>　' + safe(startText(b)) + '　<button type="button" data-start="' + b.start.kind + '" class="linkbtn">重选方向</button></p>' : ''}
  ${b.signal ? '<div class="quote"><b>用户观察</b><p>“' + safe(b.signal) + '”</p><small>' + safe(b.source || '来源待补充') + '</small></div>' : ''}
  <p>${safe(pain)}</p><p><b>现有替代</b>　${safe(old)}</p>
  <details id="sourceDeck"><summary>案例与来源 · ${m.methods.map((x) => x.short).join(' / ')}${ref ? ' / ' + ref.brand : ''}</summary>
@@ -370,16 +460,17 @@ function drawPlan() {
  ${phase(
    2,
    '品类机会',
-   `<p>${safe(opp)}</p><p><b>打样</b>　${safe(d.mock)}</p><p><b>试点渠道</b>　${safe(channel)}</p>`,
+   `<p>${safe(opp)}</p><div class="rdActions">${rdButton('technology', m.delivery ? '查实施方法、拆解技术矛盾 →' : '查工艺、拆解技术矛盾 →')}${rdButton('assets', '参考历史项目 →')}</div><p><b>${d.action ? '试点原型' : '打样'}</b>　${safe(d.mock)}</p><p><b>试点渠道</b>　${safe(channel)}</p>`,
  )}
  ${phase(
    3,
    '验证方案',
-   `<p>${safe(trial)}</p><p><b>指标</b>　${safe(metric)}、${n.metric}</p>
+   `<p>${safe(trial)}</p><p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
  <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
- <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}</div>`
+ <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}<button type="button" class="primary" data-rd="spec">制定研发任务书 →</button></div>`
   renderExplorer()
+  renderDevelopment(m)
 }
 function pickLab(id) {
   if (!byid.has(id)) return
@@ -389,8 +480,8 @@ function pickLab(id) {
     return
   }
   choice = id
+  temp = { ...priorReference(brief.q), ...(hasProjectWork(temp) && projectBranch(temp, active)) }
   active = ''
-  temp = priorReference(brief.q)
   renderLab()
   const y = $('labResult').getBoundingClientRect().top
   if (small.matches) $('plan').scrollIntoView({ block: 'start' })
@@ -440,6 +531,9 @@ function editPlan() {
             '</textarea></label>',
         )
         .join('') +
+      (temp.spec || temp.review || temp.category || hasProjectWork(temp)
+        ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。技术记录、验收、交易、任务和决策留在原版本。</p>'
+        : '') +
       '<label>当前判断　<select id="verdict">' +
       option(
         ['尚未实测', '正在验证', '继续小试', '修改后重试', '暂时放弃'].map((x) => [x, x]),
@@ -456,22 +550,25 @@ function persist() {
   storageOK = !res.error
   if (storageOK) projects = res.rows
   else toast(res.error)
-  const counter = document.querySelector('.labtitle button')
-  if (counter) counter.textContent = '我的方案　' + projects.length
+  const counter = document.querySelector('.labtitle [data-lab=archive]')
+  if (counter && storageOK) counter.textContent = '我的方案　' + projects.length
 }
-function savePlan() {
-  if (!active) active = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7)
+function savePlan(message = '已保存到「我的方案」') {
   const q = {
-    uid: active,
+    uid: active || Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
     choice,
     brief: structuredClone(brief),
     temp: structuredClone(temp),
     date: new Date().toLocaleDateString('zh-CN'),
   }
+  const before = projects
   projects = [q, ...projects.filter((x) => x.uid !== active)]
   persist()
+  if (!storageOK) projects = before
+  else active = q.uid
   drawPlan()
-  if (storageOK) toast('已保存到「我的方案」')
+  if (storageOK) toast(message)
+  return storageOK
 }
 function archive() {
   checked = checked.filter((uid) => projects.some((x) => x.uid === uid))
@@ -493,13 +590,15 @@ function archive() {
          '</label><small>' +
          safe(z.brief.q) +
          '　/　' +
-         methodLine(m.methods) +
+         methodLine(m.methods, z.brief) +
          '　/　' +
          safe(m.verdict) +
          '　/　' +
          safe(z.date) +
          '</small><div>' +
          labButton('load', '打开方案', 'linkbtn', z.uid) +
+         labButton('progress', '研发评审', 'linkbtn', z.uid) +
+         labButton('stage', '阶段决策', 'linkbtn', z.uid) +
          labButton('onefile', '导出 ↓', 'subtle', z.uid) +
          labButton('forget', '移除', 'subtle', z.uid) +
          '</div></div>'
@@ -514,13 +613,13 @@ function contrast() {
   const pair = checked.map((uid) => projects.find((x) => x.uid === uid)),
     ms = pair.map((z) => model(z.brief, z.choice, z.temp))
   const lines = [
-    ['创新方向', (m) => methodLine(m.methods)],
+    ['创新方向', (m, i) => methodLine(m.methods, pair[i].brief)],
     ['组合对照', (m, i) => compareResult(pair[i].temp.comparison) || '—'],
     [
       '设计取舍',
       (m, i) => {
         const t = pair[i].temp
-        return [...reviewLines(t), t.retention, t.iteration].filter(Boolean).join(' / ') || '—'
+        return [...reviewLines(t, pair[i].brief), t.retention, t.iteration].filter(Boolean).join(' / ') || '—'
       },
     ],
     ['面向人群', 'user'],
@@ -530,7 +629,9 @@ function contrast() {
       '推演依据',
       (m, i) => {
         const r = linkName(pair[i].temp)
-        return r ? basisStatus(r) + ' · ' + judge(r).gap : '当前版本待验证'
+        return r
+          ? basisStatus(r, pair[i].temp) + ' · ' + judge(scopedSales(r, pair[i].temp)).gap
+          : '当前版本待验证'
       },
     ],
     [
@@ -539,6 +640,9 @@ function contrast() {
     ],
     ['设计方案', 'plan'],
     ['品类机会', 'opp'],
+    ['研发进度', (m, i) => developmentText(pair[i].temp, m)],
+    ['当前机会', (m, i) => landscapeDraft(pair[i].temp, linkName(pair[i].temp)).problem || '待提炼'],
+    ['项目安排', (m, i) => projectAssignment(pair[i].temp, linkName(pair[i].temp))],
     ['案例依据', (m) => m.methods.map((x) => x.brand + ' · ' + x.design).join(' / ')],
     ['验证实验', 'trial'],
     ['观察指标', 'metric'],
@@ -583,13 +687,15 @@ function exportPlans(items) {
           .join('\n\n')
       return [
         '# ' + m.name,
-        b.q + ' · ' + methodLine(m.methods) + ' · ' + n.label,
+        b.q + ' · ' + types[b.t][0] + ' · ' + methodLine(m.methods, b) + ' · ' + n.label,
         t.layers ? '组合前　' + t.screening + '\n\n单一版　' + t.base.name + ' · ' + t.base.plan : '',
         t.gap ? '单一版待解决　' + t.gap : '',
-        t.layers ? '组合复核　' + needCheck(linkName(t), t.comparison).label : '',
+        t.layers ? '组合复核　' + needCheck(scopedSales(linkName(t), t), t.comparison).label : '',
         t.comparison ? compareResult(t.comparison) + '　' + t.comparison.source : '',
-        ...reviewLines(t),
+        ...reviewLines(t, b),
         t.retention ? '上次取舍　' + t.retention : '',
+        startText(b),
+        developmentText(t, m),
         '## 需求与证据',
         '用户与场景　' + m.user + '，' + m.scene,
         '目标　' + m.goal,
@@ -606,7 +712,7 @@ function exportPlans(items) {
         '## 验证与决策',
         '访谈　' + n.ask,
         m.trial,
-        '观察　' + m.metric + '；' + n.metric,
+        '观察　' + m.metric + (m.d.action ? '' : '、' + n.metric),
         '商业验证　给出能兑现的价格。跟踪真实预约或付费、每单贡献与下一次主动选择。',
         '品类判断　用户能否独立说出新用途、指出被替代的选择，并在下一次同类场景里主动再选？',
         experimentStats(t?.experiment).text,
@@ -615,11 +721,19 @@ function exportPlans(items) {
         ...(lensOf(b)
           ? [lensOf(b).pagesText, lensOf(b).name + '　' + lensOf(b).material, lensOf(b).move, lensOf(b).check]
           : []),
-        t?.brandPack ? packText(t.brandPack) : '',
+        landscapeText(t, m, linkName(t)),
+        technologyText(t, m, linkName(t)),
+        specText(t, m),
+        supplyText(t, m, linkName(t)),
+        gatesText(t, m, linkName(t)),
+        teamText(t, m, linkName(t)),
+        assetsText(t, m, linkName(t)),
+        categoryText(t),
+        t?.brandPack ? packText(t.brandPack, b, m) : '',
         t.iteration || '',
         t.refinementNotes ? '精简前逐项结果　' + t.refinementNotes : '',
         linkName(t)
-          ? reportText(linkName(t))
+          ? reportText(linkName(t), t)
           : priorStudy(t)
             ? '## 前版参考，需重新验证\n' + reportText(priorStudy(t))
             : '',
@@ -708,25 +822,35 @@ document.addEventListener('click', (e) => {
     }
     case 'index':
       modal(
-        '选择产品或品类',
-        '<p class="muted">可直接输入产品名称，也可以从以下场景开始。已包含常用别名，未匹配时可自定义产品类型与使用条件。</p>' +
+        '选择创新对象',
+        '<p class="muted">输入名称或选择已有场景。可在名称旁调整类型，再补充用户与使用条件。</p>' +
           Object.entries(types)
             .map(([k, v]) => {
-              let group = profiles.filter((p) => p[1] === k)
+              const examples = {
+                content: ['电子书', '在线课程', '播客'],
+                event: ['咖啡节', '行业展会', '马拉松'],
+                solution: ['门店数字化解决方案', '软硬一体化方案'],
+              }
+              const group = profiles
+                .filter((p) => p[1] === k)
+                .map((p) => p[0].split('|')[0])
+                .concat(examples[k] || [])
               return group.length
                 ? '<section class="pindex"><h3>' +
                     v[0] +
                     '</h3>' +
-                    group
-                      .map((p) =>
-                        labButton('sample', safe(p[0].split('|')[0]), 'outlined', p[0].split('|')[0]),
-                      )
-                      .join('') +
+                    group.map((p) => labButton('sample', safe(p), 'outlined', p)).join('') +
                     '</section>'
                 : ''
             })
             .join(''),
       )
+      break
+    case 'reclassify':
+      $('idea').value = brief.q
+      $('kind').value = ''
+      syncProfile()
+      runLab(true, true)
       break
     case 'sample':
       $('modal').close()
@@ -744,6 +868,7 @@ document.addEventListener('click', (e) => {
       runLab(false, true)
       break
     case 'revise':
+      switchDevelopment('design', false)
       $('extra').open = true
       if (demo && !$('idea').value) $('idea').value = brief.q
       $('brief').scrollIntoView({ block: 'start' })
@@ -774,16 +899,34 @@ document.addEventListener('click', (e) => {
     case 'edited': {
       const old = model(brief, choice, temp)
       temp = { ...temp, ...Object.fromEntries(edits.map(([k]) => [k, $('edit-' + k).value.trim()])) }
-      const changed = ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k])
+      const changed =
+        ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k]) || (temp.category && old.opp !== temp.opp)
       if (changed && temp.brandPack) {
         temp.artId = crypto.randomUUID()
         if (temp.brandPack.label === old.name.slice(0, 28)) temp.brandPack.label = temp.name.slice(0, 28)
       }
       if (
         changed &&
-        (temp.review || temp.comparison || temp.experiment || old.proof || old.verdict !== '尚未实测')
+        (temp.spec ||
+          hasProjectWork(temp) ||
+          temp.category ||
+          temp.review ||
+          temp.comparison ||
+          temp.experiment ||
+          old.proof ||
+          old.verdict !== '尚未实测')
       ) {
         if (temp.review) Object.assign(temp, priorReference(brief.q))
+        delete temp.spec
+        delete temp.samples
+        delete temp.category
+        const inherited = projectBranch(temp, active)
+        delete temp.gates
+        delete temp.supply
+        delete temp.technology
+        delete temp.assets
+        delete temp.team
+        Object.assign(temp, inherited)
         delete temp.review
         delete temp.experiment
         delete temp.comparison
@@ -811,6 +954,9 @@ document.addEventListener('click', (e) => {
     case 'pairfile':
       exportPlans(checked.map((k) => projects.find((x) => x.uid === k)))
       break
+    case 'projects':
+      projectDashboard()
+      break
     case 'archive':
       archive()
       document.querySelector('[data-lab=contrast]').disabled = checked.length !== 2
@@ -818,12 +964,18 @@ document.addEventListener('click', (e) => {
     case 'contrast':
       contrast()
       break
+    case 'collaborate':
+    case 'stage':
+    case 'progress':
     case 'load':
       ;({ brief, choice, temp, uid: active } = structuredClone(z))
       demo = false
       $('modal').close()
       labStart()
-      $('labResult').scrollIntoView({ block: 'start' })
+      if (lab === 'collaborate') switchDevelopment('team')
+      else if (lab === 'stage') switchDevelopment('gates')
+      else if (lab === 'progress') switchDevelopment('review')
+      else $('labResult').scrollIntoView({ block: 'start' })
       break
     case 'forget':
       el.textContent = '确认移除？'

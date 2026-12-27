@@ -1,0 +1,405 @@
+// A project can contain several saved designs. Only context follows a new design.
+// Orders, quotes, acceptance data and decisions remain attributable to their original version.
+function projectBranch(t, uid) {
+  const parentId = uid || t.parentId
+  const gates = gateCarry(t)
+  const team = t.team && teamCarry(t)
+  return {
+    ...(parentId && { parentId, familyId: t.familyId || parentId }),
+    ...(t.landscape && { landscape: structuredClone(t.landscape) }),
+    ...(gates && { gates }),
+    ...(team && { team }),
+  }
+}
+function hasProjectWork(t) {
+  return !!(t.gates || t.supply || t.landscape || t.technology || t.team || t.assets)
+}
+function commitRD(patch, message) {
+  const before = { temp, active }
+  temp = { ...temp, ...patch }
+  if (!savePlan(message)) {
+    ;({ temp, active } = before)
+    drawPlan()
+    const warn = $('mcontent')?.querySelector('.rdError')
+    if (warn) warn.textContent = '未保存。请检查表单、浏览器空间或另一页面对本方案的修改。'
+    return false
+  }
+  if ($('modal').open) $('modal').close()
+  return true
+}
+// A project hold or a known cash constraint limits recommended spending.
+// Neither changes what was observed about demand, acceptance or actual transactions.
+function investmentLimit(t, r) {
+  if (!t) return null
+  if (t.gates) {
+    const status = gatesStatus(t, r)
+    if (status.blocked) return ['gates', gateSummary(t, r).decision, status.detail]
+  }
+  const technology = t.technology?.selected && technologyStatus(t, r)
+  if (technology?.blocked || technology?.stale)
+    return ['technology', technology.stale ? '先复测技术路线' : '先处理技术验证失败', technology.detail]
+  const supply = t.supply && supplyStatus(t, r)
+  if (supply?.stale) return ['supply', '先复核供应与资金情境', supply.detail]
+  if (supply?.blocked) return ['supply', '先处理供应与资金风险', supply.detail]
+  if (technology && !technology.done) return ['technology', '先验证选定的技术路线', technology.detail]
+  const team = t.team && teamStatus(t, r)
+  if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
+  if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
+  return null
+}
+function projectJudgement(r, t) {
+  const j = judge(scopedSales(r, t))
+  const limit = investmentLimit(t, r)
+  if (!limit || (limit[0] !== 'gates' && !j.items.every((x) => x.tag === '有支持'))) return j
+  return {
+    ...j,
+    resource: limit[1],
+    why: limit[2],
+    gap: limit[2],
+    what: {
+      gates: '先在阶段决策中复核项目状态。',
+      technology: '回到技术与工艺，按当前规格复测所选路线。',
+      team: '核对交付内容，处理团队待复核的关键任务。',
+      supply: '回到资金试算，核对资源投入与付款条件。',
+    }[limit[0]],
+    goOn: '重新核实项目条件后再评估投入。',
+    halt: '未复核前暂缓新增投入。',
+  }
+}
+
+// G0–G7 report the current evidence independently of the team's chosen stage.
+function gateChecks(t, m, study) {
+  const r = scopedSales(study, t)
+  const j = judge(r || { ev: [] })
+  const landscape = landscapeStatus(t, study)
+  const sample = latestSample(t)
+  const acceptance = sampleStatus(t)
+  const sales = salesStatus(r, j)
+  const supply = supplyStatus(t, study)
+  const delivery = m.delivery || deliveryProfiles[m.t]
+  const needsSupply = !j.noncommercial && (!delivery || !!t.supply)
+  const row = (target, state) => ({ target, ...state })
+  const test = (target, done, pass, gap, detail, blocked = false) => ({
+    target,
+    done: !!done,
+    blocked: !!blocked,
+    label: done ? pass : gap,
+    detail,
+  })
+  const demand = j.items[0]
+  const proof = r?.ev?.find((e) => e.kind === 'market' && e.via?.trim() && e.text?.trim())
+  const opportunity =
+    !t.landscape && proof
+      ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
+      : row('landscape', landscape)
+  const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
+  const pilotStage = delivery?.pilot || delivery?.stage
+  const pilot =
+    technical && (pilotStage ? sample.stage === pilotStage : ['小批试产', '量产确认'].includes(sample.stage))
+  const production = pilot && (!needsSupply || supply.done)
+  const salesGroup = salesGroups(r).find((g) => g.aligned && g.repeatable && g.rows[0].sampleId)
+  const dates = new Set(salesGroup?.rows.map((b) => b.date)).size
+  const usage = r?.ev?.filter((e) => e.kind === 'use' && e.text?.trim() && e.via?.trim()) || []
+  const business = row('sales', sales)
+  if (sales.done && salesGroup) {
+    const amount = salesGroup.total
+    business.detail =
+      salesGroup.period +
+      ' · ' +
+      salesGroup.independent +
+      ' 批独立交付，交付未退 ' +
+      amount.retained +
+      ' 人，结余 ' +
+      saleMoney(amount.balance) +
+      '。' +
+      sales.detail
+  }
+  if (t.supply && !supply.done && !sales.blocked) {
+    business.done = false
+    business.blocked = !!(supply.stale || supply.blocked)
+    business.target = 'supply'
+    business.label = supply.label
+    business.detail = supply.detail + ' ' + business.detail
+  }
+  const commercial = j.noncommercial
+    ? test(
+        'research',
+        usage.length && j.items[1].tag === '有支持',
+        '已有实际使用',
+        '核对实际使用',
+        j.items[1].why,
+        j.items[1].tag === '有反证',
+      )
+    : business
+  const launch = j.noncommercial
+    ? test(
+        'research',
+        commercial.done && new Set(usage.map((e) => e.when?.trim()).filter(Boolean)).size > 1,
+        '已记录多期使用',
+        '待持续使用观察',
+        '核对不同时点的真实使用、维护成本与使用者留存。',
+        commercial.blocked,
+      )
+    : test(
+        'sales',
+        sales.done && dates >= 2,
+        '已有跨日交付',
+        '待跨期验证',
+        sales.done
+          ? '同期核对的正常价批次覆盖 ' +
+              dates +
+              ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
+          : sales.detail,
+        sales.blocked,
+      )
+  const rows = [
+    opportunity,
+    test('research', demand.tag === '有支持', demand.tag, demand.tag, demand.why, demand.tag === '有反证'),
+    row('spec', specStatus(t)),
+    test(
+      'sample',
+      technical,
+      '已验收',
+      '待验证功能',
+      acceptance.done && !technical
+        ? '当前为' + sample.stage + '，请补充' + (delivery?.stage || '功能样') + '验收。'
+        : acceptance.detail,
+      acceptance.blocked,
+    ),
+    commercial,
+    test(
+      pilot && needsSupply ? 'supply' : 'sample',
+      production,
+      delivery ? '试点已有依据' : '试产已有依据',
+      delivery ? '待复核试点' : '待复核试产',
+      (pilot
+        ? sample.name + ' · ' + sample.stage + '已验收。'
+        : '请用当前规格的' + (pilotStage || '小批试产或量产确认') + '验证交付。') +
+        (needsSupply ? ' ' + supply.detail : ''),
+      acceptance.blocked || (needsSupply && (supply.blocked || supply.stale)),
+    ),
+    launch,
+  ]
+  if (t.technology?.selected) {
+    const tech = technologyStatus(t, study)
+    const proof = rows[3]
+    rows[3] = {
+      target: proof.blocked || tech.done ? 'sample' : 'technology',
+      done: proof.done && tech.done,
+      blocked: !!(proof.blocked || tech.blocked || tech.stale),
+      label: proof.blocked || tech.done ? proof.label : tech.label,
+      detail: proof.detail + ' ' + tech.detail,
+    }
+  }
+  const critical = t.team ? teamOpenTasks(t).filter((x) => x.critical) : []
+  function checkTasks(stage) {
+    const todo = critical.filter((x) => x.stage === stage)
+    if (!todo.length) return
+    const current = rows[stage]
+    rows[stage] = {
+      target: 'team',
+      done: false,
+      blocked: true,
+      label: todo.length + ' 项关键任务未结',
+      detail: todo.map((x) => x.title + ' · ' + x.status).join('、') + '。' + current.detail,
+    }
+  }
+  for (let i = 0; i < rows.length; i++) checkTasks(i)
+  const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
+  const weak = weakMix(t.comparison)
+  const experiments = t.gates?.cards || []
+  const openTrials = experiments.filter((c) => !c.result).length
+  const adverseTrial = experiments.some((c) => c.result && c.result.outcome !== '达标')
+  const ready = !missing && !weak && !openTrials && !adverseTrial
+  const review = missing
+    ? missing.label + ' · ' + missing.detail
+    : weak
+      ? compareResult(t.comparison)
+      : openTrials
+        ? '仍有 ' + openTrials + ' 项实验未记录结果。请随本次评审复核。'
+        : adverseTrial
+          ? '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。'
+          : '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+  rows.push(
+    test(
+      missing?.target || (weak ? 'design' : ready ? 'review' : 'gates'),
+      ready,
+      '可提交扩张评审',
+      '仍需复核',
+      review,
+      missing?.blocked || weak || adverseTrial,
+    ),
+  )
+  checkTasks(7)
+  return rows
+}
+
+function projectAssignment(t, r) {
+  const s = gateSummary(t, r)
+  return [
+    s.name,
+    gateStage(s.stage),
+    s.decision,
+    s.owner && '负责人 ' + s.owner,
+    s.deadline && '截止 ' + s.deadline,
+    s.next,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
+function projectGroups(rows) {
+  // Use the saved lineage, never an editable name. Distinct projects can share a product.
+  const groups = new Map()
+  const byUid = new Map(rows.map((z) => [z.uid, z]))
+  for (const z of rows) {
+    let id = z.temp.familyId || z.temp.parentId || z.uid
+    const seen = new Set([z.uid])
+    while (!seen.has(id) && byUid.has(id)) {
+      seen.add(id)
+      const t = byUid.get(id).temp
+      id = t.familyId || t.parentId || id
+    }
+    if (!groups.has(id)) groups.set(id, [])
+    groups.get(id).push(z)
+  }
+  return [...groups.values()]
+}
+function dashboardEntry(z, today) {
+  const t = z.temp,
+    m = model(z.brief, z.choice, t),
+    r = linkName(t)
+  const s = gateSummary(t, r)
+  const state = gatesStatus(t, r)
+  const { checks, reason, title } = developmentState(t, m)
+  const cards = t.gates?.cards || []
+  const pending = cards.filter((c) => !c.result)
+  const tasks = teamOpenTasks(t)
+  const paused = state.blocked
+  const late =
+    !paused &&
+    ((!state.done && s.deadline && s.deadline < today) ||
+      [...pending, ...tasks].some((c) => c.deadline < today))
+  const issue = Object.values(checks).find((x) => x.blocked || x.stale)
+  const failed = cards.find((c) => c.result?.outcome === '未达标')
+  const risk = issue || weakMix(t.comparison) || failed
+  const warning = issue?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
+  const subject = s.name || m.name
+  const search = norm(
+    [
+      subject,
+      m.name,
+      z.brief.q,
+      s.owner,
+      s.next,
+      ...pending.map((c) => c.owner),
+      ...tasks.flatMap((c) => [c.title, c.owner, c.reviewer]),
+    ].join(' '),
+  )
+  return {
+    z,
+    m,
+    s,
+    subject,
+    search,
+    title,
+    warning,
+    pending,
+    tasks,
+    flags: {
+      late: !!late,
+      risk: !!risk && !paused,
+      paused,
+      open: !paused && !state.done,
+      done: state.done,
+      trial: pending.length > 0,
+      tasks: tasks.length > 0,
+      approval: tasks.some((x) => x.status === '待复核'),
+    },
+  }
+}
+function projectDashboard() {
+  const today = dayR()
+  const groups = projectGroups(projects).map((group) => group.map((z) => dashboardEntry(z, today)))
+  const filters = [
+    ['', '全部状态'],
+    ['open', '进行中'],
+    ['late', '有逾期'],
+    ['risk', '有风险'],
+    ['trial', '实验待记录'],
+    ['tasks', '任务待办'],
+    ['approval', '交付待复核'],
+    ['paused', '搁置或终止'],
+    ['done', '完成一轮评审'],
+  ]
+  modal(
+    '项目总览',
+    `<div class="projectBoard"><div class="rdHead">
+    <div><strong>${groups.length} 个项目 · ${projects.length} 份方案</strong>
+    <p class="rdNote">同一项目按版本归组，优先显示最近保存的匹配方案。评审和实验按版本记录。</p></div>
+    <button class="outlined" id="openCurrentProject">评审当前方案 →</button></div>
+    <div class="projectTools">
+      <input type="search" id="projectQuery" aria-label="搜索项目、方案或负责人" placeholder="搜索项目、方案或负责人">
+      <select id="projectFilter" aria-label="项目状态">${option(filters, '')}</select>
+      <select id="projectStage" aria-label="项目阶段">${option([['', '全部阶段'], ...gateNames.map((_, i) => [i, gateStage(i)])], '')}</select>
+    </div><div id="projectList" aria-live="polite"></div></div>`,
+  )
+  function render() {
+    const key = norm($('projectQuery').value)
+    const state = $('projectFilter').value
+    const stage = $('projectStage').value
+    $('projectList').innerHTML =
+      groups
+        .map((group) => {
+          const hit = group.find(
+            (a) =>
+              (!key || a.search.includes(key)) &&
+              (!state || a.flags[state]) &&
+              (!stage || String(a.s.stage) === stage),
+          )
+          if (!hit) return ''
+          const { z, s, m, flags, pending, subject, title, warning, tasks } = hit
+          const others = group.filter((x) => x !== hit)
+          return `<section class="projectEntry">
+        <div class="projectBrief"><div>
+          <span class="stageTitle">${gateStage(s.stage)}</span>
+          <small>　${safe(s.decision)}${flags.risk ? ' · <b class="risk">有风险</b>' : ''}</small>
+          <h4>${safe(subject)}</h4>
+          <small>${safe(m.name === subject ? z.brief.q : m.name)} · ${safe(z.date)}</small>
+        </div><div>
+          <b>${safe(s.owner || '待分配')}</b>　<small class="${flags.late ? 'late' : ''}">${safe(s.deadline || '期限待定')}${flags.late ? ' · 有逾期' : ''}</small>
+          <div>${safe(s.next || title)}</div>
+          ${s.next && s.next !== title ? '<div class="rdNote">' + safe(title) + '</div>' : ''}
+          ${pending.length ? '<div class="rdNote">实验待记录 ' + pending.length + ' 项 · 最近截止 ' + safe(pending.map((c) => c.deadline).sort()[0]) + '</div>' : ''}
+          ${tasks.length ? labButton('collaborate', '协作待办 ' + tasks.length + ' · 待复核 ' + tasks.filter((x) => x.status === '待复核').length + ' →', 'linkbtn', z.uid) : ''}
+        </div><div class="rdActions">${labButton('stage', '阶段决策', 'outlined', z.uid)}${labButton('progress', '研发评审', 'linkbtn', z.uid)}</div></div>
+        ${flags.risk ? '<p class="rdNote">' + safe(warning) + '</p>' : ''}
+        ${
+          others.length
+            ? `<details><summary>同项目的其他方案 · ${others.length}</summary>${others
+                .map(
+                  (a) => `<div class="rdRow">
+          <div>${safe(a.m.name)} · ${safe(a.z.date)}<br><small>${safe(projectAssignment(a.z.temp, linkName(a.z.temp)))}</small></div>
+          <div class="rdActions">${labButton('load', '打开方案', 'linkbtn', a.z.uid)}${labButton('stage', '阶段决策', 'linkbtn', a.z.uid)}</div></div>`,
+                )
+                .join('')}</details>`
+            : ''
+        }
+      </section>`
+        })
+        .join('') ||
+      '<p class="rdNote">' +
+        (groups.length
+          ? '没有符合条件的项目。'
+          : '在方案中保存一次研究、任务书或阶段安排，项目就会出现在这里。') +
+        '</p>'
+  }
+  $('projectQuery').oninput = render
+  $('projectStage').onchange = render
+  $('projectFilter').onchange = render
+  $('openCurrentProject').onclick = () => {
+    $('modal').close()
+    if ($('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
+    switchDevelopment('gates')
+  }
+  render()
+}

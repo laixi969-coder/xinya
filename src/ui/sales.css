@@ -1,0 +1,26 @@
+.saleLine {
+  flex: 1 1 320px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.saleLine .rdNote {
+  margin: 4px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+#saleForm .saleCheck {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+#saleForm .saleCheck input {
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+#saleForm p {
+  margin: 0;
+}
+#saleForm .rdError:empty {
+  display: none;
+}

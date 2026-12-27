@@ -447,10 +447,81 @@ async function testModels(browser, errors) {
   await p.close()
   console.log('模型请求范围、分析回流、过期推演与出图响应隔离通过')
 }
+async function testNewProducts(browser, errors, width) {
+  const p = await browser.newPage({ viewport: { width, height: 900 }, offline: true })
+  p.setDefaultTimeout(4500)
+  p.on('pageerror', (e) => errors.push(e))
+  const click = (s) => p.locator(s).first().click()
+  const data = require('../data/cases.json').items.filter((x) => x.date)
+  const byDate = data.slice().sort((a, b) => b.date.localeCompare(a.date))
+  const markets = new Set(data.map((x) => x.market)).size
+  const count = (tag) => data.filter((x) => x.tag === tag).length
+  const ids = () => p.locator('#results .listrow').evaluateAll((rows) => rows.map((r) => r.dataset.open))
+  await p.goto(pathToFileURL(file).href + '#hot')
+  assert.equal((await p.textContent('[data-page=hot]')).trim(), '五年新品 ' + data.length)
+  assert.match(await p.innerText('#title'), /近五年热门新品/)
+  assert.equal(await p.innerText('#tagline'), '2022—2026 · ' + markets + ' 个市场')
+  assert.ok(
+    (await p.innerText('#num')).includes(count('新品牌') + ' 个新品牌，' + count('新品类') + ' 个新品类观察'),
+  )
+  assert.deepEqual(
+    await ids(),
+    byDate.map((x) => x.id),
+  )
+  assert.deepEqual(await p.locator('#f-year option').allTextContents(), [
+    '全部年份',
+    '2026',
+    '2025',
+    '2024',
+    '2023',
+    '2022',
+  ])
+  for (const year of ['2022', '2023', '2024', '2025', '2026']) {
+    await p.selectOption('#f-year', year)
+    const rows = byDate.filter((x) => x.date.startsWith(year))
+    assert.deepEqual(
+      await ids(),
+      rows.map((x) => x.id),
+    )
+    assert.match(await p.innerText('#num'), new RegExp('^' + rows.length + ' / ' + data.length + ' 例'))
+    assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  }
+  await click('#statusActions [data-act=about]')
+  assert.match(await p.innerText('#mcontent'), /2022 年 1 月 1 日至 2026 年 12 月 26 日/)
+  await click('#modal [data-act=close]')
+  await click('#statusActions [data-act=patterns]')
+  assert.match(await p.innerText('#mcontent'), /丸龟制面.*Sweetgreen/)
+  await p.locator('#modal [data-act=study]').filter({ hasText: 'PRIME' }).click()
+  const [download] = await Promise.all([p.waitForEvent('download'), click('#modal [data-act=exportpair]')])
+  const comparison = fs.readFileSync(await download.path(), 'utf8')
+  for (const sample of data.filter((x) => ['H49', 'H31'].includes(x.id))) {
+    for (const text of [sample.product, sample.date, sample.proof, sample.refs[0][1]])
+      assert.ok(comparison.includes(text))
+  }
+  await click('#modal [data-act=close]')
+  await p.selectOption('#f-year', '2023')
+  await p.selectOption('#f-market', '中国内地')
+  await p.fill('#q', '蟠龙天地')
+  assert.deepEqual(await ids(), ['H38'])
+  await click('#results [data-open=H38]')
+  assert.match(await p.innerText('#detail'), /2500 万人次/)
+  assert.ok(await p.locator('#detail .sources a').count())
+  await click('#detail [data-act=star]')
+  await click('#detail [data-act=near]')
+  assert.match(await p.innerText('#detail'), /近五年相关新品/)
+  await click('#detail [data-act=near][data-id=H38]')
+  await click('#detail [data-act=apply]')
+  assert.match(await p.innerText('#lab'), /蟠龙天地|H38/)
+  await click('[data-page=shelf]')
+  assert.deepEqual(await ids(), ['H38'])
+  await p.close()
+  console.log('五年新品筛选、案例对照、矩阵往返、推演和收藏通过', width)
+}
 ;(async () => {
   const browser = await chromium.launch({ executablePath })
   const errors = []
   try {
+    for (const width of [1400, 390]) await testNewProducts(browser, errors, width)
     for (const width of [1400, 390]) await testOffline(browser, errors, width)
     for (const width of [1400, 390]) await testMix(browser, errors, width)
     for (const width of [1400, 390]) await testRefinement(browser, errors, width)

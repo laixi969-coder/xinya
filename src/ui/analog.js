@@ -129,10 +129,10 @@ function researchNote(b) {
     safe(refFor(analogPairs[b.lens][1]).brand) +
     '</b><p>' +
     safe(lesson) +
-    '</p><p><b>应用到当前产品</b>　' +
+    '</p><p><b>应用到当前方案</b>　' +
     safe(x.move) +
     '</p><p>' +
-    x.check +
+    safe(x.check) +
     '</p>' +
     labButton('contrastLens', '看真实案例对照 ↗', 'linkbtn', b.lens) +
     '<small>方法参考第 ' +

@@ -13,9 +13,9 @@ function priorReference(q) {
 function inResearch() {
   return view === 'lab' && study?.uid === temp.review && !!$('rDoc') && !$('req').hidden
 }
-function basisStatus(r) {
+function basisStatus(r, t = temp) {
   const market = r.ev.filter((e) => e.kind === 'market').length
-  return `市场 ${market} · 记录 ${r.ev.length - market} · ${judge(r).resource}`
+  return `市场 ${market} · 记录 ${r.ev.length - market} · ${projectJudgement(r, t).resource}`
 }
 function basisBar() {
   const b = brief,
@@ -24,7 +24,7 @@ function basisBar() {
     lenses[b.lens] || b.from || b.focus >= 0
       ? labButton('normal', '恢复综合推演', 'linkbtn')
       : labButton('revise', b.match || b.custom ? '修改条件' : '通用方案 · 补充条件', 'linkbtn')
-  return `<div class="basisText"><div class="resultTitle"><h2>${demo ? '<small>示例</small>' : ''}${safe(b.q)}</h2>${adjust}</div>
+  return `<div class="basisText"><div class="resultTitle"><h2>${demo ? '<small>示例</small>' : ''}${safe(b.q)}</h2><small>${types[b.t][0]}</small>${adjust}</div>
  ${r ? '<span>' + safe(basisStatus(r)) + '</span>' : ''}</div>
  <div class="rbuttons">${rbutton('basis', '市场分析', 'outlined', 'market')}${rbutton('fromPlan', '真需求验证')}${rbutton('basis', '成本测算', 'outlined', 'cost')}${rbutton('history', '历史依据', 'linkbtn')}</div>`
 }
@@ -35,14 +35,16 @@ function planLink() {
   const origin = prior
     ? `<p><b>前版参照</b>　${safe(prior.title || prior.q)}${changed ? ' · 依据已更新' : ''} ${rbutton('open', '查看原稿', 'linkbtn', prior.uid)}</p>`
     : ''
-  if (!r && !prior && !temp.iteration) return ''
-  const j = r && judge(r)
+  const parent = projects.find((z) => z.uid === temp.parentId)
+  if (!r && !prior && !temp.iteration && !parent) return ''
+  const j = r && projectJudgement(r, temp)
   const quote = (name, e) =>
     e
       ? `<p><b>${name}</b>　${rbutton('showEvidence', e.id, 'cite', e.id)} ${safe(e.text.slice(0, 110))}</p>`
       : ''
   const source = projects.find((z) => z.uid === temp.refinedFrom)
   return `<section class="basisNote">
+ ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
  ${temp.iteration ? '<p>' + safe(temp.iteration) + '</p>' : ''}
  ${temp.refinementNotes ? '<details><summary>取舍依据</summary><p>' + safe(temp.refinementNotes) + '</p></details>' : ''}
  ${source ? labButton('load', '查看精简前方案', 'linkbtn', source.uid) : ''}${origin}
@@ -57,14 +59,23 @@ function planLink() {
      : '<small>新版待验证</small>'
  }</section>`
 }
-function jumpStudy(tab = 'records') {
-  if ($('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
+function ensureStudy() {
   const r = linkName(temp)
   if (!r) {
     selectStudy(fromPlan(demo && choice === '10A'), true)
+    if (!rStored) return null
     temp.review = study.uid
-    if (rStored) savePlan()
+    if (!savePlan()) {
+      delete temp.review
+      drawPlan()
+      return null
+    }
   } else if (study !== r) selectStudy(r)
+  return study
+}
+function jumpStudy(tab = 'records') {
+  if ($('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
+  if (!ensureStudy()) return
   rTab = tab
   openStudy()
   renderExplorer()
@@ -74,7 +85,7 @@ function closeResearch() {
   $('req').hidden = true
   $('req').replaceChildren()
   drawPlan()
-  $('explorer').scrollIntoView({ block: 'start' })
+  $(rdView === 'design' ? 'explorer' : 'rdNav').scrollIntoView({ block: 'start' })
 }
 function resumeStudy(r) {
   if (!r) return
@@ -85,7 +96,7 @@ function resumeStudy(r) {
   const savedPlan = projects.find((z) => z.temp.review === r.uid)
   if (savedPlan) ({ brief, choice, temp, uid: active } = structuredClone(savedPlan))
   else {
-    brief = emptyBrief(r.q || r.title || '未命名产品')
+    brief = emptyBrief(r.q || r.title || '未命名产品', r.subject)
     const values = [r.user, r.scene, r.task, r.pain, r.alt]
     values.forEach((v, i) => {
       if (v) brief.vals[i] = v
@@ -93,7 +104,13 @@ function resumeStudy(r) {
     brief.custom = values.some(Boolean)
     choice = full.find((a) => a.id === r.method)?.id || choose(brief).ids[0]
     active = ''
-    temp = { review: r.uid, name: r.title, goal: r.task, plan: r.plan, trial: r.trial || judge(r).what }
+    temp = {
+      review: r.uid,
+      name: r.title,
+      goal: r.task,
+      plan: r.plan,
+      trial: r.trial || judge(scopedSales(r, null)).what,
+    }
   }
   demo = false
   labStart()
@@ -104,12 +121,21 @@ function resumeStudy(r) {
 // Pick the first applicable constraint. For each constraint try one changed
 // mechanism, never the method being compared against.
 function nextDirection(r, d, previous) {
-  const j = judge(r),
+  const j = judge(scopedSales(r, temp)),
     markets = r.ev.filter((e) => e.kind === 'market')
   const pick = (ids, reason) => ({ id: ids.find((id) => id !== previous), reason, j })
   if (!j.noncommercial && (j.items[2].tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over))
     return pick(['15F', '16D'], '交付或成本风险')
   if (j.items[0].tag === '有反证') return pick(['01A', '02A'], '需求反证，缩小人群或场景')
+  const sample = latestSample(temp)
+  if (sample && sampleVerdict(sample) === 'fail') {
+    const { ids, inferred } = choose({ ...d, signal: sample.reason + ' ' + sample.fix })
+    d.focus = inferred
+    return pick(
+      ids,
+      '前版「' + sample.name + '」未通过验收。' + sample.reason + '。整改与复测　' + sample.fix,
+    )
+  }
   const clues = unique(
     [j.against, j.support, ...r.ev.filter((e) => e.kind !== 'market'), ...markets].filter(Boolean),
   )
@@ -169,6 +195,7 @@ function iterate(ai = false) {
   if (!rStored) return toast(studyWarning || '请先备份未保存的依据')
   savePlan()
   if (!storageOK) return
+  Object.assign(edit, projectBranch(temp, active))
   d.from = id
   brief = d
   choice = id
@@ -184,7 +211,7 @@ function innovationBasis() {
     r = current || priorStudy(temp)
   if (!r || (!current && temp.originRev != null && temp.originRev !== r.rev)) return {}
   const ev = r.ev.filter((e) => e.include === true)
-  const j = judge({ ...r, ev })
+  const j = judge({ ...r, ev, batches: [] })
   const excerpt = (e) =>
     e
       ? `${e.id} ${reqTypes[e.kind]} · ${e.text.slice(0, 290)}（${[e.via, e.when, e.limit].filter(Boolean).join(' ').slice(0, 130)}）`

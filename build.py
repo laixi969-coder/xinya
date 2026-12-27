@@ -12,13 +12,29 @@ SERVER = ROOT / "src/server"
 OUT = ROOT / "dist"
 PAGE = "新芽 xinya.html"
 LAUNCHER = "启动新芽.command"
-STYLES = ["app", "lab", "req", "studio", "layout", "explore"]
+STYLES = [
+    "app", "lab", "req", "studio", "layout", "explore", "development", "spec",
+    "sales", "landscape", "supply", "gates", "project", "technology", "team", "assets", "exchange", "art-reference",
+]
 SCRIPTS = [
     "storage",
     "engine",
     "notes",
     "experiment",
     "combine",
+    "opportunity",
+    "spec",
+    "category",
+    "sales",
+    "landscape",
+    "supply",
+    "gates",
+    "technology",
+    "team",
+    "assets",
+    "exchange",
+    "project",
+    "development",
     "lab",
     "analog",
     "req-core",
@@ -68,6 +84,9 @@ def document():
         read(UI / "app.js")
         .replace("__LAB__", scripts)
         .replace("__SCENE__", picture("coffee"))
+        .replace("__STORE__", picture("snackStore"))
+        .replace("__FRESH__", picture("freshStore"))
+        .replace("'__FRESH_PROMPT__'", script_json(read(DATA / "images/freshStore.txt").strip()))
     )
     styles = "\n".join(read(UI / (name + ".css")) for name in STYLES)
     parts = {

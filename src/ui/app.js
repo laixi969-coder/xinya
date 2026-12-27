@@ -15,8 +15,13 @@ const key = 'category-room/v1',
   eu = ['瑞士', '瑞典', '德国', '法国', '英国'],
   region = (x) => (eu.includes(x.market) ? '欧洲' : x.market === '美国' ? '美洲' : '亚洲')
 const unique = (a) => Array.from(new Set(a)),
+  hotAsOf = '2026 年 12 月 26 日',
+  hotYears = unique(hot.map((x) => x.date.slice(0, 4))),
+  hotMarkets = unique(hot.map((x) => x.market)),
+  hotTagged = (tag) => hot.filter((x) => x.tag === tag).length,
   btn = (act, label, cls = 'outlined', id = '') =>
     `<button class="${cls}" data-act="${act}" data-id="${id}">${label}</button>`
+$('hotCount').textContent = hot.length
 let keep = true,
   saved = {},
   pins = [],
@@ -88,6 +93,7 @@ function library() {
 }
 const base = () => (view === 'hot' ? hot : view === 'matrix' ? full : library())
 function top() {
+  document.querySelector('[data-page=studio]').textContent = studioTitle(brief)
   document
     .querySelectorAll('[data-page]')
     .forEach((el) => el.setAttribute('aria-pressed', el.dataset.page === view))
@@ -126,7 +132,7 @@ function init(v, chosenId) {
   }
   let [title, tagline] = {
     matrix: ['96 种创新组合', ''],
-    hot: ['近三年热门新品', '2024—2026 · 12 个市场'],
+    hot: ['近五年热门新品', `${hotYears.at(-1)}—${hotYears[0]} · ${hotMarkets.length} 个市场`],
     shelf: ['我的选题', keep ? '' : '浏览器未能启用本地存储，请在离开前导出。'],
   }[view]
   $('title').textContent = title
@@ -135,8 +141,8 @@ function init(v, chosenId) {
   $('dump').hidden = view !== 'shelf'
   const options = (vals, k, n) =>
     `<select id="f-${k}" data-filter="${k}" aria-label="${n}"><option value="">${n}</option>${vals.map((x) => `<option value="${safe(x)}">${x}</option>`).join('')}</select>`
-  let group = view === 'hot' ? items.slice(96) : view === 'shelf' ? items : full
-  let countries = unique(group.map((x) => x.market))
+  const group = view === 'shelf' ? items : full
+  const countries = view === 'hot' ? [...hotMarkets] : unique(group.map((x) => x.market))
   const priority = (x) => ({ 中国内地: 0, 日本: 1, 韩国: 2, 美国: 3 })[x] ?? 4
   countries.sort((a, b) => priority(a) - priority(b))
   $('selects').className = view === 'hot' ? 'four' : ''
@@ -149,7 +155,7 @@ function init(v, chosenId) {
           'channel',
           '全部场景',
         ) +
-        options(['2026', '2025', '2024'], 'year', '全部年份')
+        options(hotYears, 'year', '全部年份')
       : options(unique(group.map((x) => x.sector)), 'sector', '全部行业') +
         (view === 'matrix'
           ? options(['品牌自述', '媒体报道', '案例推断'], 'src', '机会来源')
@@ -248,9 +254,7 @@ function grid() {
 
   let h =
     '<div class="gridwrap" id="scrollgrid"><table aria-label="16 个角度与 6 种动作"><thead><tr><th>角度 ／ 动作</th>' +
-    cols
-      .map((x, i) => `<th scope="col" title="${verbs[i]}"><span>${'ABCDEF'[i]}</span>${x}</th>`)
-      .join('') +
+    cols.map((x, i) => `<th scope="col" title="${verbs[i]}"><span>${'ABCDEF'[i]}</span>${x}</th>`).join('') +
     '</tr></thead><tbody>'
   rows.forEach((r, i) => {
     h += '<tr><th scope="row"><span>' + String(i + 1).padStart(2, '0') + '</span>' + r + '</th>'
@@ -276,7 +280,7 @@ function paint() {
       : view === 'matrix'
         ? '　·　16 个角度 × 6 种动作'
         : view === 'hot'
-          ? '　·　8 个新品牌，4 个新品类观察'
+          ? `　·　${hotTagged('新品牌')} 个新品牌，${hotTagged('新品类')} 个新品类观察`
           : '')
   $('statusActions').innerHTML =
     view === 'matrix'
@@ -292,11 +296,7 @@ function paint() {
       ? grid()
       : '<div class="cards">' + results.map(slot).join('') + '</div>'
   $('footnote').innerHTML =
-    view === 'matrix'
-      ? '红点 · 已收藏或有草稿'
-      : view === 'hot'
-        ? '更新至 2026 年 12 月 26 日'
-        : '仅保存在当前浏览器'
+    view === 'matrix' ? '红点 · 已收藏或有草稿' : view === 'hot' ? '更新至 ' + hotAsOf : '仅保存在当前浏览器'
   if (cur) chosen[view] = cur.id
   edit = false
   showDetail()
@@ -364,9 +364,7 @@ function showDetail() {
   }
   let a = starred(x.id),
     b = paired.includes(x.id)
-  let near = isHot(x)
-    ? x.near.map((id) => byid.get(id))
-    : hot.filter((y) => y.near.includes(x.id)).slice(0, 2)
+  let near = isHot(x) ? x.near.map((id) => byid.get(id)) : hot.filter((y) => y.near.includes(x.id))
   if (!near.length)
     near = full
       .filter((y) => x.c === y.c && y !== x && x.market !== y.market)
@@ -375,15 +373,15 @@ function showDetail() {
   if (!isHot(x) && !isHot(near[0]) && near.length)
     near = [near[0], full.find((y) => x.r === y.r && y.c !== x.c && y.market !== x.market) || near[1]]
   d.innerHTML = `<div class="dtop"><div><button class="back" aria-label="返回案例库" data-act="back">‹</button><small>${x.id}</small>${x.tag}</div><div><button data-act="prev" title="上一个案例" aria-label="上一个案例">←</button><button data-act="next" title="下一个案例" aria-label="下一个案例">→</button></div></div>
- <div class="ds"><span class="brand">${x.brand}</span><span>${x.market} · ${x.sector}</span></div>
+ <div class="ds"><span class="brand">${x.brand}</span><span>${x.market} · ${x.sector}${types[x.subject][0] === x.sector ? '' : ' · ' + types[x.subject][0]}</span></div>
  <h2>${x.title}</h2><p class="product">${isHot(x) ? x.date + '　/　' + x.channel : x.product}</p>
  <div class="dactions">${btn('star', a ? '★ 已收藏' : '☆ 收藏', 'outlined' + (a ? ' on' : ''))}${btn('pair', b ? '✓ 已选对照' : '+ 加入对照', 'outlined' + (b ? ' on' : ''))}${btn('edit', edit ? '收起草稿' : hasnote(x.id) ? '继续写选题' : '写个选题', 'primary')}</div>
  ${edit ? form(x) : ''}
  ${visual(x)}${btn('apply', '应用到推演 →', 'usecase', x.id)}
  ${isHot(x) ? '<div class="metric">' + x.metric + '</div>' + block('热度口径', x.proof) + block('机会与产品变化', x.design, '案例分析') : block('机会从哪来', x.origin, x.src) + block('具体改了什么', x.design) + block('品类发生了什么变化', x.change, '案例分析')}
  <div class="method"><h3>可复用的方法</h3><p>${x.way}</p>${x.trial ? '<p class="trial"><b>先试一次　</b>' + x.trial + '</p>' : ''}</div>
- <div class="label">${isHot(x) ? '回到创新矩阵' : isHot(near[0]) ? '近三年相关新品' : '关联案例'}</div>
- <div class="related">${near.map((y) => btn('near', '<span>' + y.id + ' · ' + y.tag + '</span>' + y.brand + ' ↗', '', y.id)).join('')}</div>
+ <div class="label">${isHot(x) ? '回到创新矩阵' : isHot(near[0]) ? '近五年相关新品' : '关联案例'}</div>
+ <div class="related">${near.map((y) => btn('near', '<span>' + y.id + ' · ' + (y.date ? y.date + ' · ' : '') + y.tag + '</span>' + y.brand + ' ↗', '', y.id)).join('')}</div>
  ${refs(x)}`
   d.scrollTop = 0
 }
@@ -482,19 +480,51 @@ function about() {
   modal(
     '新芽 xinya · 使用说明与证据口径',
     `
-<h3>品牌与包装</h3><p>推演后打开「品牌包装」，选择品牌名、包装结构和颜色，直接下载预览 PNG。用启动器打开后，可在「模型设置」单独指定市场、需求、推演和命名模型，或在「出图接口」设置图片模型。外部生成确认后提交所列内容，可能收费。密钥可存到 Mac 钥匙串，文字和图片接口分别管理。外部效果图请及时下载，方案里只保存设计参数和提示词。</p><h3>真需求研究</h3><p>在「真需求判断」记录用户的旧做法和代价，选定单一版，再添加组合方向。「再次验证」比较同组达标人数，逐项撤去改动后，在「精简设计」另存新版。「推演下一版」保留原稿，新版单独验证。通过启动器使用本机模型、联网检索和识图。默认只使用本地资料，主动检索时才发送检索词。工具采用 <a href="https://github.com/laixi969-coder/REQ" rel="noopener noreferrer" target="_blank">REQ 框架 ↗</a>，不设置统一分数。</p><h3>从需求到产品方案</h3><p>输入一个品类，选择优先需求或补充原话。系统用内置场景、关键词和 96 种组合做离线推演。切换方案可对照品牌案例，修改提案并记录实测。方案保存在「创新推演 → 我的方案」。没有找到对应档案时，可自己指定产品类型、目标人群和任务。</p>
+<h3>技术路线与样品验证</h3>
+<p>在「技术与工艺」搜索材料、结构和工艺，比较不同路线。将选定路线带入任务书，核对指标和测试方法，再登记样品实测。回到路线记录验证结果。路线或规格变更后，按新版复测。</p>
+<h3>团队协作和创新资产</h3>
+<p>在「团队协作」安排负责人、复核人和期限。关键任务的交付和复核会影响阶段评审。跨设备可导出单项任务，另一方在「协作收件」中打开并回传反馈。合并前请核对原方案、任务和来源。文件为明文，姓名和角色由团队自报。</p>
+<p>在「创新资产库」跨项目查找研发记录，整理经验卡和失败复盘，或分享单张知识卡。引用保留原文快照，来源变更时需要复核。用于新方案的经验仍需重新验证。</p>
+<h3>研发项目与阶段决策</h3>
+<p>「项目总览」可查找负责人、项目、待办实验与逾期事项。打开「阶段决策」设置负责人和行动期限。用实验卡先约定指标和通过条件，再录入实测与出处。G0 至 G7 分别核对机会、需求、定义、技术、商业、试产或试点、上市和扩张依据。团队可以继续投入、修改复测、暂时搁置或终止项目，历史决定与当前依据分别保留。</p>
+<h3>品类研究与首批资金</h3>
+<p>在「品类研究」补充带日期和出处的观察，或引用「市场分析」中的资料。对照竞品价格、消费变化与长期矛盾，提炼机会并另存新方案，或带入新品类定义。价格空档只表示样本未覆盖。</p>
+<p>在资金页比较报价，用试销与成本数据试算。实物在「供应链与资金」核对投产数量和良率，其他项目在「容量与资金」核对预留容量和实际交付量。结余为正时仍可能出现回款前的资金缺口。试算不会改写实账。更新规格或报价后请重新核对情境。</p>
+<h3>产品研发与品类开创</h3>
+<p>输入实物、空间、服务、数字应用、内容与课程、活动与赛事或综合方案，或从问题、人群、技术、企业资源中选一个起点。三个候选方向来自离线规则和品类档案，都是待验证假设。先记录需求行为与反例，再从方案制定研发任务书。把每项承诺写成可测的目标，按版本登记样品或试点并逐项验收。界面原型和内容试读、试播通过后，还需要验证应用试运行或内容试发行。更新规格后要另做验收。</p>
+<p>试销台账按首单记录。标记真实客源和凭据，核对报价、交付与全额退款，按同一样品、同一正常价带入成本测算。需要两批独立的正结余交付和同期实账等条件，才能建议有条件扩大。自报多批交付只作线索。</p>
+<p>品类开创可沿用旧品类，也可以同品同价测试新旧类名，再独立研究复述、归类和再选。研发评审分别列出投入建议与品类证据。「我的方案」可重新打开、比较和导出，完整导出包含样品预览和试销凭据，请注意保密。</p>
+<h3>方案的视觉设计</h3><p>输入名称后，类型菜单会显示自动识别结果，也可手动指定。App 属于数字应用。服务流程、活动现场、课程内容等可以单独推演。收费方式在真需求判断中另选。推演后点击方案预览，可调整品牌名与配色。下载的本地 PNG 是布局示意图。AI 出图默认仅用文字，支持参考图的接口可单次附加布局或质感参考。用启动器打开后，可在「模型设置」单独指定市场、需求、推演和命名模型，或在「出图接口」设置图片模型。外部生成确认后提交所列内容，可能收费。密钥可存到 Mac 钥匙串，文字和图片接口分别管理。外部效果图请及时下载，方案里只保存设计参数和提示词。</p><h3>真需求研究</h3><p>在「真需求判断」记录用户的旧做法和代价，选定单一版，再添加组合方向。「再次验证」比较达标人数，内容与活动默认让不同组分别体验，其余类型默认同组轮换，逐项撤去改动后，在「精简设计」另存新版。「推演下一版」保留原稿，新版单独验证。通过启动器使用本机模型、联网检索和识图。默认只使用本地资料，主动检索时才发送检索词。工具采用 <a href="https://github.com/laixi969-coder/REQ" rel="noopener noreferrer" target="_blank">REQ 框架 ↗</a>，不设置统一分数。</p><h3>从需求到产品方案</h3><p>输入一个品类，选择优先需求或补充原话。系统用内置场景、关键词和 96 种组合做离线推演。切换方案可对照品牌案例，修改提案并记录实测。方案保存在「创新推演 → 我的方案」。没有找到对应档案时，可自己指定类型、目标人群和任务。</p>
 <h3>资料与方法</h3><p>「方法图鉴」引用《产品创新之新消费品牌》的方法和文字页码。产品与场景配图独立取自品牌或报道，并可点击查阅来源。12 个角度由本工具根据讲义整理，与矩阵坐标的对应和应用建议是研究推断。可从「功能细分」等按钮进入，切换需求优先级会退出指定方法。两个探索方案可能采用不同情境，请先检查是否符合你的顾客。</p>
 <h3>怎样使用小试记录</h3><p>选择人数除以同组参与人数，得到该组选择率。两组之差用百分点表示。估算回本单量时，以固定投入除以每单贡献，再向上取整。价格、单位成本和样本构成变化时，要重新测算。记录和来源可随方案一起导出。</p>
-<h3>案例图片</h3><p>126 个案例都有研究者整理的三步图解，其中 ${Object.keys(pics).length} 例另附公开产品图、界面截图、品牌示意或现场照片。点图可放大，打开图源可查看原文。图片版权归原权利人，方案仅供研究和原型讨论。方法图鉴另外引用 5 张品牌来源的产品或场景图。</p>
+<h3>案例图片</h3><p>${items.length} 个案例都有研究者整理的三步图解，其中 ${Object.keys(pics).length} 例另附公开产品图、界面截图、品牌示意或现场照片。点图可放大，打开图源可查看原文。图片版权归原权利人，方案仅供研究和原型讨论。方法图鉴另外引用 5 张品牌来源的产品或场景图。</p>
 <h3>从一个问题到一条选题</h3><p>按行找“想改什么”，再按列选动作。点击案例可以读出处、收藏或加入对照。点「写个选题」记下自己的改动和验证条件。可在「我的选题」导出笔记。</p>
 <h3>96 组创新组合</h3><p>每格选一个有公开产品或服务记录的案例，包括仍在售和历史案例。品牌自述代表公司或创始人讲过的目标、使用困难或设计缘由。媒体报道代表相关观察来自采访或报道。案例推断则是从现有产品推回的可能需求，未经品牌确认。每个案例的品类判断和验证实验都是供立项讨论的建议。</p>
-<h3>近三年热门新品</h3><p>按 2024 年 1 月 1 日至 2026 年 12 月 26 日首次上市、正式开放或指定市场上线取样。不同于早期内测、注册或前身服务的时间，详见热度口径。市场指案例关联的经营市场或品牌所在地，销量范围以逐条说明为准。</p>
+<h3>近五年热门新品</h3><p>取样期为 ${hotYears.at(-1)} 年 1 月 1 日至 ${hotAsOf}，按具体版本在相应市场的上市或对公众开放时间取样。公开研究预览、复刻系列等单列口径，详见案例说明。市场指案例关联的经营市场或品牌所在地，销量范围以逐条说明为准。</p>
 <p>新品牌包括成熟企业另起的消费品牌。新品类指购买用途、比较标准或交付方式有明显变化的观察样本，不能据此认定行业首创。其余为新产品，含服务与体验项目。案例为目的性抽样，未做全市场排行。</p>
 <h3>怎样读“热门”</h3><p>销量、营收、实际日活较接近成交或使用。出货、门店覆盖、下载、登记、限量售罄分别受渠道、供给和尝鲜影响。数据含品牌自报与第三方估计，不能把不同口径相加或仅凭热度推断长期盈利。</p>
 <h3>离线与隐私</h3><p>推演和判断可离线运行。市场检索和外部来源需要联网。来源页面可能变动、限地区或要求登录。收藏、对照和草稿不会上传，收藏与笔记依赖当前浏览器对本地文件存储的支持。移动文件、清理缓存或换设备前请导出。</p>`,
   )
 }
 const studies = [
+  [
+    'H33',
+    'H24',
+    '让顾客带走一顿饭，先解决哪一步？',
+    '日本丸龟制面把拌面留到用餐前，由顾客摇匀。美国 Sweetgreen 把餐食卷起来，让顾客单手就能吃。分别记录从取餐到开吃的步骤、洒漏和收拾时间，看哪一步才影响下一次购买。',
+  ],
+  [
+    'H38',
+    'H14',
+    '同样是散步，哪种路线值得停留？',
+    '上海蟠龙天地用步道串起沿街商铺和市集，新加坡万态给不同体力的同行者安排可选路线。比较来访者选择哪条路、在哪停下、是否进店，再区分自然客流和额外消费。',
+  ],
+  [
+    'H49',
+    'H31',
+    '线上关注能带来几次真实购买？',
+    '美国 PRIME 借创作者试饮接触粉丝，中国瑞幸用跨界联名吸引第一次点单。将认识合作方和不认识合作方的人分开记录。等到宣传结束，再比较相同价格下的购买和复购。',
+  ],
   [
     'H09',
     'H21',
@@ -551,8 +581,8 @@ function patterns() {
       studies
         .map(
           ([i, j, n, t], k) =>
-            '<div class="study"><h3>0' +
-            (k + 1) +
+            '<div class="study"><h3>' +
+            String(k + 1).padStart(2, '0') +
             '　' +
             n +
             '</h3><p>' +

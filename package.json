@@ -4,7 +4,7 @@
   "scripts": {
     "build": "python3 build.py",
     "test": "npm run build && node --test tests/*.test.cjs && python3 -m unittest discover -s tests",
-    "test:browser": "npm run build && node tests/browser.cjs"
+    "test:browser": "npm run build && node tests/browser.cjs && node tests/rd-flow.cjs && node tests/landscape-flow.cjs && node tests/supply-flow.cjs && node tests/gates-flow.cjs && node tests/technology-flow.cjs && node tests/team-flow.cjs && node tests/assets-flow.cjs && node tests/exchange-flow.cjs && node tests/subject-flow.cjs && node tests/art-flow.cjs && node tests/delivery-flow.cjs"
   },
   "devDependencies": {
     "playwright-core": "1.66.1"

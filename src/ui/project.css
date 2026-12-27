@@ -1,0 +1,117 @@
+#modal:has(.projectBoard) {
+  width: min(1040px, 96vw);
+}
+.projectBoard {
+  padding-top: 16px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.projectTools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0;
+}
+.projectTools input,
+.projectTools select {
+  min-width: 0;
+  max-width: 100%;
+  font: inherit;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #b8c4d6;
+  border-radius: 5px;
+  padding: 7px 10px;
+}
+.projectTools input {
+  flex: 1 1 240px;
+}
+.projectEntry {
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+.projectBrief {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px 32px;
+}
+.projectEntry h4 {
+  font-size: 16px;
+  color: var(--navy);
+  margin: 3px 0;
+  line-height: 1.5;
+}
+.projectEntry small,
+.projectEntry summary {
+  color: var(--sub);
+  font-size: 13px;
+}
+.projectEntry .risk,
+.projectEntry .late {
+  color: #a7391f;
+}
+.projectEntry .rdNote {
+  margin-top: 3px;
+}
+.projectEntry .rdActions {
+  gap: 7px 14px;
+}
+.projectEntry details {
+  margin: 10px 0 0;
+}
+.projectEntry details .rdRow {
+  margin-top: 9px;
+}
+.projectEntry summary {
+  cursor: pointer;
+  width: fit-content;
+}
+.projectEntry .stageTitle {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .projectBrief {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .projectTools input,
+  .projectTools select {
+    font-size: 16px;
+  }
+  .projectTools select {
+    flex: 1;
+  }
+  .projectTools input {
+    flex-basis: 100%;
+  }
+  .projectEntry .rdNote {
+    font-size: 13px;
+  }
+  .labtitle .rdActions {
+    gap: 12px;
+    justify-content: flex-end;
+  }
+  .labtitle h1 {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 420px) {
+  .labtitle .outlined,
+  .labtitle .linkbtn {
+    font-size: 13px;
+  }
+  .labtitle .outlined {
+    padding: 8px 9px;
+  }
+  .labtitle h1 {
+    font-size: 22px;
+  }
+  .labtitle {
+    align-items: center;
+  }
+}

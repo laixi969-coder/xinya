@@ -110,7 +110,7 @@ const types = {
   ],
   care: [
     '美妆清洁',
-    '美妆|清洁|洗护|沐浴|护理|爽肤|护发|彩妆|眼影|护肤|洁|刷|香氛|香薰|美甲|护唇|化妆|去污',
+    '美妆|痘痘贴|睫毛膏|漱口水|牙线|洁面|洗面奶|清洁|洗护|沐浴|护理|爽肤|护发|彩妆|眼影|护肤|洁|刷|香氛|香薰|美甲|护唇|化妆|去污',
     '取用口与内容物',
     '一次取用量',
     '随身收纳包',
@@ -144,7 +144,7 @@ const types = {
   ],
   wear: [
     '服饰配件',
-    '衣|裤|鞋|帽|袜|巾|裙|眼镜|首饰|珠宝|项链|背包|配饰|穿戴|饰品|手镯',
+    '衣|裤|鞋|帽|袜|巾|裙|眼镜|首饰|珠宝|项链|背包|手袋|羽绒服|配饰|穿戴|饰品|手镯',
     '贴身主体',
     '尺码与贴合度',
     '随身小包',
@@ -161,7 +161,7 @@ const types = {
   ],
   house: [
     '家居日用',
-    '家具|杯|壶|餐具|床|垫|台灯|桌|椅|厨房|锅|枕|盒|纸|家具|收纳|伞|家居|日用|露营|笔',
+    '家具|杯|壶|餐具|床|垫|桌|椅|厨房|锅|枕|盒|纸|家具|收纳|伞|家居|日用|露营|笔|婴儿车|婴儿用品',
     '主体与取用位置',
     '尺寸和固定位置',
     '日常收纳件',
@@ -194,8 +194,8 @@ const types = {
     '02B',
   ],
   app: [
-    '软件应用',
-    '软件|应用|工具|平台|小程序|系统|app|saas|网页|网站|社交|助手|剪辑|在线|游戏|数智|AI',
+    '数字应用',
+    '软件|应用程序|小程序|网页|网站|客户端|移动端|操作界面|用户界面|智能体|互联网产品|在线商城|手机银行|数字产品|数字应用|数字工具|应用商店|应用市场|手机应用|移动应用|互联网平台|桌面应用|网游|手游|电子游戏|微信支付|企业微信',
     '任务入口与结果页',
     '任务模板',
     '分享页',
@@ -211,8 +211,8 @@ const types = {
     'H30',
   ],
   venue: [
-    '线下门店',
-    '店|馆|餐厅|商场|门店|酒吧|网吧|书屋|健身房|超市|乐园|线下|书房|空间|市集',
+    '空间场所',
+    '店|馆|餐厅|商场|门店|酒吧|网吧|书屋|健身房|超市|乐园|书房|空间|市集|公园|街区|展厅|卖场|自习室|工作室|候车室|休息区|商圈|社区中心|运动场',
     '体验区与服务台',
     '服务时段',
     '预约凭证',
@@ -228,8 +228,8 @@ const types = {
     'H01',
   ],
   service: [
-    '专业服务',
-    '服务|托管|维修|护理师|旅游|旅行社|培训|教育|咨询|租赁|送货|物流|摄影|外卖|课程|快递|出行|打车|家政',
+    '服务体验',
+    '服务|托管|维修|护理师|旅游|旅行社|培训|教育|咨询|租赁|送货|物流|摄影|外卖|快递|出行|打车|家政',
     '服务交接单',
     '交付时间与范围',
     '预约确认单',
@@ -244,8 +244,59 @@ const types = {
     '单次预约',
     '01E',
   ],
+  content: [
+    '内容与课程',
+    '电子书|有声书|播客|知识专栏|录播课|在线课程|纪录片|音频课',
+    '核心篇章',
+    '案例与延伸阅读',
+    '索引与书签',
+    '首次阅读或收听时',
+    '回顾重点',
+    '导读',
+    '开篇',
+    '叙事节奏',
+    '章节模块',
+    '试读片段',
+    '阅读记录',
+    '按篇获取',
+    '03F',
+  ],
+  event: [
+    '活动与赛事',
+    '音乐节|马拉松|演唱会|博览会|展销会|工作坊|主题活动|脱口秀',
+    '现场参与',
+    '场次与席位',
+    '签到与引导',
+    '报名入口',
+    '离场与回顾',
+    '入场凭证',
+    '签到点',
+    '现场声光',
+    '体验环节',
+    '小场试办',
+    '参与记录',
+    '单场体验',
+    '10D',
+  ],
+  solution: [
+    '综合方案',
+    '综合方案|解决方案|一体化方案|软硬一体|软硬件一体|系统集成',
+    '关键步骤与验收标准',
+    '可选模块',
+    '角色分工与支持',
+    '首次试行',
+    '复盘结果',
+    '试行清单',
+    '试行入口',
+    '过程反馈',
+    '交付单元',
+    '最小试点',
+    '试行记录',
+    '分阶段试行',
+    '03A',
+  ],
   other: [
-    '其他产品',
+    '其他实物',
     '^$',
     '完成任务必需的部分',
     '使用规格',
@@ -264,30 +315,317 @@ const types = {
 }
 const norm = (t) =>
   t
+    .normalize('NFKC')
     .trim()
     .toLowerCase()
     .replace(/[\s·-]/g, '')
+// Sector describes the market. Only a complete case name can select
+// the curated delivery format, e.g. camera lens rental is a service.
+const caseSubjects = new Map(Array.from(byid.values(), (c) => [norm(c.product), c.subject]))
+const caseBrands = new Set(
+  Array.from(byid.values()).flatMap((c) => [c.brand, c.short].filter(Boolean).map(norm)),
+)
 const alias = profiles
   .flatMap((p, i) => p[0].split('|').map((a) => [norm(a), i]))
   .sort((a, b) => b[0].length - a[0].length)
-function identify(q, override = '') {
-  const s = norm(q)
-  // A category at the end of a compound (e.g. 烘焙猫粮) takes precedence over a process used as a modifier.
-  const candidates = alias.filter(
-    ([a, i]) =>
-      (!override || profiles[i][1] === override) &&
-      (a === s || (a.length > 1 && s.includes(a) && (!/^[a-z0-9]+$/.test(a) || a.length > 3))),
+// Resolve the thing being designed before matching words describing its contents.
+// 零食 → 零食超市 → 零食超市配送服务 → 零食超市配送小程序.
+const physicalTypes = ['pet', 'wear', 'device', 'care', 'food', 'house', 'other']
+// Generic hints are weak evidence. Match a final noun, not an arbitrary
+// character in the name of a brand, an audience or a place of use.
+const subjectHints = ['solution', 'event', 'content', 'app', 'venue', 'service', ...physicalTypes]
+  .filter((t) => t !== 'other')
+  .map((t) => [t, new RegExp('(?:' + types[t][1] + ')$')])
+const objectEndings = [
+  [
+    'solution',
+    /(?:解决方案|一体化方案|综合方案|整体方案|配套方案|软硬一体|软硬件一体|系统集成|产品服务系统|服务体系|综合体方案|商业模式|商业方案|供应体系)$/,
+  ],
+  [
+    'service',
+    /(?:服务|上门|家政|保洁|清洗|代办|代购|陪诊|陪护|托管|咨询|租赁|租用|出租|寄存|配送|送货|外卖|外送|送餐|维修|安装|保养|培训|私教|教学|辅导|导览|订阅|寄养|预约|预订|策划|代运营|跑腿|搬家|洗车|洗衣|遛狗|喂猫|家教|保险|保险理赔|咨询顾问|体检|托育|代驾|翻译服务|配送员|包月服务|上门做饭|康复训练|陪跑|理发|接送|定制开发|软件开发|app开发|共享汽车|共享单车|共享充电宝租赁|健康险|意外险|财产险|车险|旅游团|跟团游|一日游|社区团购|会员权益|付费社群|会员社群|会员计划|付费会员|社群运营|入户维修|预约挂号|儿童托管|维修保修|售后支持|上门送餐)$/,
+  ],
+  [
+    'event',
+    /(?:活动|工作坊|体验课|读书会|分享会|见面会|节庆|音乐节|艺术节|咖啡节|美食节|市集节|电影节|演出|赛事|展会|展览|展销会|博览会|嘉年华|线下聚会|演唱会|音乐会|发布会|演唱会门票|音乐节门票|大会|峰会|研讨会|比赛|锦标赛|联赛|挑战赛|马拉松|训练营|培训营|夏令营|冬令营|沙龙|团建|派对|巡演|市集活动|球赛|婚礼|画展|美术展|个展|摄影展|车展|行业展|艺术展|主题论坛)$/,
+  ],
+  [
+    'content',
+    /(?:课程|网课|录播课|音频课|视频课|公开课|咖啡课|瑜伽课|线上课|微课|电子书|有声书|图书|书籍|绘本|教材|故事书|小说|专栏|播客|短视频|纪录片|电影|短剧|杂志|期刊|音频节目|视频节目|漫画|剧集|内容产品|数字内容|数字商品|数字出版物|网络课程|视频专栏|图文专栏|音频专辑|学习资料|通讯刊物|知识库|线上英语课|英语课|美术课|数学课|视频教程|教程|纸质书|连载|短片|专题片|系列课|培训课|教学视频|教学片|网络电台|听书)$/,
+  ],
+  [
+    'device',
+    /(?:自助机|售货机|收银机|打印机|平板|扫码器|小票机|显示屏|传感器|终端机|学习机|游戏机|主机|游戏手柄|录音夹|拟音装置|干燥座|美容仪|键盘|鼠标|门锁|录音笔|阅读器|豆浆机|破壁机|护理机|面包机|鲜榨机|咖啡机|搅拌机|榨汁机|制冰机|饮水机|电动工具|台式机|充电桩|(?:工业|扫地|擦窗|清洁|配送|送餐|服务|陪伴|搬运|教育|家用)机器人|零售柜|售货柜|自提柜|快递柜|智能马桶|智能门铃|储能系统|空调系统|暖通系统|智能插座|摄像头|智能音箱|打印设备|智能家电|数码产品|电池平台|升降平台|音响系统|动力系统|制动系统|airpods)$/,
+  ],
+  [
+    'device',
+    /(?:(?:烘干|干衣|投影|售卖|借阅|净水|过滤)(?:机|仪|器)|净化器|加湿器|显示器|冷藏柜|保温柜|烤箱|电扇|充电线|数据线|电源适配器|电路板|面包板)$/,
+  ],
+  ['care', /(?:沐浴|洁面|洗手|护肤|护发|身体|洗发|清洁|护理|防晒|保湿)(?:露|乳|水|液|霜|膏|皂|油|喷雾)$/],
+  [
+    'pet',
+    /(?:(?:宠物|猫|狗|犬)(?:窝|笼|爬架|食盆|食碗|抓板|玩具|项圈|饮水器|厕所|背带|胸背带)|猫砂(?:盆|铲|机|箱|垫)|喂食器|喂水器|牵引绳)$/,
+  ],
+  [
+    'house',
+    /(?:桌子|椅子|床单|被套|毛巾|洗衣袋|收纳袋|滤纸|茶具|餐具|杯盖|茶叶罐|衣架|手机支架|平板支架|手机保护膜)$/,
+  ],
+  ['food', /(?:粥|酱油|食用油|面粉|牛肉干|豆腐)$/],
+  [
+    'food',
+    /(?:自热火锅|方便火锅|火锅底料|果蔬饮|果汁|蔬菜汁|西柚汁|柠檬汁|橙汁|葡萄汁|椰汁|桃汁|番茄汁|西瓜汁|果饮|冰饮|可乐|雪碧|饮品|饮料|豆浆|鲜奶|牛奶|奶茶|咖啡豆|咖啡粉|曲奇|饼干|糖果|蛋糕|薯片|面包|果冻|零食礼包|蛋白棒|便当|三明治|早餐奶|草莓|咖啡饮料|果奶|沙拉|曲奇饼干|面包片|盒饭|凉白开|茶粉|巧克力棒)$/,
+  ],
+  [
+    'house',
+    /(?:购物袋|环保袋|纸袋|包装袋|包装盒|礼品盒|购物篮|货架|展示架|购物车|收纳箱|保鲜盒|餐具|水壶|托盘|桌椅|招牌|价签|雨衣|杯子|咖啡杯|马克杯|手动工具|工具箱)$/,
+  ],
+  [
+    'other',
+    /(?:自行车|电动汽车|汽车|轿车|摩托车|轮胎|乐器|吉他|钢琴|工业零件|芯片|实体桌游|桌游|机床|五金工具|自行车配件|工业设备|球拍|篮球|足球|滑板|机械零件|体育用品|工艺品|潮玩|盲盒|文创产品|毛绒公仔|螺丝刀|扳手|建材|商品|实物)$/,
+  ],
+  [
+    'app',
+    /(?:app|小程序|平台|软件|系统|应用|应用程序|应用市场|应用商店|网页|网站|独立站|saas|客户端|移动端|安卓端|ios端|web端|数字工具|公众号|网店|线上商城|网上商城|在线商城|网游|手游|游戏|网约车平台|小组件|插件|手机银行|小程序商城|移动支付|智能体|crm|erp|oa系统|h5|chatgpt|小工具|协作工具|分析工具|ai工具|生成工具|拍照工具|效率工具|绘图工具|办公工具|ai生图|ai绘图|ai写作|内容生成器|照片生成器|在线工具|设计工具|用户端|管理后台|操作界面|用户界面|交互界面|商品详情页|商品列表页|小程序页面|数字产品)$/,
+  ],
+  ['app', /(?:手机|线上|在线|微信|扫码|自助)(?:点餐|点单|下单|报修|支付|签到|选座|领券)$/],
+  [
+    'venue',
+    /(?:店铺|店|馆|厅|卖场|超市|商超|空间|门市|商场|广场|购物中心|购物城|商业街|街区|市集|集市|市场|食堂|酒店|民宿|医院|餐饮空间|博物院|剧院|书院|美术馆|电影院|影院|幼儿园|养老院|停车场|公园|乐园|园区|展区|展位|展台|公寓|拍照亭|大堂|摄影棚|演播厅|养老社区|度假村|展览馆|剧场|水族馆|商厦|工厂|服务台|展销中心|商业中心|教培中心|专柜|档口|摊位|校园|书房|客房|体育场|健身房|咖啡吧|酒吧|书屋|诊所|驿站|洗衣房|办公室|阅览室|自习室|休息室|工作室|会议室|候车室|实验室|教室|体验中心|服务中心|活动中心|社区中心|小卖部|菜场|商铺|快闪店|门店布局|店面设计|空间设计|卖场设计|门店动线|装修布局)$/,
+  ],
+]
+// Peel presentation qualifiers off the right-hand noun. Keep a new object
+// intact, e.g. an app's shopping cart, an app development service, a shop's till.
+const digitalCarrier =
+  /app|小程序|应用程序|应用|软件|网站|网页|平台|系统|客户端|saas|手机银行|移动端|手游|游戏|crm|erp/g
+const digitalView =
+  /^(?:产品|首页|主页|首屏|页面|界面|购物车|订单|会员|登录|注册|搜索|预约|付款|下单|结账|支付|收银台|导航|后台|个人|功能|原型|ui|ux|交互|安卓|ios|移动|新|商家|用户|客户端|图标|详情|结果|展示|小组件|内购|体验|使用|操作|设计|改版|升级|优化|更新|引导|欢迎|结算|消息|中心|卡|页|版|端)+$/
+const digitalAction =
+  /^(?:搜索|下单|付款|支付|登录|注册|购买|预订|预约|挂号|查找|结账|退款|打开|提交|点单|点餐|点外卖|找不到|闪退|卡顿|崩溃|加载|同步|转账|订|买|查|选|搜|看)/
+function digitalSubject(s) {
+  for (const m of s.matchAll(digitalCarrier)) {
+    const end = m.index + m[0].length
+    const rest = s.slice(end)
+    if (!rest) continue
+    const tail = rest
+      .replace(/^(?:v?\d+(?:\.\d+)+|v\d+)(?:版)?/, '')
+      .replace(/^(?:里面|里|上|中|内)?(?:的)?(?:在线|手机|我的|想要|想)?/, '')
+    if (digitalView.test(tail) || /(?:页面|界面|流程|入口|详情页|列表页|商品页|直播间)$/.test(tail))
+      return s.slice(0, end)
+    // An action in the app still belongs to the app. A new deliverable
+    // ("App开发服务", "App上买的耳机") has its own subject.
+    if (digitalAction.test(tail) && !/(?:服务|设备|系统|软件|小程序|app)$|的.+$/.test(tail))
+      return s.slice(0, end)
+  }
+  return s
+}
+// Version tokens can stack in either order ("Pro 2.1", "V2 测试款").
+// Strip only complete trailing qualifiers. A new carrier such as 旗舰店 stays.
+const versionTail =
+  /(?:(?:v?\d+(?:\.\d+)+|v\d+|pro|max|plus|mini|lite|ultra)(?:版)?|(?:20\d\d年?|测试|试验|试用|体验|试销|试制|实验|样机|升级|便携|限量|经典|新|基础|专业|标准|旗舰|联名)(?:款|版|装)|新品|试用品|测试品)$/
+function objectName(q) {
+  let name = norm(q)
+    .replace(/[！!？?。.，,、]+$/g, '')
+    .replace(/\((app|小程序|软件|网站|课程|活动|服务|空间)\)$/, '$1')
+    .replace(/\([^()]*\)$/, '')
+    .replace(/(?:改版|设计|优化|升级|开发需求|体验优化|界面设计|设计需求)$/, '')
+  while (versionTail.test(name)) name = name.replace(versionTail, '')
+  return name
+}
+function isRetailSpace(b) {
+  return (
+    b.t === 'venue' &&
+    !/(?:健身房|休息室|工作室|办公室|展台|展厅|展馆|博物馆|体验馆|图书馆|电影院|酒店|餐厅|咖啡馆|食堂|医院|学校|公园|乐园|停车场|运动场|大堂|会议室|摄影棚|教室|养老社区)$/.test(
+      objectName(b.q),
+    ) &&
+    /超市|零售|卖场|便利店|商店|集合店|量贩|杂货|专卖店|折扣店|生鲜店|水果店|零食|食品店|商超|药店|母婴店|小卖部|菜场|菜市场|农贸市场|农贸市集|蔬菜店|果蔬市场|水果市场|鲜果店|果蔬店|文具店|服装店|服饰店|书店|专柜|化妆品店|鞋店|百货店|玩具店|宠物用品店|零食铺|零食铺子/.test(
+      b.q,
+    )
   )
-  const hit = candidates.find(([a]) => s.endsWith(a)) || candidates[0]
+}
+function freshRetail(b) {
+  if (!isRetailSpace(b) || !/生鲜|果蔬|蔬果|菜场|菜市场|农贸|水果|蔬菜|鲜果/.test(b.q)) return null
+  return /水果|鲜果/.test(b.q) ? ['时令鲜果', '随手即食', '探访礼赠'] : ['早餐快选', '下班做饭', '周末备菜']
+}
+function designObject(b) {
+  return physicalTypes.includes(b.t) ? '实物商品' : types[b.t][0]
+}
+// The delivery channel and the user's task are independent.
+function appTask(q) {
+  if (/进销存|库存管理|排班|考勤|会员管理|管理后台|商家端|财务管理/.test(q)) return ''
+  if (/预约|预订|约课|挂号|订酒店|排期/.test(q)) return 'booking'
+  if (/商城|购物|配送|外卖|点餐|点单|订餐|电商|买菜|网店|网购/.test(q)) return 'shopping'
+  if (/酒店|旅游|旅行|维修|保洁|家政|上门|寄养/.test(q)) return 'booking'
+  if (/下单/.test(q) || isRetailSpace({ q, t: 'venue' })) return 'shopping'
+  return ''
+}
+// Follow the medium of the work itself, even when it teaches another medium.
+function contentMedia(q) {
+  const name = objectName(q)
+  if (/(?:电子书|纸质书|绘本|期刊|书籍|杂志|图文专栏)$/.test(name)) return ''
+  if (/播客|音频|有声|电台|听书/.test(name)) return 'audio'
+  return /视频|影视|电影|剧集|短剧|纪录片|短片|专题片|录播|教学片/.test(name) ? 'video' : ''
+}
+function experienceBrief(q, t) {
+  const digital = t === 'app' && appTask(q)
+  if (digital === 'shopping')
+    return [
+      '首次来选购的用户',
+      '打开应用查找想买的商品时',
+      '找到合适的商品，核对购物车并确认下单',
+      '搜索结果缺少库存和可选规格，结算前反复退出确认。',
+      '翻看分类列表或询问客服',
+      '搜索、选购、购物车与订单确认',
+      '收藏与再次购买',
+      '库存提示和下单反馈',
+      '首页与购物车',
+      '首次下单完成率与返回修改次数',
+    ]
+  if (digital === 'booking')
+    return [
+      '需要提前安排时间的用户',
+      '打开应用查询可预约时段时',
+      '选定时段，收到预约确认，需要时能改期',
+      '到最后一步才得知没有余位，改期还要重复填写资料。',
+      '打电话或发消息逐次确认',
+      '查询时段、预约与改期',
+      '偏好和到期提醒',
+      '预约记录与冲突提示',
+      '预约首页与个人订单',
+      '独立预约成功率与改期耗时',
+    ]
+  const media = t === 'content' && contentMedia(q)
+  if (media)
+    return [
+      media === 'audio' ? '首次收听的听众' : '首次观看的观众',
+      '打开「' + q + '」选择片段时',
+      '找到感兴趣的片段，中断后能接着播放并复述重点',
+      '片段标题相似，离开后找不到上次播放的位置。',
+      '来回拖动进度条寻找片段',
+      '开场、核心片段与收尾',
+      '延伸节目与补充资料',
+      '时间索引、播放进度和续播入口',
+      '节目封面与播放页',
+      '首段完成率、复述准确率与续播率',
+    ]
+  if (t === 'content')
+    return [
+      '第一次接触主题的读者或听众',
+      '打开「' + q + '」挑选第一段时',
+      '找到感兴趣的篇章，理解重点并能复述或应用',
+      '标题看起来相似，不清楚先看哪一段，中断后也很难接上。',
+      '逐篇翻看或搜索零散解读',
+      '导读、核心篇章与示例',
+      '拓展内容与练习',
+      '索引、书签与回顾',
+      '首次阅读或收听时',
+      '首段完成率、复述准确率与再次打开率',
+    ]
+  if (t === 'event')
+    return [
+      '第一次参加的人',
+      '报名并到场参加「' + q + '」时',
+      '选好场次，顺利入场并参与核心环节',
+      '报名信息与现场安排脱节，到了现场仍不清楚如何参与。',
+      '在群里问主办方或跟随他人',
+      '报名、签到、参与与离场',
+      '场次、席位与互动环节',
+      '入场凭证与现场引导',
+      '报名入口与活动现场',
+      '到场率、等待时长与核心环节参与率',
+    ]
+  if (t === 'solution')
+    return [
+      '希望解决当前问题的人',
+      '首次试行「' + q + '」时',
+      '明确要解决的问题，试行关键步骤并核对结果',
+      '各方对目标和验收方式理解不同，难以判断是否值得继续。',
+      '沿用现有做法，遇到问题临时协调',
+      '目标、试行步骤与验收标准',
+      '可选模块与后续支持',
+      '角色分工与进度记录',
+      '实际试行场景',
+      '独立完成率、返工次数与验收结果',
+    ]
+  if (isRetailSpace({ q, t }))
+    return [
+      '第一次到店的顾客',
+      '进店寻找清单上的商品时',
+      '找到目标货架，选好商品并顺利结账',
+      '分区指引不清，顾客在货架间折返，结账队列占用了通道。',
+      '逐排寻找或请店员带路',
+      '入口、货架与收银出口',
+      '快选区和主题陈列区',
+      '分区导视和补货通道',
+      q + '入口与卖场',
+      '找货时长、折返次数与排队时长',
+    ]
+  if (t === 'venue')
+    return [
+      '第一次到访的人',
+      '从入口进入' + q + '时',
+      '独立找到目的区域，完成体验后顺利离开',
+      '入口看不到分区，停留的人和穿行的人相互阻挡。',
+      '在入口询问工作人员或跟随人流',
+      '入口、主要活动区与出口',
+      '分区与停留位置',
+      '导视、休息点与服务台',
+      q + '现场',
+      '独立到达率、绕行与问路次数',
+    ]
+  if (t === 'service')
+    return [
+      '首次使用' + q + '的客户',
+      '从咨询到确认交付时',
+      '一次说清要求，按约定完成服务并核对结果',
+      '接待和执行人员反复询问同一件事，交付内容和时间也不明确。',
+      '逐次联系不同人员确认进度',
+      '受理、履约与验收',
+      '预约时段与服务范围',
+      '交接记录和异常处理',
+      '首次咨询与实际交付现场',
+      '重复说明次数、等待时长与按约完成率',
+    ]
+}
+function identify(q, override = '') {
+  const raw = objectName(q)
+  const s = caseBrands.has(raw) ? '' : digitalSubject(raw)
+  const suffix = alias.find(
+    ([a]) => s.endsWith(a) && (s === a || (a.length > 1 && !/^[a-z0-9]{1,3}$/.test(a))),
+  )
+  // Preserve word boundaries before treating a trailing acronym as a noun.
+  // SERP is not ERP. A spaced label or camel-case name can still be explicit.
+  const suffixCode = s.match(/[a-z](app|crm|erp|saas)$/)
+  const embeddedCode =
+    suffixCode &&
+    !/(?:^|[^a-z])(?:app|crm|erp|saas)/i.test(q.normalize('NFKC')) &&
+    !/[a-z](?:App|APP|CRM|ERP|SaaS)|[A-Z](?:App|SaaS)/.test(q) &&
+    !alias.some(([a]) => a + suffixCode[1] === s)
+  const rule = !embeddedCode && objectEndings.find(([, re]) => re.test(s))
+  const ending =
+    rule?.[0] ||
+    (/上门.*(?:洗护|护理|清洁|美甲|美容|喂养|收纳|理发|代做家常菜|做饭|做菜|做家务|开锁)$/.test(s)
+      ? 'service'
+      : '')
+  // Prefer a more specific object at the same boundary, e.g. 洁面粉 vs 面粉.
+  const profileType = profiles[suffix?.[1]]?.[1]
+  const moreSpecific = rule && suffix && suffix[0].length > s.match(rule[1])[0].length
+  const explicit =
+    override ||
+    caseSubjects.get(norm(q)) ||
+    caseSubjects.get(s) ||
+    (moreSpecific ? profileType : ending) ||
+    profileType
+  const appName = s.replace(/(?:小程序|软件|应用程序|应用|客户端)$/, 'app')
+  const hit =
+    profileType === explicit
+      ? suffix
+      : explicit === 'app'
+        ? alias.find(([a, i]) => profiles[i][1] === 'app' && a === appName)
+        : undefined
   const i = hit?.[1],
-    p = profiles[i],
-    t =
-      override ||
-      p?.[1] ||
-      ['venue', 'service', 'app', 'pet', 'wear', 'device', 'care', 'food', 'house'].find((k) =>
-        new RegExp(types[k][1], 'i').test(q),
-      ) ||
-      'other'
+    p = profiles[i]
+  const detected = explicit || subjectHints.find(([, re]) => re.test(s))?.[0]
+  const t = detected || 'solution'
   const [label, , part, opt, pair, where] = types[t]
   const task =
     {
@@ -295,15 +633,13 @@ function identify(q, override = '') {
       food: '取到合适的一份并收好余量',
       care: '取到一次合适的用量',
       wear: '选到合身的款式并独立穿戴',
-      venue: '不用反复询问就能完成第一次体验',
-      service: '一次说清要求并核对交付',
       device: '不看说明就能启动常用功能',
       pet: '备好宠物下一次要用的物品',
       house: '方便取用并放回原处',
     }[t] || '独立完成第一次使用'
   const vals = p
     ? p.slice(2, 12)
-    : [
+    : experienceBrief(q, t) || [
         '首次尝试' + q + '的人',
         '第一次选择' + q + '时',
         task,
@@ -315,7 +651,7 @@ function identify(q, override = '') {
         where,
         '首次独立完成的比例',
       ]
-  return { q, i, t, label, vals, match: p?.[0].split('|')[0], similar: types[t][14] }
+  return { q, i, t, label, vals, uncertain: !detected, match: p?.[0].split('|')[0], similar: types[t][14] }
 }
 const labels = [
   '目标用户',
@@ -337,8 +673,11 @@ const routes = {
   house: '09B 08C 04B 07D 13D 16B',
   pet: '01D 04E 10A 06D 14A 13C',
   app: '05A 03C 04C 05F 13E 14E',
-  venue: '02A 04D 13D 06D 15D 14F',
-  service: '03E 13E 04C 14D 16B 15F',
+  venue: '09D 10A 06D 11E 02A 13D',
+  service: '10D 03F 16F 13E 04C 14D',
+  content: '03F 06D 05F 11E 02D 13D',
+  event: '09D 10D 02A 11E 15D 16F',
+  solution: '03A 03F 06D 10A 12C 16B',
   other: '01C 03C 04D 06D 13D 14E',
 }
 const family = [6, 6, 0, 2, 0, 0, 7, 7, 6, 0, 4, 1, 6, 5, 8, 8]
@@ -352,7 +691,7 @@ function choose(b) {
     signal = b.signal || '',
     inferred = needs.findIndex((n) => n.re.test(signal)),
     focus = b.focus >= 0 ? b.focus : inferred,
-    base = routes[b.t].split(' ')
+    base = (isRetailSpace(b) ? '09D 06D 11E 10D 15A 02A' : routes[b.t]).split(' ')
   const s = b.custom ? null : kit.second[b.i],
     lens = lenses[b.lens],
     other = s?.[0]
@@ -374,7 +713,11 @@ function choose(b) {
   ]
   const direct = b.focus < 0 ? hints.find(([r]) => r.test(signal))?.[1] : null
   const top = focus < 0 ? [lead, other, ...base] : [s && s[1] === focus ? other : null, ...needs[focus].ids]
-  let ids = unique([b.from, ...(lens ? lens.ids : [direct, ...top]), ...base].filter(Boolean))
+  let ids = unique(
+    [b.from, ...(lens ? lens.ids : [b.focus < 0 && b.start?.method, direct, ...top]), ...base].filter(
+      Boolean,
+    ),
+  )
   return { focus, inferred, ids: ids.slice(0, 6) }
 }
 function design(b, id) {
@@ -386,8 +729,25 @@ function design(b, id) {
     second = s && s[0] === id && !b.custom
   const k = second ? s[1] : focus >= 0 ? focus : intent(a),
     n = needs[k],
-    v = types[b.t],
-    isDigital = ['app', 'venue', 'service'].includes(b.t)
+    v = types[b.t]
+  const experience = experienceDesign(b, id)
+  if (experience) {
+    const result = { id, ...experience, n, featured, second, k }
+    // Explicit briefs and curated scenarios own their design and success criteria.
+    const origin =
+      b.start?.method === id
+        ? [b.q, b.start.design, b.start.test]
+        : featured
+          ? [p[12], p[13], p[15]]
+          : second
+            ? [s[2], s[8], s[9]]
+            : null
+    if (origin) {
+      ;[result.title, result.what, result.trial] = origin
+      result.metric = second ? s[10] : b.vals[9]
+    }
+    return result
+  }
   const [人, 景, 事, 阻, 旧, 件, 选, 伴, 点, 量] = b.vals,
     品 = b.q
   const tags = {
@@ -408,8 +768,8 @@ function design(b, id) {
     小: v[11],
     回: v[12],
     租: v[13],
-    静: isDigital ? '只在本人确认页显示的静默选项' : '可遮住使用状态的素面外层',
-    连: isDigital ? '一键切换状态' : '翻折或扣回结构',
+    静: '可遮住使用状态的素面外层',
+    连: '翻折或扣回结构',
     场名: 景.replace(/时$/, '') + '用的' + 品,
   }
   const [short, change, test] = moves[a.r * 6 + a.c].map((s) =>
@@ -422,6 +782,11 @@ function design(b, id) {
     title = s[2]
     what = s[8]
     trial = s[9]
+  }
+  if (b.start?.method === id) {
+    title = b.q
+    what = b.start.design
+    trial = b.start.test
   }
   let category = [
     '专用款',
@@ -460,13 +825,13 @@ function design(b, id) {
     '让需求确认与供给节奏相配',
     '把交付责任和售后也放进比较范围',
   ][a.r]
-  const mock =
-    a.r >= 12
+  const physicalSample = b.start?.method === id && ['house', 'wear', 'device', 'pet'].includes(b.t)
+  const mock = physicalSample
+    ? '制作「' + 件 + '」样件，保留原方案作对照。随样交付操作说明和「' + 量 + '」测试记录。'
+    : a.r >= 12
       ? '用一张报价单和一次人工交付试跑，记录接单、交接和售后成本。'
-      : isDigital
-        ? '做一份可以点选或现场演示的三步流程。后台先由人处理，记录用户在哪一步求助。'
-        : b.t === 'food' || b.t === 'care'
-          ? '先用空包装与现有成品做等比例样品，验证取用动作和选择理由。配方、功效与安全需另行验证。'
-          : '先做等比例模型或可拆样件。保留旧版，对比两者从第一次接触到复位的完整过程。'
+      : b.t === 'food' || b.t === 'care'
+        ? '先用空包装与现有成品做等比例样品，验证取用动作和选择理由。配方、功效与安全需另行验证。'
+        : '先做等比例模型或可拆样件。保留旧版，对比两者从第一次接触到复位的完整过程。'
   return { id, title, what, trial, n, category, opportunity, mock, featured, second, k }
 }

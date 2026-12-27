@@ -182,6 +182,7 @@ function fromPlan(withExample = false) {
     r = {
       ...blankStudy(),
       q: brief.q,
+      subject: brief.uncertain ? undefined : brief.t,
       title: m.name,
       scene: m.scene,
       task: m.goal,
@@ -190,7 +191,13 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: brief.t === 'app' ? 'subscription' : 'goods',
+      kind: /订阅|包月|包年|按月付费|按年付费/.test(brief.q)
+        ? 'subscription'
+        : /双边平台|撮合平台|交易平台/.test(brief.q)
+          ? 'platform'
+          : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t)
+            ? 'goods'
+            : 'undecided',
       trial: m.trial,
       original: true,
     }
@@ -337,9 +344,7 @@ function rRecords() {
               safe(e.text.slice(0, 188)) +
               (e.text.length > 188 ? '…' : '') +
               '</p><small>' +
-              safe(
-                [e.via, e.when, e.bias !== 'unknown' ? biases[e.bias] : ''].filter(Boolean).join(' · '),
-              ) +
+              safe([e.via, e.when, e.bias !== 'unknown' ? biases[e.bias] : ''].filter(Boolean).join(' · ')) +
               ' ' +
               rlink(e.url, '原文') +
               '</small>' +
@@ -348,9 +353,7 @@ function rRecords() {
           )
           .join('') +
         '</div>'
-      : '<div class="rBlank"><p>暂无记录</p>' +
-        rbutton('tab', '查找竞品 →', 'linkbtn', 'market') +
-        '</div>')
+      : '<div class="rBlank"><p>暂无记录</p>' + rbutton('tab', '查找竞品 →', 'linkbtn', 'market') + '</div>')
   )
 }
 function rCite(list) {
@@ -374,7 +377,7 @@ function rReport() {
   if (!inResearch()) return
   drawPlan()
   const r = study,
-    j = judge(r),
+    j = projectJudgement(r, temp),
     v = r.stage === 'check',
     quick = r.stage === 'quick',
     cost = j.cost,
@@ -421,6 +424,9 @@ function rReport() {
     '</p><div class="judges">' +
     j.items.map(st).join('') +
     '</div>' +
+    '<div class="rdActions"><button type="button" class="linkbtn" data-rd="sales">试销台账 · ' +
+    (r.batches?.length || 0) +
+    ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
     fullDetail +
     (sessionNonce ? pivotUI(r) : '') +
     '<div id="rai" aria-live="polite">' +
@@ -443,7 +449,11 @@ function rReport() {
       : section(
           '支持与反证',
           '<p><b>支持</b>　' +
-            (support ? safe(support.text.slice(0, 150)) + rCite([support]) : '暂无行为记录') +
+            (support
+              ? safe(support.text.slice(0, 150)) + rCite([support])
+              : j.sales.paid || j.sales.sold
+                ? '见本版试销台账的付款与交付记录。'
+                : '暂无行为记录') +
             '</p>' +
             '<p><b>反证</b>　' +
             (counter
@@ -504,7 +514,17 @@ function rMetrics(cost) {
 function rCosts() {
   const r = study
   return (
-    '<p class="guideR">单位为元，未知请留空。</p><form id="rNumbers">' +
+    '<div class="rdHead"><p class="guideR">单位为元，未知请留空。</p>' +
+    rdButton('supply', deliveryProfile(brief) ? '容量与资金 →' : '供应链与资金 →') +
+    '</div>' +
+    (temp.spec?.bom.length
+      ? '<p class="rdNote">任务书' +
+        (deliveryProfile(brief) ? '每份预留资源' : '单件物料') +
+        '小计 ¥' +
+        specCost(temp.spec.bom).toFixed(2) +
+        '。请分开核算预留支出和逐单履约费，实账按实际支出填写。</p>'
+      : '') +
+    '<form id="rNumbers">' +
     '<label>统计周期<input maxlength="50" name="period" placeholder="如 2026 年 11 月" value="' +
     safe(r.period) +
     '"></label>' +

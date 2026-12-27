@@ -106,6 +106,7 @@
       "brand": "华歌尔 CW-X",
       "market": "日本",
       "product": "WALKER MODEL HXO747 步行紧身裤",
+      "subject": "wear",
       "sector": "服饰配件",
       "title": "给嫌紧身裤勒肚子的人做步行裤",
       "src": "品牌自述",
@@ -130,6 +131,7 @@
       "brand": "泡泡玛特",
       "market": "中国内地",
       "product": "THE MONSTERS FALL IN WILD 搪胶毛绒挂件",
+      "subject": "other",
       "sector": "文具玩具",
       "title": "把陈列公仔做给爱搭包的人",
       "src": "案例推断",
@@ -158,6 +160,7 @@
       "brand": "chocoZAP",
       "market": "日本",
       "product": "便利店式健身房",
+      "subject": "venue",
       "sector": "零售服务",
       "title": "不必带运动包也能顺路练一会",
       "src": "案例推断",
@@ -186,6 +189,7 @@
       "brand": "Coway",
       "market": "韩国",
       "product": "BEREX S6+ 智能床垫",
+      "subject": "house",
       "sector": "家居日用",
       "title": "同床两人可以各选各的软硬度",
       "src": "品牌自述",
@@ -210,6 +214,7 @@
       "brand": "CaSy",
       "market": "日本",
       "product": "上门代做家常菜",
+      "subject": "service",
       "sector": "零售服务",
       "title": "把工作日的备菜交给上门帮手",
       "src": "品牌自述",
@@ -238,6 +243,7 @@
       "brand": "Kakao",
       "market": "韩国",
       "product": "KakaoTalk Gift 送礼选项变更",
+      "subject": "app",
       "sector": "零售服务",
       "title": "礼物由我挑，颜色香味由你定",
       "src": "品牌自述",
@@ -262,6 +268,7 @@
       "brand": "海底捞",
       "market": "中国内地",
       "product": "武汉永旺梦乐城经开店演唱会夜宵",
+      "subject": "service",
       "sector": "零售服务",
       "title": "把夜宵对准演唱会散场那一刻",
       "src": "媒体报道",
@@ -286,6 +293,7 @@
       "brand": "中国铁路",
       "market": "中国内地",
       "product": "高铁「爱宠行」",
+      "subject": "service",
       "sector": "出行户外",
       "title": "人不出发，宠物也可以单独走",
       "src": "品牌自述",
@@ -314,6 +322,7 @@
       "brand": "FRESSY",
       "market": "日本",
       "product": "FineToday 免冲洗洗发液",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "没有淋浴间也能临时清理头发",
       "src": "品牌自述",
@@ -338,6 +347,7 @@
       "brand": "国誉 KOKUYO",
       "market": "日本",
       "product": "NEO CRITZ 立式笔袋",
+      "subject": "house",
       "sector": "文具玩具",
       "title": "路上装笔的袋子到桌上就是笔筒",
       "src": "案例推断",
@@ -362,6 +372,7 @@
       "brand": "Life4Cuts 人生四格",
       "market": "韩国",
       "product": "街头自助拍照亭",
+      "subject": "venue",
       "sector": "零售服务",
       "title": "把拍合照的地方搬到逛街路上",
       "src": "品牌自述",
@@ -390,6 +401,7 @@
       "brand": "ADDress",
       "market": "日本",
       "product": "多地居住月度会员",
+      "subject": "service",
       "sector": "零售服务",
       "title": "把偶尔住一晚变成两地生活",
       "src": "品牌自述",
@@ -418,6 +430,7 @@
       "brand": "COSRX",
       "market": "韩国",
       "product": "Acne Pimple Master Patch 痘痘贴",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把全脸护理缩到只照顾一个点",
       "src": "案例推断",
@@ -442,6 +455,7 @@
       "brand": "九阳",
       "market": "中国内地",
       "product": "K2S 免手洗破壁豆浆机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "豆浆倒出来，机器接着洗内腔",
       "src": "媒体报道",
@@ -466,6 +480,7 @@
       "brand": "喵喵机",
       "market": "中国内地",
       "product": "P1 便携错题打印机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "错题本省下抄写题干这一步",
       "src": "品牌自述",
@@ -494,6 +509,7 @@
       "brand": "韶音 Shokz",
       "market": "中国内地",
       "product": "OpenRun 开放式运动耳机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "跑步听音乐，也想听见身边的人",
       "src": "案例推断",
@@ -518,6 +534,7 @@
       "brand": "LG",
       "market": "韩国",
       "product": "Styler 衣物护理机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "外套还没脏，先让它恢复平整",
       "src": "品牌自述",
@@ -542,6 +559,7 @@
       "brand": "小林制药",
       "market": "日本",
       "product": "Riff 衣物腋下吸汗贴",
+      "subject": "wear",
       "sector": "家居日用",
       "title": "出门前先拦住腋下的汗印",
       "src": "案例推断",
@@ -566,6 +584,7 @@
       "brand": "TOTO",
       "market": "日本",
       "product": "音姬公共卫生间拟音装置",
+      "subject": "device",
       "sector": "家居日用",
       "title": "怕隔壁听见，就让设备播放水声",
       "src": "品牌自述",
@@ -590,6 +609,7 @@
       "brand": "TAMBURINS",
       "market": "韩国",
       "product": "KEYRING WEAR PERFUME 香水挂套",
+      "subject": "wear",
       "sector": "个护美妆",
       "title": "把随身补香变成出门搭配的乐趣",
       "src": "案例推断",
@@ -614,6 +634,7 @@
       "brand": "微信",
       "market": "中国内地",
       "product": "微信群收款",
+      "subject": "app",
       "sector": "零售服务",
       "title": "聚餐分账，少问一句谁还没付",
       "src": "案例推断",
@@ -638,6 +659,7 @@
       "brand": "日本邮便 × KitKat",
       "market": "日本",
       "product": "Kit Mail 应援巧克力邮包",
+      "subject": "food",
       "sector": "食饮",
       "title": "一盒巧克力也是一封考前加油信",
       "src": "品牌自述",
@@ -662,6 +684,7 @@
       "brand": "小天才",
       "market": "中国内地",
       "product": "电话手表「上学守护」",
+      "subject": "device",
       "sector": "数码家电",
       "title": "用到校提醒替代一路追问到了没",
       "src": "案例推断",
@@ -690,6 +713,7 @@
       "brand": "OOTD Beauty",
       "market": "韩国",
       "product": "Pastel Star Spot Patch 星形痘痘贴",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把想藏起来的痘痘贴做成脸饰",
       "src": "品牌自述",
@@ -714,6 +738,7 @@
       "brand": "Plaud",
       "market": "中国内地",
       "product": "NotePin S 录音夹",
+      "subject": "device",
       "sector": "数码家电",
       "title": "把标重点单独做成按键动作",
       "src": "案例推断",
@@ -742,6 +767,7 @@
       "brand": "小米",
       "market": "中国内地",
       "product": "米家口袋照片打印机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "印出照片后还能听到当时的声音",
       "src": "案例推断",
@@ -766,6 +792,7 @@
       "brand": "KING JIM",
       "market": "日本",
       "product": "Pomera DM250 数字记事本",
+      "subject": "device",
       "sector": "文具玩具",
       "title": "把便携电脑的用途收窄到写作",
       "src": "案例推断",
@@ -794,6 +821,7 @@
       "brand": "Medicube",
       "market": "韩国",
       "product": "AGE-R Booster Pro 原版",
+      "subject": "device",
       "sector": "个护美妆",
       "title": "把四种操作集中到一个手柄",
       "src": "案例推断",
@@ -822,6 +850,7 @@
       "brand": "CUCKOO 福库",
       "market": "韩国",
       "product": "CR-0675F 电饭煲",
+      "subject": "device",
       "sector": "数码家电",
       "title": "把反复看火候交给温度检测",
       "src": "案例推断",
@@ -850,6 +879,7 @@
       "brand": "索尼",
       "market": "日本",
       "product": "WH-1000XM4 智能免摘对话",
+      "subject": "device",
       "sector": "数码家电",
       "title": "一开口就让耳机暂时听见外界",
       "src": "案例推断",
@@ -874,6 +904,7 @@
       "brand": "三养",
       "market": "韩国",
       "product": "Buldak 火鸡酱",
+      "subject": "food",
       "sector": "食饮",
       "title": "把方便面里的一包酱单独卖",
       "src": "品牌自述",
@@ -898,6 +929,7 @@
       "brand": "乐扣乐扣",
       "market": "韩国",
       "product": "ENS646 随行杯干燥座",
+      "subject": "device",
       "sector": "数码家电",
       "title": "卖完随行杯再卖杯子干燥座",
       "src": "品牌自述",
@@ -926,6 +958,7 @@
       "brand": "无印良品",
       "market": "日本",
       "product": "自备水杯用速溶茶粉",
+      "subject": "food",
       "sector": "食饮",
       "title": "从瓶装茶里去掉水和饮料瓶",
       "src": "案例推断",
@@ -954,6 +987,7 @@
       "brand": "空刻",
       "market": "中国内地",
       "product": "鲜香麻辣小龙虾风味意大利面",
+      "subject": "food",
       "sector": "食饮",
       "title": "把面酱和小料配成一人一餐",
       "src": "品牌自述",
@@ -978,6 +1012,7 @@
       "brand": "海尔统帅",
       "market": "中国内地",
       "product": "懒人三筒洗衣机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "用一台三筒机替代多台分洗",
       "src": "品牌自述",
@@ -1002,6 +1037,7 @@
       "brand": "龟田制菓",
       "market": "日本",
       "product": "柿种米果系列纯花生版",
+      "subject": "food",
       "sector": "食饮",
       "title": "让米果里的配角花生独占一袋",
       "src": "品牌自述",
@@ -1026,6 +1062,7 @@
       "brand": "斑马 ZEBRA",
       "market": "日本",
       "product": "SARASA Clip 中性笔",
+      "subject": "house",
       "sector": "文具玩具",
       "title": "手账和笔记用不同粗细的笔芯",
       "src": "案例推断",
@@ -1050,6 +1087,7 @@
       "brand": "牧田 Makita",
       "market": "日本",
       "product": "18V LXT 电池平台",
+      "subject": "device",
       "sector": "数码家电",
       "title": "一块电池从单机用到一组工具",
       "src": "案例推断",
@@ -1074,6 +1112,7 @@
       "brand": "影石 Insta360",
       "market": "中国内地",
       "product": "GO Ultra 口袋相机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "把屏幕和额外续航留在拓展舱",
       "src": "案例推断",
@@ -1098,6 +1137,7 @@
       "brand": "Akko",
       "market": "中国内地",
       "product": "5075S VIA 机械键盘套件",
+      "subject": "device",
       "sector": "数码家电",
       "title": "让使用者自己搭配键轴和键帽",
       "src": "案例推断",
@@ -1126,6 +1166,7 @@
       "brand": "兰芝 LANEIGE",
       "market": "韩国",
       "product": "NEO Cushion The Matte 气垫",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "粉底用完只换内芯保留外盒",
       "src": "案例推断",
@@ -1150,6 +1191,7 @@
       "brand": "Ninja",
       "market": "美国",
       "product": "CRISPi 便携玻璃空气炸锅",
+      "subject": "device",
       "sector": "数码家电",
       "title": "让加热头移动让餐盒留在原处",
       "src": "案例推断",
@@ -1178,6 +1220,7 @@
       "brand": "花王",
       "market": "日本",
       "product": "Attack ZERO 室内晾晒版",
+      "subject": "care",
       "sector": "家居日用",
       "title": "按衣服晾在哪里细分洗衣液",
       "src": "品牌自述",
@@ -1202,6 +1245,7 @@
       "brand": "IOPE 艾诺碧",
       "market": "韩国",
       "product": "Air Cushion 气垫技术",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把海绵储液方法用到多款底妆",
       "src": "品牌自述",
@@ -1230,6 +1274,7 @@
       "brand": "象印",
       "market": "日本",
       "product": "Seamless Sen 一体式杯塞",
+      "subject": "house",
       "sector": "家居日用",
       "title": "把容易忘装的密封圈并进杯塞",
       "src": "品牌自述",
@@ -1258,6 +1303,7 @@
       "brand": "匹克",
       "market": "中国内地",
       "product": "态极 UP30 碳板跑鞋",
+      "subject": "wear",
       "sector": "服饰配件",
       "title": "把两层中底和铲形碳板分工",
       "src": "媒体报道",
@@ -1286,6 +1332,7 @@
       "brand": "安踏",
       "market": "中国内地",
       "product": "玄武岩科技羽绒服",
+      "subject": "wear",
       "sector": "服饰配件",
       "title": "把航天纺织材料引入冬装内里",
       "src": "媒体报道",
@@ -1314,6 +1361,7 @@
       "brand": "百乐 PILOT",
       "market": "日本",
       "product": "FriXion 摩擦可擦笔",
+      "subject": "house",
       "sector": "文具玩具",
       "title": "让原本要留得住的墨迹按需消色",
       "src": "品牌自述",
@@ -1342,6 +1390,7 @@
       "brand": "innisfree 悦诗风吟",
       "market": "韩国",
       "product": "Skinny Microcara 睫毛膏",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "为大刷头够不到的短睫毛改尺寸",
       "src": "案例推断",
@@ -1366,6 +1415,7 @@
       "brand": "山崎实业 Yamazaki",
       "market": "日本",
       "product": "tower 两层水槽下伸缩架 D30",
+      "subject": "house",
       "sector": "家居日用",
       "title": "让同一件收纳架绕过不同管线",
       "src": "案例推断",
@@ -1390,6 +1440,7 @@
       "brand": "Marna",
       "market": "日本",
       "product": "Shupatto 折叠购物袋",
+      "subject": "house",
       "sector": "家居日用",
       "title": "拉住两端，让购物袋自己排好折线",
       "src": "品牌自述",
@@ -1414,6 +1465,7 @@
       "brand": "Spigen",
       "market": "韩国",
       "product": "Slim Armor CS 手机壳",
+      "subject": "device",
       "sector": "数码家电",
       "title": "把两张常用卡藏进手机壳背面",
       "src": "案例推断",
@@ -1442,6 +1494,7 @@
       "brand": "永璞咖啡",
       "market": "中国内地",
       "product": "飞碟冻干即溶咖啡",
+      "subject": "food",
       "sector": "食饮",
       "title": "把冷藏咖啡液的随身任务交给冻干粉",
       "src": "媒体报道",
@@ -1470,6 +1523,7 @@
       "brand": "+d / h concept",
       "market": "日本",
       "product": "UnBRELLA 反向伞",
+      "subject": "house",
       "sector": "出行户外",
       "title": "把收伞后朝外的湿面翻到里面",
       "src": "案例推断",
@@ -1494,6 +1548,7 @@
       "brand": "HARIO",
       "market": "日本",
       "product": "V60 Drip-Assist 手冲辅助器",
+      "subject": "house",
       "sector": "家居日用",
       "title": "单独接管手冲中最难稳定的注水",
       "src": "案例推断",
@@ -1518,6 +1573,7 @@
       "brand": "云鲸 Narwal",
       "market": "中国内地",
       "product": "J1 扫拖机器人",
+      "subject": "device",
       "sector": "数码家电",
       "title": "把拖完地还得洗布的工作交给基站",
       "src": "品牌自述",
@@ -1546,6 +1602,7 @@
       "brand": "自嗨锅",
       "market": "中国内地",
       "product": "一人份自热火锅",
+      "subject": "food",
       "sector": "食饮",
       "title": "保留热火锅，省去另找炉具的步骤",
       "src": "品牌自述",
@@ -1574,6 +1631,7 @@
       "brand": "添可 Tineco",
       "market": "中国内地",
       "product": "FLOOR ONE S3 洗地机",
+      "subject": "device",
       "sector": "数码家电",
       "title": "让拾取碎屑和湿洗共用一次推行",
       "src": "案例推断",
@@ -1602,6 +1660,7 @@
       "brand": "KAHI",
       "market": "韩国",
       "product": "Multi Balm 多用护理棒",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把开罐取膏换成像涂唇膏一样直涂",
       "src": "媒体报道",
@@ -1630,6 +1689,7 @@
       "brand": "7-Eleven 日本",
       "market": "日本",
       "product": "门店现打果蔬饮",
+      "subject": "food",
       "sector": "食饮",
       "title": "把挑配方和切配提前到顾客购买之前",
       "src": "品牌自述",
@@ -1654,6 +1714,7 @@
       "brand": "PURITO SEOUL",
       "market": "韩国",
       "product": "Wonder Releaf 积雪草精华双版本",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把对气味的偏好做成同系列两个入口",
       "src": "案例推断",
@@ -1682,6 +1743,7 @@
       "brand": "观夏 To Summer",
       "market": "中国内地",
       "product": "晶石香薰",
+      "subject": "care",
       "sector": "家居日用",
       "title": "让扩香载体也值得摆在客厅里",
       "src": "媒体报道",
@@ -1706,6 +1768,7 @@
       "brand": "Pentel 派通",
       "market": "日本",
       "product": "Calme 静音圆珠笔",
+      "subject": "house",
       "sector": "文具玩具",
       "title": "让按笔时的咔嗒声少打扰旁人",
       "src": "品牌自述",
@@ -1734,6 +1797,7 @@
       "brand": "朝日 Asahi",
       "market": "日本",
       "product": "未来的无酒精柠檬沙瓦",
+      "subject": "food",
       "sector": "食饮",
       "title": "让开盖声和浮起的果片一起出现",
       "src": "案例推断",
@@ -1758,6 +1822,7 @@
       "brand": "Biodance",
       "market": "韩国",
       "product": "Bio-Collagen Real Deep Mask",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把敷膜过程变成看得见的透明度变化",
       "src": "案例推断",
@@ -1782,6 +1847,7 @@
       "brand": "气味图书馆",
       "market": "中国内地",
       "product": "凉白开系列",
+      "subject": "food",
       "sector": "个护美妆",
       "title": "用熟悉的白开水记忆反转香水的陌生感",
       "src": "品牌自述",
@@ -1810,6 +1876,7 @@
       "brand": "参半",
       "market": "中国内地",
       "product": "随身漱口水",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "把口腔护理缩到吃完火锅之后",
       "src": "品牌自述",
@@ -1838,6 +1905,7 @@
       "brand": "Snow Peak 雪峰",
       "market": "日本",
       "product": "Urban Outdoor 住宅与庭院项目",
+      "subject": "venue",
       "sector": "出行户外",
       "title": "把露营装备延伸成家门口的户外生活",
       "src": "品牌自述",
@@ -1862,6 +1930,7 @@
       "brand": "简爱酸奶",
       "market": "中国内地",
       "product": "早期原味酸奶",
+      "subject": "food",
       "sector": "食饮",
       "title": "把一杯酸奶的卖点压缩到配料表",
       "src": "品牌自述",
@@ -1890,6 +1959,7 @@
       "brand": "NUDAKE",
       "market": "韩国",
       "product": "圣水店 Burger Cake",
+      "subject": "food",
       "sector": "食饮",
       "title": "用汉堡的外形讲清一块新甜点",
       "src": "品牌自述",
@@ -1918,6 +1988,7 @@
       "brand": "王小卤",
       "market": "中国内地",
       "product": "虎皮凤爪",
+      "subject": "food",
       "sector": "食饮",
       "title": "把餐桌卤味拿到零食货架上比较",
       "src": "品牌自述",
@@ -1942,6 +2013,7 @@
       "brand": "日清食品",
       "market": "日本",
       "product": "0 秒鸡汤拉面",
+      "subject": "food",
       "sector": "食饮",
       "title": "把不用泡的吃法变成一款专门的零食",
       "src": "品牌自述",
@@ -1966,6 +2038,7 @@
       "brand": "名创优品",
       "market": "中国内地",
       "product": "24H 超级店",
+      "subject": "venue",
       "sector": "零售服务",
       "title": "为夜间急用单独配一套货",
       "src": "案例推断",
@@ -1990,6 +2063,7 @@
       "brand": "VT",
       "market": "韩国",
       "product": "大创版 Reedle Shot 精华",
+      "subject": "care",
       "sector": "个护美妆",
       "title": "让精华以条包走进日杂店",
       "src": "媒体报道",
@@ -2014,6 +2088,7 @@
       "brand": "江崎格力高",
       "market": "日本",
       "product": "Office Glico 办公室零食架",
+      "subject": "venue",
       "sector": "食饮",
       "title": "把买零食的路缩到工位旁",
       "src": "品牌自述",
@@ -2038,6 +2113,7 @@
       "brand": "OLIVE YOUNG",
       "market": "韩国",
       "product": "OLIVE YOUNG N 圣水店",
+      "subject": "venue",
       "sector": "个护美妆",
       "title": "把选品咨询做成旅行体验",
       "src": "品牌自述",
@@ -2066,6 +2142,7 @@
       "brand": "Laundrygo",
       "market": "韩国",
       "product": "非接触式上门洗衣",
+      "subject": "service",
       "sector": "零售服务",
       "title": "用家门口交接替代跑洗衣店",
       "src": "品牌自述",
@@ -2094,6 +2171,7 @@
       "brand": "三顿半",
       "market": "中国内地",
       "product": "返航计划",
+      "subject": "service",
       "sector": "食饮",
       "title": "让咖啡空罐沿着渠道回来",
       "src": "品牌自述",
@@ -2118,6 +2196,7 @@
       "brand": "Rentio",
       "market": "日本",
       "product": "定焦镜头租赁",
+      "subject": "service",
       "sector": "数码家电",
       "title": "同一支镜头按使用周期分价",
       "src": "案例推断",
@@ -2142,6 +2221,7 @@
       "brand": "BASE FOOD",
       "market": "日本",
       "product": "BASE BREAD 订阅入门套装",
+      "subject": "food",
       "sector": "食饮",
       "title": "用首期价吸引新客试订面包",
       "src": "案例推断",
@@ -2166,6 +2246,7 @@
       "brand": "蔚来",
       "market": "中国内地",
       "product": "BaaS 电池租用服务",
+      "subject": "service",
       "sector": "出行户外",
       "title": "从购车首笔支出中减去电池",
       "src": "品牌自述",
@@ -2190,6 +2271,7 @@
       "brand": "海马体",
       "market": "中国内地",
       "product": "精致证件照",
+      "subject": "service",
       "sector": "零售服务",
       "title": "把妆造拍摄修图并成一个价",
       "src": "媒体报道",
@@ -2214,6 +2296,7 @@
       "brand": "SOCAR",
       "market": "韩国",
       "product": "分时共享汽车",
+      "subject": "service",
       "sector": "出行户外",
       "title": "把整日租车换成按时段计价",
       "src": "品牌自述",
@@ -2238,6 +2321,7 @@
       "brand": "三得利",
       "market": "日本",
       "product": "社长请客自动售货机",
+      "subject": "device",
       "sector": "食饮",
       "title": "两位同事一起取饮料由公司付",
       "src": "品牌自述",
@@ -2262,6 +2346,7 @@
       "brand": "SHEIN",
       "market": "中国内地",
       "product": "服装小批量试产与追单",
+      "subject": "solution",
       "sector": "服饰配件",
       "title": "区分试款首单和畅销补单",
       "src": "品牌自述",
@@ -2290,6 +2375,7 @@
       "brand": "必品阁",
       "market": "韩国",
       "product": "美国本地生产的韩式饺子",
+      "subject": "food",
       "sector": "食饮",
       "title": "把饺子产线和调味搬到当地",
       "src": "品牌自述",
@@ -2314,6 +2400,7 @@
       "brand": "伊藤园",
       "market": "日本",
       "product": "Oi Ocha 无标签瓶装茶",
+      "subject": "food",
       "sector": "食饮",
       "title": "整箱卖茶省去逐瓶贴标签",
       "src": "品牌自述",
@@ -2338,6 +2425,7 @@
       "brand": "优衣库",
       "market": "日本",
       "product": "UTme! 门店定制印花",
+      "subject": "service",
       "sector": "服饰配件",
       "title": "把图案印制留到顾客选完后",
       "src": "案例推断",
@@ -2362,6 +2450,7 @@
       "brand": "Market Kurly",
       "market": "韩国",
       "product": "生鲜直采与清晨配送",
+      "subject": "service",
       "sector": "食饮",
       "title": "用直采冷链替代多级转手",
       "src": "品牌自述",
@@ -2386,6 +2475,7 @@
       "brand": "摩点",
       "market": "中国内地",
       "product": "《神探齐乐天》官方周边众筹",
+      "subject": "solution",
       "sector": "文具玩具",
       "title": "等支持金额达标再批量生产",
       "src": "品牌自述",
@@ -2410,6 +2500,7 @@
       "brand": "MONQUE Colorlab",
       "market": "韩国",
       "product": "个人色彩咨询",
+      "subject": "service",
       "sector": "个护美妆",
       "title": "把配色建议单独卖成一小时",
       "src": "案例推断",
@@ -2434,6 +2525,7 @@
       "brand": "洗衣特攻队",
       "market": "韩国",
       "product": "WashSwat 换季衣物寄存",
+      "subject": "service",
       "sector": "零售服务",
       "title": "洗完不急着送回还能按月寄存",
       "src": "品牌自述",
@@ -2458,6 +2550,7 @@
       "brand": "网易严选",
       "market": "中国内地",
       "product": "制造商直连的自有品牌",
+      "subject": "solution",
       "sector": "家居日用",
       "title": "直接和制造商一起开发日用品",
       "src": "媒体报道",
@@ -2482,6 +2575,7 @@
       "brand": "蜜雪集团",
       "market": "中国内地",
       "product": "加盟门店与物料供应体系",
+      "subject": "solution",
       "sector": "食饮",
       "title": "总部供物料设备门店做零售",
       "src": "品牌自述",
@@ -2510,6 +2604,7 @@
       "brand": "Amazon",
       "market": "美国",
       "product": "亚马逊物流 FBA",
+      "subject": "service",
       "sector": "零售服务",
       "title": "让卖家按单购买仓配能力",
       "src": "案例推断",
@@ -2534,6 +2629,7 @@
       "brand": "RIZAP",
       "market": "日本",
       "product": "私教课程三十天退款保证",
+      "subject": "service",
       "sector": "零售服务",
       "title": "把试错风险转一部分给健身房",
       "src": "品牌自述",
@@ -2557,6 +2653,7 @@
       "brand": "几多全",
       "market": "中国内地",
       "product": "新鲜零食集合店",
+      "subject": "venue",
       "title": "新鲜零食集合店",
       "tag": "新品牌",
       "sector": "食饮",
@@ -2586,6 +2683,7 @@
       "brand": "跃然创新",
       "market": "中国内地",
       "product": "BubblePal 毛绒玩具对话挂件",
+      "subject": "device",
       "title": "BubblePal 毛绒玩具对话挂件",
       "tag": "新品类",
       "sector": "文具玩具",
@@ -2615,6 +2713,7 @@
       "brand": "DeepSeek",
       "market": "中国内地",
       "product": "DeepSeek 官方 App",
+      "subject": "app",
       "title": "DeepSeek 官方 App",
       "tag": "新产品",
       "sector": "数字应用",
@@ -2644,6 +2743,7 @@
       "brand": "游戏科学",
       "market": "中国内地",
       "product": "《黑神话：悟空》",
+      "subject": "app",
       "title": "《黑神话：悟空》",
       "tag": "新产品",
       "sector": "数字应用",
@@ -2673,6 +2773,7 @@
       "brand": "全家 FamilyMart",
       "market": "日本",
       "product": "ファミマ・ザ・海苔弁当 海苔便当",
+      "subject": "food",
       "title": "ファミマ・ザ・海苔弁当 海苔便当",
       "tag": "新产品",
       "sector": "食饮",
@@ -2702,6 +2803,7 @@
       "brand": "任天堂",
       "market": "日本",
       "product": "Nintendo Switch 2 游戏主机",
+      "subject": "device",
       "title": "Nintendo Switch 2 游戏主机",
       "tag": "新产品",
       "sector": "数码家电",
@@ -2727,6 +2829,7 @@
       "brand": "JRE BANK",
       "market": "日本",
       "product": "铁路出行权益与手机银行",
+      "subject": "app",
       "title": "铁路出行权益与手机银行",
       "tag": "新品牌",
       "sector": "零售服务",
@@ -2756,6 +2859,7 @@
       "brand": "晴れ風",
       "market": "日本",
       "product": "麒麟「晴风」啤酒",
+      "subject": "food",
       "title": "麒麟「晴风」啤酒",
       "tag": "新品牌",
       "sector": "食饮",
@@ -2785,6 +2889,7 @@
       "brand": "CU",
       "market": "韩国",
       "product": "迪拜巧克力糯米糕",
+      "subject": "food",
       "title": "迪拜巧克力糯米糕",
       "tag": "新产品",
       "sector": "食饮",
@@ -2814,6 +2919,7 @@
       "brand": "Benson",
       "market": "韩国",
       "product": "高乳脂冰淇淋门店",
+      "subject": "venue",
       "title": "高乳脂冰淇淋门店",
       "tag": "新品牌",
       "sector": "食饮",
@@ -2843,6 +2949,7 @@
       "brand": "twoedit by LUNA",
       "market": "韩国",
       "product": "大创局部彩妆系列",
+      "subject": "care",
       "title": "大创局部彩妆系列",
       "tag": "新品牌",
       "sector": "个护美妆",
@@ -2872,6 +2979,7 @@
       "brand": "DEINET",
       "market": "韩国",
       "product": "线上设计师服饰品牌",
+      "subject": "wear",
       "title": "线上设计师服饰品牌",
       "tag": "新品牌",
       "sector": "服饰配件",
@@ -2897,6 +3005,7 @@
       "brand": "Bharat Taxi",
       "market": "印度",
       "product": "司机合作社网约车平台",
+      "subject": "app",
       "title": "司机合作社网约车平台",
       "tag": "新品牌",
       "sector": "出行户外",
@@ -2926,6 +3035,7 @@
       "brand": "万态野生动物集团",
       "market": "新加坡",
       "product": "亚洲雨林探险园 Rainforest Wild ASIA",
+      "subject": "venue",
       "title": "亚洲雨林探险园 Rainforest Wild ASIA",
       "tag": "新产品",
       "sector": "出行户外",
@@ -2955,6 +3065,7 @@
       "brand": "Swiggy",
       "market": "印度",
       "product": "Bolt 快餐外送",
+      "subject": "service",
       "title": "Bolt 快餐外送",
       "tag": "新产品",
       "sector": "食饮",
@@ -2984,6 +3095,7 @@
       "brand": "VinFast",
       "market": "越南",
       "product": "VF 3 小型电动车",
+      "subject": "other",
       "title": "VF 3 小型电动车",
       "tag": "新产品",
       "sector": "出行户外",
@@ -3013,6 +3125,7 @@
       "brand": "Lovable",
       "market": "瑞典",
       "product": "对话式应用搭建工具",
+      "subject": "app",
       "title": "对话式应用搭建工具",
       "tag": "新品类",
       "sector": "数字应用",
@@ -3038,6 +3151,7 @@
       "brand": "Mistral AI",
       "market": "法国",
       "product": "Le Chat 手机应用",
+      "subject": "app",
       "title": "Le Chat 手机应用",
       "tag": "新产品",
       "sector": "数字应用",
@@ -3067,6 +3181,7 @@
       "brand": "adidas",
       "market": "德国",
       "product": "Adizero Evo SL 训练跑鞋",
+      "subject": "wear",
       "title": "Adizero Evo SL 训练跑鞋",
       "tag": "新产品",
       "sector": "服饰配件",
@@ -3096,6 +3211,7 @@
       "brand": "Lindt 瑞士莲",
       "market": "瑞士",
       "product": "迪拜风味巧克力",
+      "subject": "food",
       "title": "迪拜风味巧克力",
       "tag": "新产品",
       "sector": "食饮",
@@ -3125,6 +3241,7 @@
       "brand": "Marks & Spencer",
       "market": "英国",
       "product": "Red Diamond 草莓奶油三明治",
+      "subject": "food",
       "title": "Red Diamond 草莓奶油三明治",
       "tag": "新产品",
       "sector": "食饮",
@@ -3154,6 +3271,7 @@
       "brand": "Lidl 英国",
       "market": "英国",
       "product": "Nikolas Bentel 牛角包手袋",
+      "subject": "wear",
       "title": "Nikolas Bentel 牛角包手袋",
       "tag": "新产品",
       "sector": "服饰配件",
@@ -3183,6 +3301,7 @@
       "brand": "David",
       "market": "美国",
       "product": "David Protein 蛋白棒",
+      "subject": "food",
       "title": "David Protein 蛋白棒",
       "tag": "新品牌",
       "sector": "食饮",
@@ -3212,6 +3331,7 @@
       "brand": "Sweetgreen",
       "market": "美国",
       "product": "Wraps 手持卷饼系列",
+      "subject": "food",
       "title": "Wraps 手持卷饼系列",
       "tag": "新产品",
       "sector": "食饮",
@@ -3241,6 +3361,7 @@
       "brand": "Universal Orlando",
       "market": "美国",
       "product": "Epic Universe 主题公园",
+      "subject": "venue",
       "title": "Epic Universe 主题公园",
       "tag": "新产品",
       "sector": "出行户外",
@@ -3270,6 +3391,7 @@
       "brand": "Anthropic",
       "market": "美国",
       "product": "Claude Code",
+      "subject": "app",
       "title": "Claude Code",
       "tag": "新品类",
       "sector": "数字应用",
@@ -3299,6 +3421,7 @@
       "brand": "Nike",
       "market": "美国",
       "product": "Nike Mind 001 与 002",
+      "subject": "wear",
       "title": "Nike Mind 001 与 002",
       "tag": "新品类",
       "sector": "服饰配件",
@@ -3328,6 +3451,7 @@
       "brand": "多邻国 Duolingo",
       "market": "美国",
       "product": "Chess 国际象棋课程",
+      "subject": "app",
       "title": "Chess 国际象棋课程",
       "tag": "新产品",
       "sector": "数字应用",
@@ -3357,6 +3481,7 @@
       "brand": "《纽约时报》游戏",
       "market": "美国",
       "product": "Crossplay 双人拼词",
+      "subject": "app",
       "title": "Crossplay 双人拼词",
       "tag": "新产品",
       "sector": "数字应用",
@@ -3386,6 +3511,7 @@
       "brand": "Instagram",
       "market": "美国",
       "product": "Edits 手机视频创作应用",
+      "subject": "app",
       "title": "Edits 手机视频创作应用",
       "tag": "新产品",
       "sector": "数字应用",
@@ -3408,6 +3534,590 @@
       "near": [
         "10D",
         "05B"
+      ]
+    },
+    {
+      "id": "H31",
+      "brand": "瑞幸咖啡 × 贵州茅台",
+      "market": "中国内地",
+      "product": "酱香拿铁",
+      "subject": "food",
+      "title": "酱香拿铁",
+      "tag": "新产品",
+      "sector": "食饮",
+      "channel": "线下门店",
+      "date": "2023.09",
+      "metric": "首日售出 542 万杯",
+      "proof": "瑞幸披露，2023 年 9 月联名饮品上市首日售出 542 万杯，截至当年末累计销售 4583 万杯。杯数包括重复购买，无法单独说明尝鲜者的复购率。",
+      "design": "把通常在宴席上接触的酱香风味带到日常买咖啡的场景。拿铁是熟悉的入口，联名让顾客有理由第一次尝试这种风味。",
+      "way": "对同一款饮品分别做匿名盲测和带品牌试饮。记录口味接受度，再用相同正常价追踪下一次点单，区分联名吸引力与配方价值。",
+      "refs": [
+        [
+          "瑞幸咖啡｜上市时间与年内销量",
+          "https://investor.lkcoffee.com/news-releases/news-release-details/luckin-coffee-x-kweichow-moutai-theme-store-opens-committed"
+        ]
+      ],
+      "near": [
+        "06D",
+        "02B"
+      ]
+    },
+    {
+      "id": "H32",
+      "brand": "农心",
+      "market": "韩国",
+      "product": "辛拉面 The Red 加辣版",
+      "subject": "food",
+      "title": "辛拉面 The Red 加辣版",
+      "tag": "新产品",
+      "sector": "食饮",
+      "channel": "实体商品",
+      "date": "2023.08",
+      "metric": "上市 80 天销量突破 1500 万袋",
+      "proof": "农心披露，2023 年 8 月 14 日先以限定版发售，80 天内销量超过 1500 万袋。统计的是袋装版，未把后来计划推出的杯面计入。",
+      "design": "针对喜欢原版鲜味、又想加辣的人群，分档测试辣度，让后加调味粉同时补上辣椒、蒜和洋葱的香气。先限定销售，再根据反馈转为常规产品。",
+      "way": "让不同辣度偏好的人盲尝三档配方。分别记录第一口评价、整份吃完的比例和下次愿意购买的版本，避免只看刺激度。",
+      "refs": [
+        [
+          "农心｜限定版销量与开发过程",
+          "https://www.nongshim.com/promotion/notice/press_view?groupCode=003&groupId=692&page=36"
+        ]
+      ],
+      "near": [
+        "11A",
+        "01A"
+      ]
+    },
+    {
+      "id": "H33",
+      "brand": "丸龟制面",
+      "market": "日本",
+      "product": "摇摇乌冬面",
+      "subject": "food",
+      "title": "摇摇乌冬面",
+      "tag": "新品类",
+      "sector": "食饮",
+      "channel": "线下门店",
+      "date": "2023.05",
+      "metric": "上市约三个月累计售出超 350 万份",
+      "proof": "丸龟制面于 2023 年 5 月 16 日开售杯装摇摇乌冬面。品牌称约三个月系列累计销量超过 350 万份，包括多个口味，不能当作单款销量。",
+      "design": "把面、配料和汤汁装进带盖杯，顾客在食用前摇匀。容器接手了拌面的动作，让外带面食可以在没有餐桌的地方完成最后一步。",
+      "way": "给同一份面换用带盖杯和常规餐盒。请两组人在户外完成拌面，观察洒漏、拌匀程度和吃完后的收拾时间。",
+      "refs": [
+        [
+          "丸龟制面｜首发日期与外带设计",
+          "https://prtimes.jp/main/html/rd/p/000000158.000056642.html"
+        ],
+        [
+          "丸龟制面｜系列累计销量",
+          "https://prtimes.jp/main/html/rd/p/000000160.000056642.html"
+        ]
+      ],
+      "near": [
+        "10D",
+        "09E"
+      ]
+    },
+    {
+      "id": "H34",
+      "brand": "The Pokémon Company",
+      "market": "日本",
+      "product": "Pokémon Sleep 睡眠记录应用",
+      "subject": "app",
+      "title": "Pokémon Sleep 睡眠记录应用",
+      "tag": "新品类",
+      "sector": "数字应用",
+      "channel": "线上服务",
+      "date": "2023.07",
+      "metric": "上线约一个月全球下载超 1000 万次",
+      "proof": "发行方于 2023 年 8 月 25 日宣布，从当年 7 月下旬上线以来，iOS 和安卓版本在全球合计下载超过 1000 万次。下载量没有反映长期使用情况。",
+      "design": "睡前启动记录，早上查看数据时发现新的角色睡姿。原本相似的每日报表变成有悬念的收集过程，给用户一个再次打开的理由。",
+      "way": "让两组参与者使用相同的记录工具，一组只看报表，另一组增加可收集的日记。分别记录第二周主动查看率和停止记录的人数。",
+      "refs": [
+        [
+          "发行方｜上线时间、下载量与使用方法",
+          "https://press.pokemon.com/en/Pokemon-Sleep-Celebrates-Ten-Million-Downloads"
+        ]
+      ],
+      "near": [
+        "04D",
+        "10B"
+      ]
+    },
+    {
+      "id": "H35",
+      "brand": "皮克斯",
+      "market": "美国",
+      "product": "《疯狂元素城》动画电影",
+      "subject": "content",
+      "title": "《疯狂元素城》动画电影",
+      "tag": "新产品",
+      "sector": "文化内容",
+      "channel": "线上线下",
+      "date": "2023.06",
+      "metric": "截至 2023 年 9 月全球票房达 4.84 亿美元",
+      "proof": "迪士尼于 2023 年 9 月披露，影片自同年 6 月院线上映后累计取得 4.84 亿美元全球票房。票房为累计总额，不能当作制片方净收入，也未计入流媒体观看。",
+      "design": "让水、火等元素成为同一座城市的居民。角色相处时面临的物理限制直接表现彼此差异，观众在理解冲突前就能看懂故事的关键规则。",
+      "way": "选一处抽象冲突，分别做成对白解释和动作展示两个短片。邀请背景相近的独立小组各看一版，比较能否复述人物的困境和是否愿意续看。",
+      "refs": [
+        [
+          "迪士尼｜院线上映、故事设定与票房",
+          "https://thewaltdisneycompany.com/news/elemental-is-the-most-viewed-movie-premiere-on-disney-of-2023/"
+        ]
+      ],
+      "near": [
+        "12D",
+        "04B"
+      ]
+    },
+    {
+      "id": "H36",
+      "brand": "Apple × Goldman Sachs",
+      "market": "美国",
+      "product": "Apple Card 储蓄账户服务",
+      "subject": "service",
+      "title": "Apple Card 储蓄账户服务",
+      "tag": "新产品",
+      "sector": "金融服务",
+      "channel": "线上服务",
+      "date": "2023.04",
+      "metric": "上线后约四个月存款突破 100 亿美元",
+      "proof": "Apple 在 2023 年 8 月 2 日披露，该储蓄账户从 4 月上线起存款超过 100 亿美元。账户可接受其他来源转入，存款规模无法直接反推客户数或返现金额。",
+      "design": "用户在钱包里开设账户后，可以选择让日常消费返现自动存入。该服务连接已经发生的返现与后续归集，减少了用户每次自行转移的步骤。",
+      "way": "在模拟账户中对比逐次操作与一次授权后自动归集两种流程。核对用户能否说明资金去向、查看明细并独立修改设置。",
+      "refs": [
+        [
+          "Apple｜储蓄服务上线及存款规模",
+          "https://www.apple.com/newsroom/2023/08/apple-cards-savings-account-by-goldman-sachs-sees-over-10-billion-usd-in-deposits/"
+        ]
+      ],
+      "near": [
+        "10B",
+        "14D"
+      ]
+    },
+    {
+      "id": "H37",
+      "brand": "U2 × Sphere",
+      "market": "美国",
+      "product": "U2:UV 拉斯维加斯驻场演唱会",
+      "subject": "event",
+      "title": "U2:UV 拉斯维加斯驻场演唱会",
+      "tag": "新产品",
+      "sector": "演出活动",
+      "channel": "线上线下",
+      "date": "2023.09",
+      "metric": "40 场售罄，累计观众逾 70 万人次",
+      "proof": "据乐队官网，2023 年 9 月至 2024 年 3 月，拉斯维加斯 Sphere 的 40 场驻演全部售罄，合计观众超过 70 万人次。累计人次可能包含重复到场的观众。",
+      "design": "让现场表演与环绕观众的画面共同组织观看节奏。观众既需要看清台上的表演，也需要感受到场馆特有的空间变化。",
+      "way": "让一小段演出分别在常规舞台和沉浸式布景中试演。安排不同组在前后排体验，比较错过关键动作的比例和离场后的内容复述。",
+      "refs": [
+        [
+          "U2 官网｜原驻场演出的时间与观众规模",
+          "https://www.u2.com/blogs/news/v-u2-an-immersive-concert-film-at-sphere-las-vegas"
+        ]
+      ],
+      "near": [
+        "11B",
+        "02D"
+      ]
+    },
+    {
+      "id": "H38",
+      "brand": "蟠龙天地",
+      "market": "中国内地",
+      "product": "上海蟠龙天地水乡商业街区",
+      "subject": "venue",
+      "title": "上海蟠龙天地水乡商业街区",
+      "tag": "新品类",
+      "sector": "商业空间",
+      "channel": "线下门店",
+      "date": "2023.04",
+      "metric": "开放首年客流约 2500 万人次",
+      "proof": "澎湃新闻报道，项目于 2023 年 4 月 29 日开放。项目方在一周年活动披露约 2500 万人次客流，含重复到访与未消费人次。",
+      "design": "商业街巷与公共绿地、水岸步道相连，市集和演出让只想散步的人也有停下来的理由。来访者可以先选择半日休闲活动，再决定是否进店。",
+      "way": "在同一条步道选两段相近的沿街店铺，其中一段增设小型市集。交替位置并保持时段一致，分开记录过路、停留、进店和实际消费。",
+      "refs": [
+        [
+          "澎湃新闻｜项目开业日期、空间规划与首年客流",
+          "https://www.thepaper.cn/newsDetail_forward_27179663"
+        ]
+      ],
+      "near": [
+        "02D",
+        "13B"
+      ]
+    },
+    {
+      "id": "H39",
+      "brand": "吉利银河",
+      "market": "中国内地",
+      "product": "银河 L7 插电混动 SUV",
+      "subject": "other",
+      "title": "银河 L7 插电混动 SUV",
+      "tag": "新产品",
+      "sector": "出行户外",
+      "channel": "实体商品",
+      "date": "2023.05",
+      "metric": "上市后首个完整月售出 9673 辆",
+      "proof": "吉利银河系列于 2023 年 2 月发布，首款车型银河 L7 于 5 月 31 日上市。媒体据吉利数据报道其 6 月销量为 9673 辆，统计的是单款销量，不含后来推出的 L6 等车型。",
+      "design": "同一系列规划混动和纯电两条路线，先把混动技术集中在一款紧凑型 SUV 上。顾客可以用通勤、周末出游等任务比较车型。",
+      "way": "用同一组家庭行程比较两种配置方案。分别记录想试驾、实际到店和确认交付的人数，核对最后改变选择的具体原因。",
+      "refs": [
+        [
+          "吉利汽车｜银河系列与首发车型",
+          "https://global.geely.com/en/news/2023/geely-yinhe-launch"
+        ],
+        [
+          "新浪科技｜系列发布与车型上市时间",
+          "https://finance.sina.com.cn/tech/roll/2023-10-21/doc-imzrvqmp9631161.shtml"
+        ],
+        [
+          "每日经济新闻｜上市首月销量",
+          "https://www.nbd.com.cn/articles/2023-07-10/2908908.html"
+        ]
+      ],
+      "near": [
+        "08D",
+        "01A"
+      ]
+    },
+    {
+      "id": "H40",
+      "brand": "adidas",
+      "market": "德国",
+      "product": "Adizero Adios Pro Evo 1 马拉松竞速鞋",
+      "subject": "wear",
+      "title": "Adizero Adios Pro Evo 1 马拉松竞速鞋",
+      "tag": "新产品",
+      "sector": "服饰配件",
+      "channel": "线上商品",
+      "date": "2023.09",
+      "metric": "一轮线上限量发售数分钟售罄",
+      "proof": "2023 年 9 月，品牌先开放限量购买登记，路透社报道该鞋于当月 26 日开售。adidas 年报披露一次线上限量发售数分钟售罄，未据此推算全年销量或大众跑者需求。",
+      "design": "把马拉松竞速作为设计边界，重新安排前掌滚动位置，采用轻量材料。让使用者在具体场景中判断重量和脚感是否值得额外付费。",
+      "way": "邀请参赛跑者和普通训练者分别体验轻量版与常规版。记录同一路线结束后的脚感偏好，并在公开价格后核对实际选择。",
+      "refs": [
+        [
+          "adidas｜鞋型设计与限量登记",
+          "https://news.adidas.com/adizero-range/adidas-launches-adizero-adios-pro-evo-1---the-future-of-racing.-at-its-lightest-/s/92fc11e6-105a-4c84-a196-81eca4044ad9"
+        ],
+        [
+          "路透社｜开售报道",
+          "https://finance.yahoo.com/news/adidas-tests-upper-limit-running-110606140.html"
+        ],
+        [
+          "adidas 2023 年报｜线上发售结果",
+          "https://report.adidas-group.com/2023/en/group-management-report-our-company/global-sales.html"
+        ]
+      ],
+      "near": [
+        "08C",
+        "01A"
+      ]
+    },
+    {
+      "id": "H41",
+      "brand": "吉卜力公园",
+      "market": "日本",
+      "product": "吉卜力公园首期三个园区",
+      "subject": "venue",
+      "title": "吉卜力公园首期三个园区",
+      "tag": "新产品",
+      "sector": "出行户外",
+      "channel": "线下门店",
+      "date": "2022.11",
+      "metric": "开园首月的预约票售罄",
+      "proof": "2022 年 11 月 1 日首期开园。欧洲新闻台 11 月 2 日报道，11 月门票已售罄。三个园区当时分区分时售票，售罄反映当月票额的预订情况，不能据此推算实际到场人数。",
+      "design": "把电影中的街道和建筑变成可以走进去的空间。游客先挑想去的区域和入场时段，再在园内寻找熟悉的场景。每个区域都能独立吸引观众。",
+      "way": "挑一处观众记得的场景，搭出可步入的小样。比较只能观看和可以进入两种安排下的停留时长、排队时间与实际到访率。",
+      "refs": [
+        [
+          "爱知县｜首期三个园区与分时预约",
+          "https://www.pref.aichi.jp/press-release/ticket0720.html"
+        ],
+        [
+          "欧洲新闻台｜开园日期、场景及首月售票",
+          "https://www.euronews.com/2022/11/02/studio-ghibli-fan-a-theme-park-dedicated-to-its-classic-films-has-just-opened-in-japan"
+        ]
+      ],
+      "near": [
+        "02B",
+        "11B"
+      ]
+    },
+    {
+      "id": "H42",
+      "brand": "OpenAI",
+      "market": "美国",
+      "product": "ChatGPT 对话式助手",
+      "subject": "app",
+      "title": "ChatGPT 对话式助手",
+      "tag": "新产品",
+      "sector": "数字应用",
+      "channel": "线上服务",
+      "date": "2022.11",
+      "metric": "公开预览五天后注册用户超 100 万",
+      "proof": "2022 年 11 月 30 日开放研究预览。OpenAI 等机构的研究人员披露，截至 12 月 5 日，注册用户已超过 100 万。注册账户可能重复，也不能代表活跃或付费人数。",
+      "design": "用户可以从一句不完整的问题开始，看到回答后补充条件、指出错误或要求重写。连续对话让用户逐步说清楚自己要什么，减少一次写全要求的负担。",
+      "way": "找一类经常改需求的任务，让两组新用户分别使用一次性表单和可以追问的对话界面。比较首次取得可用结果的时间、修改次数与误用率。",
+      "refs": [
+        [
+          "OpenAI｜研究预览上线与对话方式",
+          "https://openai.com/index/chatgpt/"
+        ],
+        [
+          "OpenAI 等｜How People Use ChatGPT 第 11 页",
+          "https://cdn.openai.com/pdf/a253471f-8260-40c6-a2cc-aa93fe9f142e/economic-research-chatgpt-usage-paper.pdf#page=11"
+        ]
+      ],
+      "near": [
+        "10D",
+        "05C"
+      ]
+    },
+    {
+      "id": "H43",
+      "brand": "Valve",
+      "market": "美国",
+      "product": "Steam Deck 初代掌上电脑",
+      "subject": "device",
+      "title": "Steam Deck 初代掌上电脑",
+      "tag": "新产品",
+      "sector": "数码家电",
+      "channel": "实体商品",
+      "date": "2022.02",
+      "metric": "截至 2023 年 11 月累计销量数百万台",
+      "proof": "Valve 于 2022 年 2 月 25 日开始分批邀请预约者付款购买。2023 年 11 月 13 日，Axios 报道 Valve 确认上市以来已售出数百万台，未披露精确总数和美国单一市场销量。",
+      "design": "把电脑游戏带到桌面之外。玩家登录原有 Steam 账户，查看游戏库中哪些作品适合掌机，利用机身上的屏幕和控制器直接游玩，出门时也能使用已有内容。",
+      "way": "让有现成内容库的用户在另一台设备上接着使用。先支持最常用的一小组内容，记录找到兼容项目、成功启动和一周内再次使用的比例。",
+      "refs": [
+        [
+          "PC Gamer｜Valve 首批订单与发货安排",
+          "https://www.pcgamer.com/steam-deck-will-begin-shipping-on-february-28/"
+        ],
+        [
+          "Valve｜游戏库和掌机兼容性",
+          "https://www.steamdeck.com/en/verified"
+        ],
+        [
+          "Axios｜Valve 访谈与累计销量口径",
+          "https://www.axios.com/2023/11/13/valve-steam-deck-old-2"
+        ]
+      ],
+      "near": [
+        "02B",
+        "09D"
+      ]
+    },
+    {
+      "id": "H44",
+      "brand": "东宝",
+      "market": "日本",
+      "product": "《铃芽之旅》动画电影",
+      "subject": "content",
+      "title": "《铃芽之旅》动画电影",
+      "tag": "新产品",
+      "sector": "文化内容",
+      "channel": "线上线下",
+      "date": "2022.11",
+      "metric": "日本上映首周观影超 200 万人次",
+      "proof": "东宝披露，2022 年 11 月 11 日至 17 日，日本院线累计观影超过 200 万人次，票房达 27.7 亿日元。多次观影会重复计入人次。",
+      "design": "把阻止灾害的任务变成观众一眼能懂的关门动作。主人公在不同城市寻找需要关闭的门，每次抵达新地点，熟悉的动作都会带出另一段地域记忆。",
+      "way": "将抽象任务改写为一个可以重复出现的动作，分别做出有动作线索和只用对白解释的片段。由两组人各看一版，比较目标复述率和续看意愿。",
+      "refs": [
+        [
+          "东宝｜首周观影人次及票房",
+          "https://www.toho.co.jp/our-moments/2022/11/suzume-tojimari-movie-221118.html"
+        ],
+        [
+          "影片官网｜故事设定及上映日期",
+          "https://suzume-tojimari-movie.jp/"
+        ]
+      ],
+      "near": [
+        "03A",
+        "04D"
+      ]
+    },
+    {
+      "id": "H45",
+      "brand": "任天堂",
+      "market": "日本",
+      "product": "《斯普拉遁 3》动作游戏",
+      "subject": "app",
+      "title": "《斯普拉遁 3》动作游戏",
+      "tag": "新产品",
+      "sector": "数字应用",
+      "channel": "线上线下",
+      "date": "2022.09",
+      "metric": "日本发售前三天销量超 345 万套",
+      "proof": "任天堂披露，2022 年 9 月 9 日发售后前三天，日本销量超过 345 万套，合计实体版与下载版。统计限于日本市场和发售头三天。",
+      "design": "围绕同一套操作安排多种参与方式。玩家可以先独自闯关，和伙伴组队合作，或与其他玩家对战。线下聚会时也能带上各自的主机游玩。",
+      "way": "挑出多人体验中让新手最怕拖累同伴的环节，制作一个用相同操作完成的单人练习。比较直接组队和先练习两组的首局完成率与再组队率。",
+      "refs": [
+        [
+          "任天堂｜发布日期、销售范围与游玩模式",
+          "https://www.nintendo.co.jp/corporate/release/2022/220912.html"
+        ]
+      ],
+      "near": [
+        "01B",
+        "05B"
+      ]
+    },
+    {
+      "id": "H46",
+      "brand": "Netflix",
+      "market": "美国",
+      "product": "Basic with Ads 含广告订阅服务",
+      "subject": "service",
+      "title": "Basic with Ads 含广告订阅服务",
+      "tag": "新产品",
+      "sector": "文化内容",
+      "channel": "线上服务",
+      "date": "2022.11",
+      "metric": "上线约半年后全球月活用户接近 500 万",
+      "proof": "2022 年 11 月 3 日在美国推出。Netflix 于 2023 年 5 月披露，含广告套餐全球月活用户接近 500 万。统计覆盖多个市场，用户数和付费账户数的口径不同。",
+      "design": "为价格敏感的观众增加一个低月费选项。美国首发价每月 6.99 美元，平均每小时插播四到五分钟广告，部分内容和下载功能也有限制。用户可以自行权衡价格与观看体验。",
+      "way": "在同一订阅页展示不同收费档的完整条件。分开统计首次付费、老用户降档和次月续订，核算广告收入能否覆盖降价与流失。",
+      "refs": [
+        [
+          "Netflix｜美国上线日期、定价和观看条件",
+          "https://about.netflix.com/en/news/announcing-basic-with-ads-us"
+        ],
+        [
+          "Netflix｜2023 年 5 月全球月活用户",
+          "https://about.netflix.com/en/news/netflix-2023-upfront-building-a-forever-business"
+        ]
+      ],
+      "near": [
+        "14D",
+        "01B"
+      ]
+    },
+    {
+      "id": "H47",
+      "brand": "SPC 三立",
+      "market": "韩国",
+      "product": "宝可梦贴纸面包复刻系列",
+      "subject": "food",
+      "title": "宝可梦贴纸面包复刻系列",
+      "tag": "新产品",
+      "sector": "食饮",
+      "channel": "实体商品",
+      "date": "2022.02",
+      "metric": "复刻系列再上市一周销量超 150 万个",
+      "proof": "韩联社与纽西斯通讯社引述三立披露，2022 年 2 月 24 日再上市的七款面包一周销量超过 150 万个。数字为全系列合计，不能据此判断单款复购或贴纸带来的净增量。",
+      "design": "把经典口味和可重复粘贴的角色贴纸一起带回货架。消费者挑选想吃的口味，打开包装又能收集贴纸。熟悉的商品和可以留存的纪念品共同构成一次购买。",
+      "way": "用同一款食品对照普通包装与附收藏贴纸的版本。在相近门店维持相同售价和库存，分别看首次购买、活动结束后的复购以及赠品成本。",
+      "refs": [
+        [
+          "韩联社｜复刻日期、七款面包与贴纸",
+          "https://www.yna.co.kr/view/AKR20220303053300003"
+        ],
+        [
+          "纽西斯通讯社｜三立首周销量披露",
+          "https://www.newsis.com/view/NISX20220303_0001779463"
+        ]
+      ],
+      "near": [
+        "06D",
+        "04B"
+      ]
+    },
+    {
+      "id": "H48",
+      "brand": "比亚迪",
+      "market": "中国内地",
+      "product": "元 PLUS 纯电 SUV",
+      "subject": "other",
+      "title": "元 PLUS 纯电 SUV",
+      "tag": "新产品",
+      "sector": "出行户外",
+      "channel": "实体商品",
+      "date": "2022.02",
+      "metric": "上市 19 个月第 50 万辆下线",
+      "proof": "元 PLUS 于 2022 年 2 月 19 日上市。新华网报道，2023 年 9 月 15 日第 50 万辆下线。此处记录的是生产规模，无法据此判断消费者购车数、上牌数或库存量。",
+      "design": "把运动器材的轮廓用于车内的出风口和扶手，把驾驶者经常看到和触摸的部件放进同一套运动主题。",
+      "way": "在座舱样板中只替换一处把手或出风口。让两组人各自完成一次操作，分别记录找到部件的时间、失误次数和离开后能记住的细节。",
+      "refs": [
+        [
+          "汽车之家｜元 PLUS 上市报道",
+          "https://www.autohome.com.cn/news/202202/1238499.html"
+        ],
+        [
+          "新华网｜第 50 万辆下线及内饰设计",
+          "https://www.news.cn/auto/20230918/980adb78e34b4a36869a5306f439f075/c.html"
+        ]
+      ],
+      "near": [
+        "11D",
+        "09D"
+      ]
+    },
+    {
+      "id": "H49",
+      "brand": "PRIME",
+      "market": "美国",
+      "product": "PRIME Hydration 运动饮料",
+      "subject": "food",
+      "title": "PRIME Hydration 运动饮料",
+      "tag": "新品牌",
+      "sector": "食饮",
+      "channel": "实体商品",
+      "date": "2022.01",
+      "metric": "2022 年 10 月初品牌零售额已超 5400 万美元",
+      "proof": "品牌披露首款饮品于 2022 年 1 月发售。BevNET 引述 IRI 监测数据，截至 10 月 2 日品牌零售额超过 5400 万美元。该统计限于监测渠道，且早于后续能量饮料的上市。",
+      "design": "创作者把已有观众带到饮料的试饮现场，再通过零售货架承接购买。线上围观和在线下再次拿起同一瓶饮料是两种行为。",
+      "way": "在同一批门店区分看过推广和第一次见到商品的顾客。记录试饮后付款比例，再追踪没有新内容发布时的重复购买。",
+      "refs": [
+        [
+          "PRIME｜首款饮料上市时间",
+          "https://www.prnewswire.com/news-releases/prime-introduces-new-ready-to-drink-line-prime-energy-301712642.html"
+        ],
+        [
+          "BevNET｜IRI 零售监测与铺货渠道",
+          "https://www.bevnet.com/news/2023/logan-pauls-prime-expands-into-energy-drinks/"
+        ],
+        [
+          "The Conversation｜创作者试饮传播",
+          "https://theconversation.com/prime-a-youtuber-expert-explains-how-logan-paul-and-ksis-drink-became-so-popular-201792"
+        ]
+      ],
+      "near": [
+        "13B",
+        "04B"
+      ]
+    },
+    {
+      "id": "H50",
+      "brand": "武商集团",
+      "market": "中国内地",
+      "product": "武汉武商梦时代商业综合体",
+      "subject": "venue",
+      "title": "武汉武商梦时代商业综合体",
+      "tag": "新产品",
+      "sector": "商业空间",
+      "channel": "线下门店",
+      "date": "2022.11",
+      "metric": "2024 年 3 月披露日均人流超 10 万",
+      "proof": "武商梦时代于 2022 年 11 月 9 日开业。武汉市公安局在 2024 年 3 月发布的访谈中披露日均人流量超过 10 万。人流量包含未购物的到访者，访谈未注明统计天数。",
+      "design": "将滑雪、室内游乐与本地美食街放进同一座商业体。不同年龄的家人可以参加各自的活动，之后在共同的用餐地点碰面。",
+      "way": "用临时导视串起两个活动区与餐饮区。观察家庭分开和会合时走错路、等待及离开的情况，并区分实际用餐与只在此集合的家庭。",
+      "refs": [
+        [
+          "长江网｜开业日期与空间内容",
+          "https://news.cjn.cn/zjzycsqpd/wh_20023/202305/t4558182.htm"
+        ],
+        [
+          "武汉市公安局｜日均人流量访谈",
+          "https://gaj.wuhan.gov.cn/jmhd/zxft/202403/t20240326_2379048.html"
+        ]
+      ],
+      "near": [
+        "02D",
+        "01B"
       ]
     }
   ]
