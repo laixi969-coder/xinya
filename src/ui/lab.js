@@ -207,7 +207,7 @@ function runLab(scroll = true, force = false) {
 }
 function card(a, b) {
   const r = design(b, a.id)
-  return `<button class="pick" data-lab="pick" aria-pressed="${choice === a.id}" data-id="${a.id}">${pics[a.id] ? photo(a) : '<span class="letter">' + a.id + '</span>'}<span><small>${a.id}　${a.tag}</small><b>${safe(r.title)}</b><em>${a.short}</em></span></button>`
+  return `<button class="pick" data-lab="pick" aria-pressed="${choice === a.id}" data-id="${a.id}"><span class="letter">${a.id}</span><span><small>${a.tag}</small><b>${safe(r.title)}</b><em>${a.short}</em></span></button>`
 }
 function renderLab() {
   const b = brief,
@@ -334,7 +334,7 @@ function drawPlan() {
   if (selected) selected.textContent = name
   result.innerHTML = `<div class="ptop"><span>${a.id}　${a.tag}　/　${n.label}</span><small>待验证概念</small></div>
  <div class="feature"><div><h2>${safe(name)}</h2><p class="focusline">${safe(user)}，${safe(scene)}，希望${safe(goal)}。</p><p>${safe(plan)}</p></div>
- <div class="cover">${pics[a.id] ? btn('zoom', photo(a) + '<i>⤢</i>', 'pic', a.id) : flow(a)}<small>${a.brand}${pics[a.id] ? ' · ' + rlink(pics[a.id][0], '图源') : ''}</small></div></div>
+ <div class="cover">${planCover()}</div></div>
  <div class="tools2">${labButton('edit', '编辑方案', 'outlined')}${labButton('save', active ? '更新方案' : '保存方案', 'primary')}${labButton('export', '导出方案 ↓', 'outlined')}<button type="button" class="outlined toBrand" data-art="enter">品牌与包装 ↗</button></div>
  ${planLink()}${sessionNonce ? innovationUI() : ''}
  ${phase(
@@ -736,6 +736,11 @@ document.addEventListener('click', (e) => {
       const old = model(brief, choice, temp)
       temp = { ...temp, ...Object.fromEntries(edits.map(([k]) => [k, $('edit-' + k).value.trim()])) }
       const changed = ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k])
+      if (changed && temp.brandPack) {
+        temp.artId = crypto.randomUUID()
+        if (temp.brandPack.label === old.name.slice(0, 28))
+          temp.brandPack.label = temp.name.slice(0, 28)
+      }
       if (changed && (temp.review || temp.experiment || old.proof || old.verdict !== '尚未实测')) {
         if (temp.review) Object.assign(temp, priorReference(brief.q))
         delete temp.review

@@ -674,6 +674,10 @@ $('detail').addEventListener('input', (e) => {
   $('saveState').textContent = keep ? (hasnote(id) ? '草稿已在本机保存' : '未填写草稿') : '请离开前导出备份'
 })
 function go(v, id) {
+  if (v === 'studio' && view === 'lab') {
+    const q = $('idea').value.trim()
+    if (q && norm(q) !== norm(brief.q)) runLab(false)
+  }
   if (location.hash !== '#' + v) history.replaceState(null, '', '#' + v)
   init(v, id)
 }

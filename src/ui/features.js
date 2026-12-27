@@ -137,8 +137,11 @@ document.addEventListener('click', (e) => {
   }
 })
 const sampleScene = '__SCENE__'
-function matchesSample(p) {
-  return (
+function sampleFor(p) {
+  if (
+    demo &&
+    !temp.plan &&
+    !temp.name &&
     choice === '10A' &&
     brief.q === '咖啡' &&
     p.name === '匀滴' &&
@@ -151,5 +154,6 @@ function matchesSample(p) {
     p.label === '挂耳分水桥' &&
     p.sub === '挂耳咖啡   /   DRIP COFFEE' &&
     p.series === 'S E R I E S   /   01'
-  )
+  ) return { image: sampleScene, name: '匀滴', file: '匀滴-茶水间场景图.webp' }
+  return null
 }

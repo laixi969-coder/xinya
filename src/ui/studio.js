@@ -92,6 +92,29 @@ let packDraft,
   packBusy = null,
   artShots = [],
   artIndex = -1
+// A draft keeps its image history when first saved. Only an exact match
+// may appear automatically. Other packaging variants require an explicit click.
+function artOwner() {
+  return temp.artId || active
+}
+function artVersion(p, b = brief, method = choice) {
+  return JSON.stringify([
+    b.q, method, p.name, p.label, p.sub, p.series, p.form, p.ink,
+    p.style, p.frame, p.photo, p.location, p.prompt,
+  ])
+}
+function projectShots() {
+  const owner = artOwner()
+  return artShots.filter((s) => owner && s.owner === owner)
+}
+function planCover() {
+  const p = temp.brandPack
+  const version = p && artVersion(p)
+  const pic = p && (projectShots().find((s) => s.version === version) || sampleFor(p))
+  if (pic)
+    return artButton('enter', `<img class="real" alt="${safe(pic.name)} AI 概念图" src="${pic.image}">`, 'pic') + '<small>AI 概念图</small>'
+  return artButton('enter', `<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m3 18 5-4 3 2 5-5 5 5"/></svg>产品图待生成`, 'pendingShot')
+}
 function studioContext() {
   return model(brief, choice, temp)
 }
@@ -158,6 +181,8 @@ function namePanel() {
   return `<div class="brandList">${p.names.map(([name, reason], i) => artButton('pickName', '<b>' + safe(name) + '</b><span>' + safe(reason) + '</span>', 'nameOpt' + (name === p.name ? ' selected' : ''), i)).join('')}</div>`
 }
 function showStudio() {
+  if (!artOwner()) temp.artId = crypto.randomUUID()
+  if (!artBusy && !atlasJob) artNote = ''
   const m = studioContext()
   packDraft = temp.brandPack ? { frame: 'square', ...structuredClone(temp.brandPack) } : defaultPack()
   const p = packDraft
@@ -186,7 +211,9 @@ function showStudio() {
  <small id="artMessage" role="status"></small><div id="jobActions"></div></section></div></div>
  <div class="sfoot">${artButton('downloadPlan', '导出品牌设计说明 ↓', 'outlined')}<small>打样前请核对文字与尺寸。</small></div>`
   $('packPrompt').value = p.prompt || packPrompt(p, m)
-  artIndex = matchesSample(p) ? -2 : -1
+  const version = artVersion(p)
+  artIndex = projectShots().findIndex((s) => s.version === version)
+  if (artIndex < 0 && sampleFor(p)) artIndex = -2
   studioRefresh(false)
   renderStatus()
 }
@@ -194,6 +221,10 @@ function studioRefresh(changed = true) {
   const p = packDraft
   if (changed) {
     artIndex = -1
+    if (!artBusy && !atlasJob) {
+      artNote = ''
+      renderStatus()
+    }
     if (!p.customPrompt) $('packPrompt').value = packPrompt(p)
     else $('artMessage').textContent = '已保留自定义提示词。若要带入新改动，请按当前方案重写。'
   }
@@ -209,9 +240,11 @@ function studioRefresh(changed = true) {
   paintShot()
 }
 function paintShot() {
-  const pic = artShots[artIndex],
+  const shots = projectShots(),
+    pic = shots[artIndex],
     p = packDraft,
-    show = artIndex === -2 && matchesSample(p)
+    sample = sampleFor(p),
+    show = artIndex === -2 && sample
   const key = activeLook(p)
   $('lookNote').textContent = p.customPrompt
     ? '当前使用手动提示词。要带入摄影设置，请按当前方案重写。'
@@ -223,21 +256,17 @@ function paintShot() {
     studioContext(),
     key,
   )
-  document.querySelector('[data-art=sample]').hidden = !matchesSample(p)
+  document.querySelector('[data-art=sample]').hidden = !sample
   $('packImage').innerHTML = pic
     ? `<img alt="${safe(pic.name)} 云端生成效果图" src="${pic.image}">`
     : packSvg(p)
   $('shotFoot').innerHTML = pic
-    ? `<div><b>${safe(pic.name)}</b><small>${safe(pic.model)} · ${artIndex + 1} / ${artShots.length}</small></div><div>${artShots.length > 1 ? artButton('cycle', '上一张', 'linkbtn') : ''}${artButton('imageFile', '下载原图 ↓', 'linkbtn')}</div>`
-    : `<div><b>${safe(p.name || '品牌名')} · ${packForms[p.form]}</b><small>包装预览</small></div>${artButton('png', '下载 PNG ↓', 'linkbtn')}`
+    ? `<div><b>${safe(pic.name)}</b><small>${safe(pic.model)} · ${artIndex + 1} / ${shots.length}</small></div><div>${shots.length > 1 ? artButton('cycle', '上一张', 'linkbtn') : ''}${artButton('imageFile', '下载原图 ↓', 'linkbtn')}</div>`
+    : `<div><b>${safe(p.name || '品牌名')} · ${packForms[p.form]}</b><small>包装预览${sample || shots.some((s) => s.version === artVersion(p)) ? '' : ' · 产品图待生成'}</small></div>${artButton('png', '下载 PNG ↓', 'linkbtn')}`
   if (show) {
-    $('packImage').innerHTML =
-      '<img class="roomSample" alt="匀滴挂耳咖啡在办公室茶水间冲泡的 AI 场景样图" src="' +
-      sampleScene +
-      '">'
-    $('shotFoot').innerHTML =
-      '<div><b>匀滴 · AI 场景样图</b><small>办公室茶水间</small></div>' +
-      artButton('sampleFile', '下载样图 ↓', 'linkbtn')
+    $('packImage').innerHTML = `<img class="roomSample" alt="${safe(sample.name)} AI 概念图" src="${sample.image}">`
+    $('shotFoot').innerHTML = `<b>${safe(sample.name)} · AI 概念图</b>` +
+      artButton('sampleFile', '下载原图 ↓', 'linkbtn')
   }
   document
     .querySelectorAll('.artTab')
@@ -245,8 +274,8 @@ function paintShot() {
       el.setAttribute('aria-pressed', el.dataset.art === (show ? 'sample' : pic ? 'remote' : 'local')),
     )
   const tab = document.querySelector('.artTab[data-art=remote]')
-  tab.textContent = '生成记录 ' + artShots.length
-  tab.disabled = !artShots.length
+  tab.textContent = '生成记录 ' + shots.length
+  tab.disabled = !shots.length
 }
 function updateNames(n, ai, modelName = '') {
   packDraft.namedBy = modelName
@@ -318,8 +347,8 @@ document.addEventListener('input', (e) => {
   if (t.id === 'packPrompt') {
     packDraft.customPrompt = true
     artIndex = -1
-    paintShot()
     packDraft.prompt = t.value
+    paintShot()
     temp.brandPack = structuredClone(packDraft)
   }
 })
@@ -392,9 +421,11 @@ document.addEventListener('click', async (e) => {
       artIndex = -2
       paintShot()
       break
-    case 'sampleFile':
-      artDownload(sampleScene, '匀滴-茶水间场景图.webp')
+    case 'sampleFile': {
+      const sample = sampleFor(p)
+      if (sample) artDownload(sample.image, sample.file)
       break
+    }
     case 'local':
       artIndex = -1
       paintShot()
@@ -404,11 +435,12 @@ document.addEventListener('click', async (e) => {
       paintShot()
       break
     case 'cycle':
-      artIndex = (artIndex + 1) % artShots.length
+      artIndex = (artIndex + 1) % projectShots().length
       paintShot()
       break
     case 'imageFile': {
-      const s = artShots[artIndex]
+      const s = projectShots()[artIndex]
+      if (!s) return
       artDownload(s.image, s.name + '.' + s.image.split('/')[1].split(';')[0])
       break
     }

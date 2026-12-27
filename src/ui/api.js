@@ -42,6 +42,8 @@ let chosenArt = 'atlas',
   artBusy = false,
   artNote = '',
   atlasJob = '',
+  jobOwner = '',
+  jobVersion = '',
   artDraft = null,
   checkSeq = 0
 const freshAPI = (k) => ({
@@ -68,6 +70,13 @@ try {
   }
   const j = sessionStorage.getItem(jobKey)
   if (/^[\w-]{1,130}$/.test(j || '')) atlasJob = j
+  else if (j) {
+    const saved = JSON.parse(j)
+    if (/^[\w-]{1,130}$/.test(saved?.job || '')) {
+      atlasJob = saved.job
+      if (typeof saved.owner === 'string') jobOwner = saved.owner
+    }
+  }
 } catch {}
 function saveAPI() {
   const prefs = {}
@@ -242,6 +251,11 @@ function renderStatus() {
           '　' +
           artButton('forgetJob', '停止跟踪', 'linkbtn'))
     : ''
+  // A legacy or abandoned job may have no reachable plan. Offer its file
+  // separately, never as a preview or history item of the current product.
+  const last = artShots[0]
+  if (last && last.owner !== artOwner() && !projects.some((z) => (z.temp.artId || z.uid) === last.owner))
+    $('jobActions').innerHTML += artButton('detachedFile', '下载上一任务原图 ↓', 'linkbtn')
 }
 function confirmArt() {
   if (artBusy || atlasJob) return
@@ -261,10 +275,13 @@ function confirmArt() {
  <div class="apiActions">${artButton('confirmArt', '确认生成 1 张', 'primary') + artButton('close', '取消')}</div></div>`,
   )
 }
-function setJob(job) {
+function setJob(job, owner = '', version = '') {
   atlasJob = job
+  jobOwner = owner
+  jobVersion = version
   try {
-    if (job) sessionStorage.setItem(jobKey, job)
+    // Do not persist the prompt. After reload, require explicit history selection.
+    if (job) sessionStorage.setItem(jobKey, JSON.stringify({ job, owner }))
     else sessionStorage.removeItem(jobKey)
   } catch {}
 }
@@ -287,8 +304,8 @@ async function startArt(resume = false) {
     }
     $('modal').close()
   }
-  const source = packDraft,
-    snapshot = JSON.stringify(source)
+  const owner = resume ? jobOwner : artOwner(),
+    version = resume ? jobVersion : artVersion(item)
   artBusy = true
   artNote = '正在请求效果图，可能需要几分钟。请保持页面打开。'
   renderStatus()
@@ -306,7 +323,7 @@ async function startArt(resume = false) {
           confirm: true,
         })
     if (result.job) {
-      setJob(result.job)
+      setJob(result.job, owner, version)
       artNote = '平台已接单，正在查询原任务。'
       renderStatus()
       for (let i = 0; i < 50 && result.job; i++) {
@@ -327,23 +344,26 @@ async function startArt(resume = false) {
     image.src = result.image
     await image.decode()
     setJob('')
+    const previous = projectShots()[artIndex]
     artShots.unshift({
+      owner,
+      version,
       image: result.image,
       name: resume ? 'Atlas Cloud 任务' : item.name,
       model: resume ? '恢复查询' : conf.model,
     })
     artShots = artShots.slice(0, 6)
-    const same =
-      !resume && view === 'studio' && source === packDraft && snapshot === JSON.stringify(packDraft)
-    if (same) artIndex = 0
-    else if (artIndex >= 0) artIndex = artIndex + 1 < artShots.length ? artIndex + 1 : -1
-    artNote =
-      (same ? '已生成。' : '之前的任务已完成，请在「生成记录」查看。') +
-      '页面只保留最近 6 张，刷新前请下载原图。'
+    const same = owner && owner === artOwner() && temp.brandPack && version === artVersion(temp.brandPack)
+    artNote = (same ? '已生成。' : '之前的任务已完成。') + '刷新前请下载原图。'
     if (view === 'studio') {
+      if (same) artIndex = 0
+      else if (artIndex >= 0) artIndex = projectShots().indexOf(previous)
       paintShot()
       if (same) $('packImage').scrollIntoView({ block: 'nearest' })
-    } else toast('包装图已生成，请在品牌包装中下载')
+    } else {
+      if (view === 'lab' && same) $('plan').querySelector('.cover').innerHTML = planCover()
+      toast('包装图已生成，请在品牌包装中下载')
+    }
   } catch (e) {
     artNote =
       (e.name === 'EncodingError' ? '返回图片无法打开。' : tellError(e)) +
@@ -366,6 +386,11 @@ $('modal').addEventListener('close', () => {
 })
 document.addEventListener('click', (e) => {
   const op = e.target.closest('[data-art]')?.dataset.art
+  if (op === 'detachedFile') {
+    const s = artShots[0]
+    if (s) artDownload(s.image, s.name + '.' + s.image.split('/')[1].split(';')[0])
+    return
+  }
   if (op === 'forgetJob') {
     const b = e.target.closest('button')
     b.dataset.art = 'confirmForget'
