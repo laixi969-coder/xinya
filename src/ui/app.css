@@ -1361,3 +1361,7 @@ body:has(dialog[open]) {
   letter-spacing: -0.035em;
   color: var(--accent);
 }
+
+/* A transaction may still be committing when the next click arrives. */
+html[data-saving=action] button, html[data-saving=action] a { pointer-events: none; }
+#storageError { padding: 12px 20px; background: #fff2db; color: #742e0f; }

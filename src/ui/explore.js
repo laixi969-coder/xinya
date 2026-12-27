@@ -237,13 +237,12 @@ async function rankSets() {
     if (state === explorer && view === 'lab') renderExplorer()
   }
 }
-function applyMix() {
+async function applyMix() {
   const ids = explorer.ids.slice()
   const check = currentNeed()
   if (ids[0] !== choice || !validSet(ids) || mixBlocked(check) || !draftChanged()) return
   // Save the exact control first, including any manual edits.
-  savePlan()
-  if (!storageOK) return
+  if (!(await savePlan())) return
   const { name, plan, goal, old, scene, trial, opp } = model(brief, choice, temp)
   const base = temp.base || { name, plan, goal, old, scene, trial, opp, uid: active }
   const layers = ids.slice(1)
@@ -370,7 +369,7 @@ function compareForm() {
     $('mixForm').querySelector('[name=count]').oninput = clear
     $('mixForm').elements.source.oninput = clear
   }
-  $('mixForm').onsubmit = (e) => {
+  $('mixForm').onsubmit = async (e) => {
     e.preventDefault()
     const form = new FormData(e.target)
     const data = { counts: form.getAll('count').map(Number), source: form.get('source').trim() }
@@ -379,11 +378,11 @@ function compareForm() {
     if (without.length) data.without = without
     if (!compareResult(data, temp.layers.length))
       return ($('mixError').textContent = '请核对记录来源和人数，达标人数不能超过参与人数。')
-    if (JSON.stringify(prev) !== JSON.stringify(data)) delete temp.retention
-    temp.comparison = data
-    if (!temp.verdict || temp.verdict === '尚未实测') temp.verdict = '正在验证'
+    const draft = { ...temp, comparison: data }
+    if (JSON.stringify(prev) !== JSON.stringify(data)) delete draft.retention
+    if (!draft.verdict || draft.verdict === '尚未实测') draft.verdict = '正在验证'
+    if (!(await savePlan({ draft }))) return ($('mixError').textContent = studyWarning)
     $('modal').close()
-    savePlan()
     document.querySelector('.mixReview').scrollIntoView({ block: 'center' })
   }
 }
@@ -435,16 +434,16 @@ function trimForm() {
   form.onchange = (e) => {
     if (e.target.name === 'drop') preview()
   }
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault()
     const drop = removed()
     const reason = form.elements.reason.value.trim()
     const kept = layers.filter((id) => !drop.includes(id))
     if (kept.length && currentNeed().stage === 'pause') return
     if (!drop.length) {
-      temp.retention = '暂留全部改动，待复测' + (reason ? ' · ' + reason : '')
-      $('modal').close()
-      return savePlan()
+      const retention = '暂留全部改动，待复测' + (reason ? ' · ' + reason : '')
+      if (await savePlan({ draft: { ...temp, retention } })) $('modal').close()
+      return
     }
     const original = !kept.length && savedControl()
     const { name, plan, goal, opp, trial } = original ? model(original.brief, choice, original.temp) : base

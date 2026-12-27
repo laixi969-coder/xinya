@@ -115,6 +115,7 @@ async function testGates(browser, width) {
   await p.click('#plan [data-lab=edit]')
   await p.fill('#edit-name', '护手滚棒二版')
   await p.click('[data-lab=edited]')
+  await p.waitForSelector('#modal', { state: 'hidden' })
   await nav('gates')
   for (const value of ['滚轮试验项目', '产品小组', '实验卡 · 0', '决策历史 · 0'])
     assert.ok((await panel()).includes(value), value)

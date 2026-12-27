@@ -21,6 +21,7 @@ async function run(browser, width) {
     await page.fill('#idea', product)
     await page.press('#idea', 'Enter')
     await page.click('#plan [data-lab=save]')
+    await page.locator('#plan [data-lab=save]').filter({ hasText: '更新方案' }).waitFor()
     return page
   }
   const p = await create('保温杯')
@@ -62,6 +63,7 @@ async function run(browser, width) {
   await p.click('[data-spec=edit]')
   await fields(p, { target: '样件密封不得渗漏', owner: '不随包发送', reference: '内部资料禁止外发' })
   await submit(p)
+  await p.waitForSelector('#modal', { state: 'hidden' })
   await nav(p, 'team')
   await p.click('[data-team=new]')
   await fields(p, {
@@ -75,6 +77,7 @@ async function run(browser, width) {
   await p.selectOption('#teamForm [name=target]', 'technology')
   await p.check('#teamForm [name=critical]')
   await submit(p)
+  await p.waitForSelector('#modal', { state: 'hidden' })
   await nav(p, 'gates')
   assert.match(await p.locator('.gatePath button').nth(3).innerText(), /风险/)
   await nav(p, 'team')
@@ -134,6 +137,7 @@ async function run(browser, width) {
   assert.equal(await q.inputValue('#assetForm [name=lesson]'), '同时测试变形')
   assert.equal(await q.inputValue('#assetForm [name=scope]'), '仅用于硬壳容器')
   await submit(q)
+  await q.waitForSelector('#modal', { state: 'hidden' })
   assert.match(await q.innerText('#rdPanel'), /密封件失效的教训/)
   assert.doesNotMatch(await q.innerText('#rdPanel'), /测试报告 2/)
   await nav(q, 'review')

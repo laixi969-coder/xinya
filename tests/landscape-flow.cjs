@@ -23,6 +23,7 @@ async function testLandscape(browser, width) {
   const submit = async () => {
     assert(await p.locator('#modal').evaluate((m) => m.scrollWidth <= m.clientWidth))
     await click('#landForm [type=submit]')
+    await p.waitForSelector('html:not([data-saving])')
     if (await p.isVisible('#landForm .rdError')) assert.fail(await p.innerText('#landForm .rdError'))
     assert(!(await p.isVisible('#landForm')))
   }
@@ -37,6 +38,7 @@ async function testLandscape(browser, width) {
   await p.fill('#recordR [name=text]', '顾客之前用玻璃瓶')
   await p.fill('#recordR [name=when]', '2022')
   await click('#recordR [type=submit]')
+  await p.waitForSelector('#modal', { state: 'hidden' })
   await click('#req [data-r=tolab]')
   await nav()
   await action('import')

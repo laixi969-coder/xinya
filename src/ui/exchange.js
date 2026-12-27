@@ -266,20 +266,15 @@ function reviewReply(p) {
     <div class="rdActions">${result ? '<button class="primary" type="submit">确认合入</button>' : ''}${exchangeButton('cancel', '关闭', 'linkbtn')}</div></form>`,
   )
   const form = $('mergeForm')
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault()
     if (!result) return
     try {
       const z = find()
       const { team } = mergeExchange(z, p, dayR())
-      const before = projects
       const next = { ...z, temp: { ...z.temp, team }, date: new Date().toLocaleDateString('zh-CN') }
-      projects = [next, ...projects.filter((x) => x.uid !== z.uid)]
-      persist()
-      if (!storageOK) {
-        projects = before
+      if (!(await saveWorkspace({ plans: [next, ...projects.filter((x) => x.uid !== z.uid)] })))
         throw Error('无法合并，请刷新后再核对任务或检查本地存储。')
-      }
       if (active === z.uid) {
         temp = { ...temp, team: structuredClone(team) }
         drawPlan()
@@ -447,7 +442,7 @@ function openAssetDraft(kind, asset) {
   if (kind === 'technology') return openTechnologyDraft(asset)
   if (kind === 'problem') return openStart('problem', asset.title.slice(0, 160), null, asset)
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const b = e.target.closest('button')
   if (!b || b.disabled) return
   if (b.dataset.handoff) return beginHandoff(b.dataset.handoff)
@@ -461,7 +456,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.hasAttribute('data-tech-search')) {
     const term = b.dataset.techSearch
-    jumpStudy('market')
+    await jumpStudy('market')
     if ($('sTerm')) {
       $('sTerm').value = term.slice(0, 100)
       $('sTerm').focus()

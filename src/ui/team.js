@@ -426,7 +426,7 @@ function teamForm(title, html, confirm, save, keepFilters = false) {
     <button type="submit" class="primary">${confirm}</button>${labButton('cancel', '取消', 'outlined')}</div></form>`,
   )
   const f = $('teamForm')
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault()
     try {
       if (context !== temp) throw Error('当前方案已变化，请重新打开表单。')
@@ -436,7 +436,7 @@ function teamForm(title, html, confirm, save, keepFilters = false) {
       const filters = keepFilters
         ? [...document.querySelectorAll('.teamFilters select')].map((s) => [s.id, s.value])
         : []
-      if (commitRD({ team }, '已保存 · ' + title) && filters.length) {
+      if ((await commitRD({ team }, '已保存 · ' + title)) && filters.length) {
         for (const [key, v] of filters) $(key).value = v
         filterTeam()
       }

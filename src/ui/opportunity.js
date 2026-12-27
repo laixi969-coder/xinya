@@ -527,7 +527,7 @@ function openStart(kind, initial, insight, asset) {
       demo = false
       $('modal').close()
       labStart()
-      if (fromResearch || asset) savePlan('已另存为同项目的新方案')
+      if (fromResearch || asset) savePlan({ message: '已另存为同项目的新方案' })
       $('labResult').scrollIntoView({ block: 'start' })
     }
   }

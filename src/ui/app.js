@@ -1,4 +1,5 @@
 'use strict'
+__DATABASE__
 const $ = (id) => document.getElementById(id),
   { rows, cols, method, verbs, items } = db,
   byid = new Map(items.map((x) => [x.id, x])),
@@ -22,8 +23,7 @@ const unique = (a) => Array.from(new Set(a)),
   btn = (act, label, cls = 'outlined', id = '') =>
     `<button class="${cls}" data-act="${act}" data-id="${id}">${label}</button>`
 $('hotCount').textContent = hot.length
-let keep = true,
-  saved = {},
+let saved = {},
   pins = [],
   paired = [],
   view = 'matrix',
@@ -35,8 +35,9 @@ let keep = true,
   anchor = null,
   chosen = { matrix: '06A', hot: 'H05' },
   edit = false
-function loadNotes() {
-  const data = JSON.parse(localStorage.getItem(key) || '{}')
+function loadNotes(raw) {
+  const data = JSON.parse(raw ?? '{}')
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw Error()
   const drafts = data.saved ?? {},
     ids = data.pins ?? []
   if (
@@ -44,34 +45,82 @@ function loadNotes() {
     Array.isArray(drafts) ||
     typeof drafts !== 'object' ||
     Object.values(drafts).some(
-      (x) => !x || typeof x !== 'object' || Object.values(x).some((v) => typeof v !== 'string'),
+      (x) =>
+        !x ||
+        Array.isArray(x) ||
+        typeof x !== 'object' ||
+        Object.values(x).some((v) => typeof v !== 'string'),
     )
   )
     throw Error()
   return { saved: drafts, pins: ids.filter((id) => byid.has(id)) }
 }
+const noteFailures = new Map()
+let noteBaseline,
+  pendingNotes = 0
 try {
-  ;({ saved, pins } = loadNotes())
-} catch {
-  keep = false
+  if (!startupError) {
+    noteBaseline = loadNotes(startupData.get(key))
+    ;({ saved, pins } = structuredClone(noteBaseline))
+  }
+} catch {}
+function noteWarning() {
+  if (!noteBaseline) return '本地存储不可用，请在离开前导出。'
+  return noteFailures.values().next().value || ''
 }
-function store(id, field) {
-  if (!keep) return
-  try {
-    const latest = loadNotes()
+function noteStatus() {
+  const message = noteWarning()
+  if ($('saveState'))
+    $('saveState').textContent =
+      message || (pendingNotes ? '正在保存…' : hasnote(cur?.id) ? '草稿已在本机保存' : '未填写草稿')
+  if (view === 'shelf') {
+    $('tagline').textContent = message
+    $('tagline').hidden = !message
+  }
+}
+async function store(id, field) {
+  if (!noteBaseline) return false
+  const slot = id + '/' + (field || 'pin'),
+    read = (drafts) => drafts[id]?.[field]?.trim() ? drafts[id][field] : undefined,
+    value = field ? read(saved) : starred(id)
+  function apply(notes) {
     if (field) {
-      const value = saved[id]?.[field]
-      if (value) (latest.saved[id] ??= {})[field] = value
-      else if (latest.saved[id]) delete latest.saved[id][field]
-      if (!Object.values(latest.saved[id] || {}).some((t) => t.trim())) delete latest.saved[id]
+      if (value) (notes.saved[id] ??= {})[field] = value
+      else if (notes.saved[id]) delete notes.saved[id][field]
+      if (!Object.values(notes.saved[id] || {}).some((t) => t.trim())) delete notes.saved[id]
     } else {
-      latest.pins = latest.pins.filter((k) => k !== id)
-      if (pins.includes(id)) latest.pins.unshift(id)
+      notes.pins = notes.pins.filter((k) => k !== id)
+      if (value) notes.pins.unshift(id)
     }
-    localStorage.setItem(key, JSON.stringify(latest))
-    ;({ saved, pins } = latest)
+  }
+  pendingNotes++
+  noteStatus()
+  let conflict = false
+  try {
+    await writeData([key], (raw) => {
+      const latest = loadNotes(raw.get(key))
+      if (field) {
+        const current = read(latest.saved)
+        conflict = current !== read(noteBaseline.saved) && current !== value
+        if (conflict) throw Error('草稿冲突')
+      }
+      apply(latest)
+      return new Map([[key, JSON.stringify(latest)]])
+    })
+    // Advance only what this editor has actually seen. Keep pending input intact.
+    apply(noteBaseline)
+    noteFailures.delete(slot)
+    return true
   } catch {
-    keep = false
+    const message = conflict
+      ? '另一页面已修改 ' + id + ' 的草稿，本页编辑未保存。请先导出，再刷新对照。'
+      : '选题未保存，请在离开前导出。'
+    noteFailures.set(slot, message)
+    toast(message)
+    return false
+  } finally {
+    pendingNotes--
+    noteStatus()
   }
 }
 function toast(s) {
@@ -133,7 +182,7 @@ function init(v, chosenId) {
   let [title, tagline] = {
     matrix: ['96 种创新组合', ''],
     hot: ['近五年热门新品', `${hotYears.at(-1)}—${hotYears[0]} · ${hotMarkets.length} 个市场`],
-    shelf: ['我的选题', keep ? '' : '浏览器未能启用本地存储，请在离开前导出。'],
+    shelf: ['我的选题', noteWarning()],
   }[view]
   $('title').textContent = title
   $('tagline').textContent = tagline
@@ -352,7 +401,7 @@ function form(x) {
     )
     .join(
       '',
-    )}<footer><span id="saveState">${keep ? '输入后自动保存到「我的选题」' : '未启用本地存储，请及时导出'}</span>${btn('download', '导出笔记 ↓', 'linkbtn')}</footer></div>`
+    )}<footer><span id="saveState">${noteWarning() || (pendingNotes ? '正在保存…' : '输入后自动保存到「我的选题」')}</span>${btn('download', '导出笔记 ↓', 'linkbtn')}</footer></div>`
 }
 function showDetail() {
   const d = $('detail'),
@@ -701,7 +750,6 @@ $('detail').addEventListener('input', (e) => {
   store(id, k)
   top()
   highlight()
-  $('saveState').textContent = keep ? (hasnote(id) ? '草稿已在本机保存' : '未填写草稿') : '请离开前导出备份'
 })
 function go(v, id) {
   if (v === 'studio' && view === 'lab') {
@@ -780,7 +828,11 @@ document.addEventListener('click', (e) => {
         rem = starred(q)
       if (rem) pins = pins.filter((x) => x !== q)
       else pins.unshift(q)
-      store(q)
+      store(q).then((ok) => {
+        if (starred(q) === rem) return
+        if (!ok) return toast('仅保留在本页，请在离开前导出。')
+        toast(rem ? (hasnote(q) ? '已取消收藏，保留现有草稿' : '已取消收藏') : '已收藏到「我的选题」')
+      })
       top()
       if (view === 'shelf' && !hasnote(q) && rem) {
         closeDetail()
@@ -790,15 +842,6 @@ document.addEventListener('click', (e) => {
         b.classList.toggle('on', !rem)
         highlight()
       }
-      toast(
-        !keep
-          ? '仅保留在本页，请在离开前导出。'
-          : rem
-            ? hasnote(q)
-              ? '已取消收藏，保留现有草稿'
-              : '已取消收藏'
-            : '已收藏到「我的选题」',
-      )
       break
     }
     case 'pair': {
@@ -916,3 +959,5 @@ if (location.search === '?models') {
   history.replaceState(null, '', location.pathname + location.hash)
   modelSettings('')
 }
+
+document.body.inert = false

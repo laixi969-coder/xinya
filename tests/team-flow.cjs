@@ -115,6 +115,7 @@ async function testTeam(browser, width) {
   await p.click('#plan [data-lab=edit]')
   await p.fill('#edit-name', '护手滚棒协作二版')
   await p.click('[data-lab=edited]')
+  await p.waitForSelector('#modal', { state: 'hidden' })
   await nav('team')
   assert.match(await panel(), /成员 · 2/)
   assert.equal(await p.locator('.teamTask').count(), 0)

@@ -38,8 +38,7 @@ const artProviders = {
 const artConfigKey = 'category-room/image-prefs-v1',
   jobKey = 'category-room/image-job-v1',
   profilesArt = {}
-let chosenArt = 'atlas',
-  artBusy = null,
+let artBusy = null,
   artNote = '',
   atlasJob = '',
   jobOwner = '',
@@ -56,19 +55,28 @@ const freshAPI = (k) => ({
   when: '',
   verified: false,
 })
-for (let k in artProviders) profilesArt[k] = freshAPI(k)
-try {
-  const a = JSON.parse(localStorage.getItem(artConfigKey) || '{}')
-  if (a.provider && Object.hasOwn(artProviders, a.provider)) chosenArt = a.provider
-  for (const [k, v] of Object.entries(a.prefs || {})) {
-    if (!Object.hasOwn(artProviders, k) || !Array.isArray(v.ids)) continue
-    const m = profilesArt[k]
-    if (k === 'compat' && baseOK(v.base)) m.base = v.base
-    m.saved = v.saved === true
-    m.model = String(v.model || m.model)
-    m.ids = v.ids.map(String).slice(0, 1500)
-    m.when = String(v.when || '')
+const artPrefs = modelPreferences(artConfigKey, (data) => {
+  const prefs = {}
+  for (const k of Object.keys(artProviders)) {
+    const m = freshAPI(k),
+      v = data.prefs?.[k]
+    if (Array.isArray(v?.ids)) {
+      if (k === 'compat' && baseOK(v.base)) m.base = v.base
+      m.saved = v.saved === true
+      if (typeof v.model === 'string') m.model = v.model
+      m.ids = v.ids.slice(0, 1500).map(String)
+      m.when = String(v.when || '')
+    }
+    prefs[k] = cleanProfile(m)
   }
+  const provider =
+    typeof data.provider === 'string' && Object.hasOwn(artProviders, data.provider) ? data.provider : 'atlas'
+  return { provider, prefs }
+}, 'artPrefWarning')
+let chosenArt = artPrefs.initial.provider
+for (const [k, profile] of Object.entries(artPrefs.initial.prefs))
+  profilesArt[k] = { ...freshAPI(k), ...profile }
+try {
   const j = sessionStorage.getItem(jobKey)
   if (/^[\w-]{1,130}$/.test(j || '')) atlasJob = j
   else if (j) {
@@ -80,14 +88,10 @@ try {
     }
   }
 } catch {}
-function saveAPI() {
-  const prefs = {}
-  for (const [k, c] of Object.entries(profilesArt)) prefs[k] = cleanProfile(c)
-  try {
-    localStorage.setItem(artConfigKey, JSON.stringify({ provider: chosenArt, prefs }))
-  } catch {
-    toast('模型偏好仅保留在当前页面')
-  }
+function saveAPI(k, select = false) {
+  const changes = [['prefs', k, cleanProfile(profilesArt[k])]]
+  if (select) changes.push([null, 'provider', k])
+  return artPrefs.save(changes)
 }
 const hasArtKey = (k, conf) => !!(conf.saved || conf.key || sessionInfo.providers?.includes(k))
 const apiCall = (k, c, action, details = {}) =>
@@ -130,6 +134,7 @@ function artSettings(k = chosenArt) {
  <label>API Key<input id="artKey" type="password" maxlength="1024" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="${d.saved ? '已保存 · 输入可覆盖' : d.key ? '本页已填写，输入可替换' : sessionInfo.providers?.includes(k) ? '启动环境已配置，输入可覆盖' : '粘贴此平台的 API Key'}"></label>
  <div id="artVault">${vaultBar(d)}</div><small>请只使用信任的地址。保存或删除密钥立即生效。模型选择请点「应用设置」。</small>
  <div class="apiActions">${artButton('testAPI', '测试连接') + artButton('syncAPI', '同步最新模型') + artButton('clearKey', '清除本页密钥', 'linkbtn')}</div>
+ <small id="artPrefWarning" role="status">${artPrefs.warning()}</small>
  <div id="testState" role="status"></div><div id="syncState" role="status"></div>
  <div id="artModels"></div>
  <div class="apiActions">${artButton('applyAPI', '应用设置', 'primary')}${artButton('close', '取消')}<small>测试和同步不发起出图</small></div></div>`,
@@ -214,7 +219,7 @@ async function readAPI(test) {
         area.textContent = '未找到可用模型，保留已有列表。'
         return
       }
-      d.ids = res.models
+      d.ids = res.models.slice(0, 1500).map(String)
       d.when = new Date().toLocaleString('zh-CN', { hour12: false })
       if (!d.ids.includes(d.model) && d.ids.length) d.model = ''
       drawOptions()
@@ -609,11 +614,13 @@ document.addEventListener('click', (e) => {
     }
     $('artKey').value = ''
     chosenArt = d.provider
-    profilesArt[chosenArt] = { ...d }
-    saveAPI()
+    const applied = { ...d }
+    profilesArt[chosenArt] = applied
+    saveAPI(chosenArt, true).then((ok) => {
+      if (ok && profilesArt[chosenArt] === applied) toast('已应用接口设置')
+    })
     artNote = ''
     $('modal').close()
     renderStatus()
-    toast('已应用接口设置')
   }
 })

@@ -16,6 +16,10 @@ async function flow(browser, width) {
   p.on('pageerror', (e) => errors.push(e.message))
   p.setDefaultTimeout(5500)
   const click = (s) => p.locator(s).first().click()
+  const applyMix = async () => {
+    await click('[data-mix=apply]')
+    await p.waitForSelector('.mixReview')
+  }
   const read = (s) => p.locator(s).first().innerText()
   const kind = () => read('#kind option:checked')
   const fits = async () =>
@@ -55,7 +59,7 @@ async function flow(browser, width) {
   await click('[data-mix=mode][data-value=auto]')
   assert.match(await read('.mixGrid .mixOption'), /场景分区.*|按场景分区/)
   await click('.mixGrid .mixOption')
-  await click('[data-mix=apply]')
+  await applyMix()
   assert.match(await read('.planSteps'), /入口.*收银[\s\S]*办公室分享/)
   assert.match(await read('.cover'), /办公室分享/)
   await click('.mixReview details summary')
@@ -76,6 +80,7 @@ async function flow(browser, width) {
   assert.match(await p.inputValue('#packPrompt'), /俯视/)
   await png('平面动线图')
   await click('#studio [data-art=save]')
+  await p.waitForSelector('html:not([data-saving])')
   await click('[data-art=return]')
   await p.reload()
   await click('.labtitle [data-lab=archive]')
@@ -93,7 +98,7 @@ async function flow(browser, width) {
     assert.ok((await kind()).includes(object))
     await click('[data-mix=mode][data-value=mix]')
     await click('.choices .pick[aria-pressed=false]')
-    await click('[data-mix=apply]')
+    await applyMix()
     assert.doesNotMatch(await read('.planSteps'), /包装|货架|零食柜/)
     await click('.cover button')
     assert.equal(await p.inputValue('[data-pack=form]'), t)
@@ -180,7 +185,7 @@ async function flow(browser, width) {
     await enter(q)
     await click('[data-mix=mode][data-value=mix]')
     await click('.choices .pick[aria-pressed=false]')
-    await click('[data-mix=apply]')
+    await applyMix()
     await click('.cover button')
     assert.equal(await p.inputValue('[data-pack=form]'), t)
     assert.match(await p.inputValue('#packPrompt'), match)
@@ -215,7 +220,6 @@ async function flow(browser, width) {
 async function earlierPlan(browser) {
   const p = await browser.newPage({ offline: true })
   p.setDefaultTimeout(4000)
-  await p.goto(url)
   // Legacy automatic identification used the snack SKU. Keep its edited plan intact.
   const old = {
     uid: 'old_snack',
@@ -232,14 +236,15 @@ async function earlierPlan(browser) {
     },
     temp: { plan: '原稿请保留' },
   }
-  await p.evaluate((doc) => localStorage.setItem('category-room/ideas-v1', JSON.stringify([doc])), old)
-  await p.reload()
+  await p.addInitScript((doc) => localStorage.setItem('category-room/ideas-v1', JSON.stringify([doc])), old)
+  await p.goto(url)
   await p.click('.labtitle [data-lab=archive]')
   await p.click('.summary [data-lab=load]')
   assert.match(await p.innerText('.planSteps'), /原稿请保留/)
   await p.click('[data-lab=reclassify]')
   assert.match(await p.innerText('.planSteps'), /收银/)
   await p.click('#plan [data-lab=save]')
+  await p.locator('#plan [data-lab=save]').filter({ hasText: '更新方案' }).waitFor()
   await p.click('.labtitle [data-lab=archive]')
   assert.equal(await p.locator('.summary [data-lab=load]').count(), 2)
   await p.click('[data-lab=load][data-id=old_snack]')

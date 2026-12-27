@@ -286,21 +286,12 @@ function defineCategory(c, fields) {
   const rev = prior && sameCategory(prior, fields) ? prior.rev : (prior?.rev || 0) + 1
   return { mode: 'explore', definition: { ...fields, rev }, rounds: c?.rounds || [] }
 }
-function categoryCommit(next) {
+async function categoryCommit(next) {
   if (!validCategory(next)) return '请检查品类定义和本轮数据。'
-  const previous = temp.category
-  const saved = projects
-  const uid = active
-  temp.category = next
-  if (savePlan()) {
+  if (await savePlan({ draft: { ...temp, category: next } })) {
     if ($('modal').open) $('modal').close()
     return ''
   }
-  if (previous) temp.category = previous
-  else delete temp.category
-  projects = saved
-  active = uid
-  drawPlan()
   return '保存失败，已恢复前一版。请检查浏览器存储或其他页面的修改。'
 }
 function categoryForm(title, html, submitLabel, submit) {
@@ -313,11 +304,11 @@ function categoryForm(title, html, submitLabel, submit) {
     <div class="rdActions"><button type="submit" class="primary">${submitLabel}</button>${categoryButton('cancel', '取消')}</div></form>`,
   )
   const form = $('categoryForm')
-  form.onsubmit = (e) => {
+  form.onsubmit = async (e) => {
     e.preventDefault()
     const data = Object.fromEntries([...new FormData(form)].map(([key, val]) => [key, val.trim()]))
     const error =
-      context !== temp || current !== temp.category ? '方案已变化，请关闭并重新打开。' : submit(data)
+      context !== temp || current !== temp.category ? '方案已变化，请关闭并重新打开。' : await submit(data)
     if (error) {
       $('categoryError').textContent = error
       $('categoryError').hidden = false
@@ -412,7 +403,7 @@ function categoryRoundForm(c, kind, index) {
     topic.onchange()
   }
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const button = e.target.closest('button[data-cat]')
   if (!button || button.disabled) return
   const { cat, index } = button.dataset
@@ -420,7 +411,7 @@ document.addEventListener('click', (e) => {
   if (cat === 'cancel') return $('modal').close()
   if (cat === 'define') return categoryDefinitionForm()
   if (cat === 'keep') {
-    const error = categoryCommit({ mode: 'keep', definition: c?.definition || null, rounds: c?.rounds || [] })
+    const error = await categoryCommit({ mode: 'keep', definition: c?.definition || null, rounds: c?.rounds || [] })
     if (error) toast(error)
     return
   }

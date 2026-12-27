@@ -87,6 +87,7 @@ async function flow(browser, width) {
   await submit()
   assert.match(await page(), /预算可覆盖/)
   await click('choose')
+  await p.locator('#rdPanel').filter({ hasText: '资金有缺口' }).waitFor()
   assert.match(await page(), /资金有缺口/)
   await click('editScenario')
   await fill({ budget: 24000 })

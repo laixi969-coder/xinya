@@ -5,56 +5,48 @@ const fs = require('node:fs')
 
 const source = (...names) =>
   names.map((n) => fs.readFileSync('src/ui/' + n + '.js', 'utf8')).join('\n;\n')
-function storage(rows) {
-  let data = JSON.stringify(rows)
-  return {
-    getItem: () => data,
-    setItem(key, value) {
-      if (this.full) throw Error('容量不足')
-      data = value
-    },
-  }
+const memoryStorage = require('./memory-storage.cjs')
+function fixture(rows) {
+  const { data, open } = memoryStorage()
+  data.set('records', JSON.stringify(rows))
+  return { open: () => open('records'), saved: () => JSON.parse(data.get('records')) }
 }
-const shelfFactory = (localStorage) =>
-  vm.runInNewContext(source('storage') + '\n;() => recordStore("records", x => x)', { localStorage })
 
-test('保存其他记录时不能把未刷新的编辑页当成已读取最新版本', () => {
+test('保存其他记录时不能把未刷新的编辑页当成已读取最新版本', async () => {
   const a = { uid: 'a', value: '旧版' }
   const b = { uid: 'b' }
   for (const latest of [[{ ...a, value: '新版' }, b], [b]]) {
-    const localStorage = storage([a, b])
-    const open = shelfFactory(localStorage)
+    const { open, saved } = fixture([a, b])
     const first = open()
     const second = open()
-    second.save(latest)
+    await second.save(latest)
     // The open editor still holds A while the archive attempts to delete B.
-    assert.match(first.save([a], a.uid).error, /另一页面/)
-    assert.match(first.save([{ ...a, value: '旧页改动' }, b], a.uid).error, /另一页面/)
-    assert.deepEqual(JSON.parse(localStorage.getItem()), latest)
+    assert.match((await first.save([a], a.uid)).error, /另一页面/)
+    assert.match((await first.save([{ ...a, value: '旧页改动' }, b], a.uid)).error, /另一页面/)
+    assert.deepEqual(saved(), latest)
     // After switching to B, independent work and an intentional delete still succeed.
-    const result = first.save([{ ...b, value: '独立编辑' }, a], b.uid)
+    const result = await first.save([{ ...b, value: '独立编辑' }, a], b.uid)
     assert.equal(result.rows[0].value, '独立编辑')
-    assert(!first.save(result.rows.slice(1), b.uid).error)
-    assert.deepEqual(JSON.parse(localStorage.getItem()), latest.filter((x) => x.uid !== b.uid))
+    assert(!(await first.save(result.rows.slice(1), b.uid)).error)
+    assert.deepEqual(saved(), latest.filter((x) => x.uid !== b.uid))
   }
 })
 
-test('拒绝把重复编号写入存储，原数据仍可打开并继续编辑', () => {
+test('拒绝把重复编号写入存储，原数据仍可打开并继续编辑', async () => {
   const a = { uid: 'a' }
-  const localStorage = storage([a])
-  const shelf = shelfFactory(localStorage)()
-  assert.ok(shelf.save([a, a]).error)
-  assert.deepEqual(JSON.parse(localStorage.getItem()), [a])
-  assert.ok(shelf.save([{ ...a, value: '编辑' }]).rows)
+  const { open, saved } = fixture([a])
+  const shelf = open()
+  assert.ok((await shelf.save([a, a])).error)
+  assert.deepEqual(saved(), [a])
+  assert.ok((await shelf.save([{ ...a, value: '编辑' }])).rows)
 })
 
-test('合并其他页面的独立修改后，打开的研究继续接收分析结果', () => {
-  const localStorage = storage([{ uid: 'a' }, { uid: 'b' }])
-  const open = shelfFactory(localStorage)
+test('合并其他页面的独立修改后，打开的研究继续接收分析结果', async () => {
+  const { open } = fixture([{ uid: 'a' }, { uid: 'b' }])
   const first = open()
   const study = first.rows[0]
-  open().save([{ uid: 'b', value: '新版' }, study])
-  const result = first.save([...first.rows, { uid: 'c' }], study.uid)
+  await open().save([{ uid: 'b', value: '新版' }, study])
+  const result = await first.save([...first.rows, { uid: 'c' }], study.uid)
   // A pending analysis only updates the original study if it is still in the bank.
   if (result.rows.includes(study)) study.analysis = '已完成'
   assert.deepEqual(Array.from(result.rows, (x) => x.uid), ['c', 'b', 'a'])
@@ -63,12 +55,14 @@ test('合并其他页面的独立修改后，打开的研究继续接收分析�
 })
 
 function historyFixture() {
-  const localStorage = storage([])
+  const { data, api } = memoryStorage()
   const dom = { modal: { open: true }, historyMsg: {} }
   const code = source('storage', 'sales', 'req-core', 'req-files', 'req-view')
-  const open = vm.runInNewContext(code + '\n;historyR', {
+  const open = vm.runInNewContext(code + '\n;const projectShelf = recordStore("plans", x => x); historyR', {
     document: { querySelector() {}, addEventListener() {} },
-    localStorage,
+    ...api,
+    active: '',
+    projects: [],
     $: (id) => dom[id],
     modal(title, html) {
       if (dom.restoreFile) dom.restoreFile.isConnected = false
@@ -94,17 +88,20 @@ function historyFixture() {
     target.files = [{ size: 100, text }]
     return target.onchange({ target })
   }
-  return { localStorage, dom, restore, saved: () => JSON.parse(localStorage.getItem()).map((r) => r.uid) }
+  return {
+    data, dom, restore,
+    saved: () => JSON.parse(data.get('category-room/req-1') ?? '[]').map((r) => r.uid),
+  }
 }
 
 test('研究备份写入失败不显示虚假记录，释放容量后可以重新导入同一备份', async () => {
-  const { localStorage, dom, restore, saved } = historyFixture()
-  localStorage.full = true
+  const { data, dom, restore, saved } = historyFixture()
+  data.full = true
   await restore('study1')
   assert.deepEqual(saved(), [])
   assert.doesNotMatch(dom.html, /study1/)
   assert.match(dom.historyMsg.textContent, /没有导入/)
-  localStorage.full = false
+  data.full = false
   await restore('study1')
   assert.deepEqual(saved(), ['study1'])
   assert.match(dom.historyMsg.textContent, /导入 1/)

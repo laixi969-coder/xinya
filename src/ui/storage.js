@@ -1,9 +1,9 @@
 // Compare the records we edited with the last data actually read. A stale
 // tab can add another record but must not undo a change or deletion elsewhere.
 function recordStore(key, parse) {
-  let snapshot = new Map(),
-    rawAtLoad = null,
-    damaged = false
+  let snapshot = new Map()
+  let source = startupData.get(key) ?? undefined
+  let damaged = false
   function decode(raw) {
     const input = JSON.parse(raw ?? '[]')
     if (!Array.isArray(input)) throw Error('记录格式无效')
@@ -32,50 +32,80 @@ function recordStore(key, parse) {
   }
   let rows = []
   try {
-    rawAtLoad = localStorage.getItem(key)
-    rows = decode(rawAtLoad)
+    rows = decode(source)
     snapshot = index(rows)
   } catch {
     damaged = true
   }
-  function save(next, editing) {
-    try {
-      if (damaged) return { error: '原记录有损坏，已阻止覆盖。请先导出备份。' }
-      const raw = localStorage.getItem(key)
-      let merged = next
-      if (raw !== rawAtLoad) {
+  function stage(rows, state, raw, changed) {
+    const payload = changed ? JSON.stringify(rows) : undefined
+    return {
+      rows,
+      payload,
+      accept() {
+        source = payload ?? raw
+        snapshot = state
+      },
+    }
+  }
+  function edit(next, editing, write = true) {
+    // Capture the baseline before queuing. An earlier save in this tab may
+    // finish while this command is waiting for its transaction.
+    const base = snapshot, original = source
+    return {
+      key,
+      prepare(raw) {
+        if (damaged && !write && !editing) return { rows: next }
+        if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
+        // An unchanged companion document needs no parsing or serialization.
+        if (raw === original) {
+          if (!write) return { rows: next }
+          return stage(next, index(next), raw, true)
+        }
         const current = decode(raw)
-        if (damaged) return { error: '检测到损坏的记录，未覆盖原数据。' }
+        if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
         const mine = index(next),
           theirs = index(current),
           changed = new Set()
-        for (const id of new Set([...snapshot.keys(), ...mine.keys()])) {
-          // An open editor holds its own copy. Merging another row must not
-          // advance that editor's baseline past an unseen edit or deletion.
-          const dirty = snapshot.get(id) !== mine.get(id)
+        for (const id of new Set([...base.keys(), ...mine.keys()])) {
+          const dirty = base.get(id) !== mine.get(id)
+          if (dirty && !write) throw Error('本页有未保存的记录，请先导出备份。')
           if (!dirty && id !== editing) continue
-          if (theirs.get(id) !== snapshot.get(id) && theirs.get(id) !== mine.get(id))
-            return { error: '另一页面已更改此记录。请先导出当前版本，刷新后再对照。' }
+          if (theirs.get(id) !== base.get(id) && theirs.get(id) !== mine.get(id))
+            throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
           if (dirty) changed.add(id)
         }
-        // Keep references held by open forms and pending analyses when both
-        // tabs agree on a row. For other rows preserve the latest saved order.
+        // Preserve references held by open forms and pending analyses only
+        // when the stored record still matches what the editor has seen.
         const local = new Map(next.map((x) => [x.uid, x]))
-        merged = next.filter((x) => changed.has(x.uid))
+        const merged = next.filter((x) => changed.has(x.uid))
         for (const row of current) {
           if (changed.has(row.uid)) continue
           merged.push(mine.get(row.uid) === theirs.get(row.uid) ? local.get(row.uid) : row)
         }
-      }
-      const state = index(merged),
-        payload = JSON.stringify(merged)
-      localStorage.setItem(key, payload)
-      rawAtLoad = payload
-      snapshot = state
-      return { rows: merged }
-    } catch {
-      return { error: '无法写入浏览器存储，请先导出备份。' }
+        return stage(merged, index(merged), raw, changed.size > 0)
+      },
     }
   }
-  return { rows, save, damaged }
+  return { rows, edit, damaged }
+}
+
+async function saveRecords(edits, validate) {
+  let staged
+  try {
+    await writeData(edits.map((edit) => edit.key), (raw) => {
+      const writes = new Map()
+      staged = edits.map((edit) => {
+        const result = edit.prepare(raw.get(edit.key))
+        if (result.payload !== undefined) writes.set(edit.key, result.payload)
+        return result
+      })
+      validate?.(...staged.map((result) => result.rows))
+      return writes
+    })
+  } catch (e) {
+    return { error: e.name === 'Error' && e.message ? e.message : '无法写入浏览器存储，请先导出备份。' }
+  }
+  for (const result of staged) result.accept?.()
+  return { rows: staged.map((result) => result.rows) }
 }

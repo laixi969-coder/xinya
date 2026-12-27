@@ -119,10 +119,11 @@ function readExperiment() {
     ? { ok: false, text: '请检查输入，金额精确到分，人数为非负整数。' }
     : { ...experimentStats(v), v }
 }
-function applyExperiment() {
+async function applyExperiment() {
   const r = readExperiment()
   if (!r.ok) return
   const review = linkName(temp)
+  let next
   if (review) {
     // Never replace accounting data or a user-classified observation with sample economics.
     const prev = experimentStats(temp.experiment).text
@@ -145,12 +146,17 @@ function applyExperiment() {
       changes.cost = { ...review.cost }
       columns.forEach((k, i) => (changes.cost[k] = r.v[i + 4]))
     }
-    if (study !== review) selectStudy(review)
-    if (!storeR(changes)) return ($('numbers').textContent = studyWarning)
+    next = revisedStudy(review, changes)
+    if (!next) return ($('numbers').textContent = studyWarning)
+  }
+  const draft = { ...temp, experiment: r.v }
+  if (r.text && r.v[0] && (!draft.verdict || draft.verdict === '尚未实测')) draft.verdict = '正在验证'
+  if (!(await savePlan({ research: next && withStudy(next), draft })))
+    return ($('numbers').textContent = '小试未保存。' + studyWarning)
+  if (next) {
+    if (study === review) study = next
+    else selectStudy(next)
     if (inResearch()) renderR()
   }
-  temp.experiment = r.v
-  if (r.text && r.v[0] && (!temp.verdict || temp.verdict === '尚未实测')) temp.verdict = '正在验证'
-  if (savePlan()) $('modal').close()
-  else $('numbers').textContent = (review ? '研究已更新，' : '') + '方案未保存。请检查存储空间或其他页面的修改后重试。'
+  $('modal').close()
 }

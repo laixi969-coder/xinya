@@ -28,6 +28,7 @@ async function check(browser, width) {
     for (const [key, value] of Object.entries(fields)) await page.fill('#assetForm [name=' + key + ']', value)
     assert(await page.locator('#modal').evaluate((m) => m.scrollWidth <= m.clientWidth))
     await click('#assetForm [type=submit]')
+    await page.waitForSelector('html:not([data-saving])')
     if (await page.isVisible('#assetForm .rdError')) assert.fail(await page.innerText('#assetForm .rdError'))
     assert(!(await page.isVisible('#assetForm')))
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

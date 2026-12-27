@@ -2,6 +2,7 @@
 const { chromium } = require('playwright-core')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
+const browserStorage = require('./browser-storage.cjs')
 const html = fs
   .readFileSync('dist/新芽 xinya.html', 'utf8')
   .replace('<head>', '<head><meta name="room-session" content="fixture">')
@@ -242,9 +243,11 @@ async function testArt(browser, width) {
   await confirm('openai', next, custom)
   assert.match(await page.innerText('#shotFoot'), /质感参考/)
   await art('save')
-  const persisted = await page.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
-  assert.ok(persisted.includes(custom))
-  assert.doesNotMatch(persisted, /private-source|附图仅供|data:image\/jpeg/)
+  await page.locator('#toast.show').filter({ hasText: '已保存到「我的方案」' }).waitFor()
+  const storage = await browserStorage(page)
+  const persisted = JSON.stringify(storage)
+  assert.ok(storage.documents['category-room/ideas-v1'].includes(custom))
+  assert.doesNotMatch(persisted, /test-fixture|private-source|附图仅供|data:image\/jpeg/)
   assert.ok(!persisted.includes(next.slice(50, 200)))
 
   if (width > 600) {

@@ -127,7 +127,7 @@ test('拒绝不真实或重复的输入，允许真实零选择', () => {
     assert.equal(lib.validCategory(x), false)
 })
 
-test('呈现原话时转义 HTML，保存失败不改变方案、历史和交易记录', () => {
+test('呈现原话时转义 HTML，保存失败不改变方案、历史和交易记录', async () => {
   const category = withRounds({ ...research, observation: '<img src=x>' })
   assert.doesNotMatch(lib.categoryPanel({ category }), /<img/)
   const plan = { category, sales: [{ id: 'existing' }] }
@@ -136,14 +136,14 @@ test('呈现原话时转义 HTML，保存失败不改变方案、历史和交易
     temp: plan,
     projects: archive,
     active: 'old',
-    savePlan() {
-      context.projects = []
-      context.active = 'failed'
+    async savePlan({ draft }) {
+      assert.equal(draft.category.mode, 'keep')
+      assert.equal(plan.category, category)
       return false
     },
     drawPlan() {},
   })
-  assert.match(vm.runInNewContext('categoryCommit({mode:"keep",definition:null,rounds:[]})', context), /失败/)
+  assert.match(await vm.runInNewContext('categoryCommit({mode:"keep",definition:null,rounds:[]})', context), /失败/)
   assert.equal(context.projects, archive)
   assert.equal(context.active, 'old')
   assert.deepEqual(plan, { category, sales: [{ id: 'existing' }] })

@@ -61,12 +61,12 @@ function setupR() {
   const f = $('setupR')
   // Product identity and design belong to the plan. Changing them creates a new version.
   for (const key of ['q', 'title', 'plan', 'task']) f.elements[key].readOnly = true
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault()
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
-    if (!storeR(changes)) return (f.querySelector('.rdError').textContent = studyWarning)
+    if (!(await storeR(changes))) return (f.querySelector('.rdError').textContent = studyWarning)
     $('modal').close()
     openStudy()
   }
@@ -123,7 +123,7 @@ function recordForm(id = '', source) {
   hint()
   f.elements.text.required = true
   f.elements.url.maxLength = 2400
-  f.onsubmit = (e) => {
+  f.onsubmit = async (e) => {
     e.preventDefault()
     const raw = Object.fromEntries(new FormData(f))
     for (const k of ['via', 'text', 'limit', 'when', 'url']) {
@@ -153,7 +153,7 @@ function recordForm(id = '', source) {
     const draft = evidenceDraft(study)
     if (existing) draft.ev[draft.ev.indexOf(existing)] = { ...existing, ...add }
     else entry(draft, add)
-    if (!storeR(draft)) return ($('eHint').textContent = studyWarning)
+    if (!(await storeR(draft))) return ($('eHint').textContent = studyWarning)
     $('modal').close()
     renderR()
   }
@@ -385,7 +385,7 @@ async function doAI() {
       },
       150000,
     )
-    storeAnalysis(r, rev, 'ai', { ...res, axis: pivot.id })
+    await storeAnalysis(r, rev, 'ai', { ...res, axis: pivot.id })
     aiNew = true
   } catch (e) {
     if (study?.uid === id) aiError = tellError(e)

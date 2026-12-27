@@ -23,14 +23,20 @@ const saleOrigins = {
 const saleSources = { source: '客源', channel: '渠道', proof: '凭据索引' }
 const saleKey = (s) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase()
 // Existing ledgers remain readable so the user can resolve ambiguous references.
-const saleReferenceKey = (s) => saleKey(s).replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu, '')
-function saleReferenceIssue(rows) {
-  const proofs = new Set()
+const saleReferenceKey = (s = '') => saleKey(s.replace(/[\s\p{Default_Ignorable_Code_Point}\p{Cc}\p{Cf}]/gu, ''))
+function saleProofCounts(rows) {
+  const counts = new Map()
+  for (const b of rows) {
+    const key = saleReferenceKey(b.proof)
+    counts.set(key, (counts.get(key) || 0) + 1)
+  }
+  return counts
+}
+function saleReferenceIssue(rows, counts = saleProofCounts(rows)) {
   for (const b of rows) {
     const proof = saleReferenceKey(b.proof)
     if (!proof || !saleReferenceKey(b.source)) return '请填写可辨认的客源和凭据索引。'
-    if (proofs.has(proof)) return '凭据索引重复，请核对订单范围和不可见字符。'
-    proofs.add(proof)
+    if (counts.get(proof) > 1) return '凭据索引重复，请核对订单范围和不可见字符。'
   }
   return ''
 }
@@ -152,6 +158,7 @@ function saleTotals(rows) {
 // cohorts have distinct dates, voucher references and a confirmed lack of overlap.
 function salesGroups(r) {
   const groups = new Map()
+  const proofCounts = r?.proofCounts || saleProofCounts(r?.batches || [])
   for (const b of r?.batches || []) {
     if (b.bias !== 'regular') continue
     const k = b.sampleId + '/' + b.price
@@ -164,7 +171,7 @@ function salesGroups(r) {
       end = dates.at(-1)
     const period = start === end ? start : start + ' 至 ' + end
     const delivered = rows.filter((b) => b.independent && b.delivered > b.refunded)
-    const independent = saleReferenceIssue(delivered)
+    const independent = saleReferenceIssue(delivered, proofCounts)
       ? 0
       : new Set(delivered.map((b) => b.date + '/' + saleReferenceKey(b.source))).size
     const total = saleTotals(rows)
@@ -240,7 +247,8 @@ function scopedSales(r, t, type) {
   const saleRestriction = stages.includes(sample.stage)
     ? ''
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
-  return { ...r, batches, saleRestriction }
+  // A proof must be unique across the original ledger, including archived samples.
+  return { ...r, batches, saleRestriction, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
 }
 
 function salesEvidence(r) {
@@ -257,7 +265,7 @@ function salesEvidence(r) {
       : !groups.length
         ? '只有特殊样本，需补正常价交付。'
         : !groups.some((g) => g.independent >= 2)
-          ? saleReferenceIssue(rows) || '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
+          ? saleReferenceIssue(rows, r.proofCounts) || '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
           : !groups.some((g) => g.repeatable)
             ? '请复核独立客源、未交付、全退或未获正结余的批次。'
             : !complete
@@ -483,9 +491,8 @@ function saleDraft(r, group) {
     actual: false,
   }
 }
-function saveSales(changes, message) {
-  if (!ensureStudy()) return
-  if (!storeR(changes)) {
+async function saveSales(changes, message) {
+  if (!(await ensureStudy(changes))) {
     const alert = $('mcontent').querySelector('.rdError')
     if (alert) alert.textContent = studyWarning
     return

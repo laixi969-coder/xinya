@@ -25,6 +25,7 @@ import sys
 import tempfile
 import threading
 import time
+import unicodedata
 from datetime import datetime, timezone
 from decimal import Decimal
 from email.utils import parsedate_to_datetime
@@ -1369,17 +1370,51 @@ def explore_call(d):
     }
 
 
+MARKET_REF = re.compile(r"(?<![A-Z])(E\d+)")
+
+
+def market_text(text):
+    # Keep a Chinese pause distinct from a thousands separator.
+    return unicodedata.normalize("NFKC", text.replace("，", "、")).upper()
+
+
 def market_values(text):
-    # Compare complete quantities. A price of 199元 does not support 99元.
+    # Keep scale and currency separate: 5万美元 and 5万日元 are different prices.
     return {
-        (Decimal(number.replace(",", "")), unit.replace("％", "%") or symbol)
-        for symbol, number, unit in re.findall(
-            r"([¥￥$₩€])?\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*"
-            r"([%％]|万元|亿元|元|亿|万|美元|日元|韩元|欧元|港币|円|원|USD|JPY)?",
+        (Decimal(number.replace(",", "")), scale, prefix + unit)
+        for prefix, number, scale, unit in re.findall(
+            r"([¥$₩€]|USD|JPY)?\s*([+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+))\s*"
+            r"([亿万])?\s*(%|元|美元|日元|韩元|欧元|港币|円|원|USD|JPY)?",
             text,
         )
-        if symbol or unit
+        if prefix or scale or unit
     }
+
+
+def market_supported(text, values):
+    text = market_text(text)
+    cited = set(MARKET_REF.findall(text))
+    if cited - values.keys():
+        return False
+    available = set().union(*(values[e] for e in cited or values))
+    for sentence in re.split(r"[。;!?\n]", text):
+        parts = MARKET_REF.split(sentence)
+        refs = parts[1::2]
+        amounts = [market_values(chunk) for chunk in parts[::2]]
+        if not refs:
+            if amounts[0] - available:
+                return False
+            continue
+        # Citations may precede each price (E1 10元，E2 20元) or follow it.
+        # With ambiguous placement, require agreement from both neighbours.
+        if amounts[0] - values[refs[0]] or amounts[-1] - values[refs[-1]]:
+            return False
+        for i, prices in enumerate(amounts[1:-1]):
+            if (amounts[-1] or not amounts[0]) and prices - values[refs[i]]:
+                return False
+            if (amounts[0] or not amounts[-1]) and prices - values[refs[i + 1]]:
+                return False
+    return True
 
 
 def extra_call(d, market):
@@ -1508,16 +1543,17 @@ def extra_call(d, market):
             fail("模型重复了同一改动，请换一个方向或模型。")
         texts[2] += "".join(f"\n{code} · {step}" for code, step in zip(changes, steps))
     if market:
-        values = {eid: market_values(ctx[eid][0]) | market_values(ctx[eid][1]) for eid in used}
+        values = {
+            eid: market_values(market_text(ctx[eid][0])) | market_values(market_text(ctx[eid][1]))
+            for eid in used
+        }
         for i, t in enumerate(texts):
-            cited = re.findall(r"E\d+", t)
             if (
-                any(e not in used for e in cited)
+                not market_supported(t, values)
                 or re.search(
                     "率.{0,6}(?:低|高|上升|下降|达到|超过|增加|减少|提升|降低|增长|下滑)|大多数|占比.{0,3}[高低]|(?:热销|供不应求|销量激增|广受欢迎|普遍认为)",
                     t,
                 )
-                or market_values(t) - set().union(*(values[e] for e in cited or used))
             ):
                 texts[i] = (
                     "此项推测超出了摘录支持的范围，已隐藏。请补充同一时期、同一渠道的样本总数和实际选择记录。"

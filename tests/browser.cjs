@@ -13,7 +13,10 @@ const executablePath =
     ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
     : '/usr/bin/google-chrome')
 const actions = (page) => {
-  const click = (s) => page.locator(s).first().click()
+  const click = async (s) => {
+    await page.locator(s).first().click()
+    await page.locator('html:not([data-saving])').waitFor({ state: 'attached' })
+  }
   const product = async (q) => {
     await page.fill('#idea', q)
     await page.press('#idea', 'Enter')
@@ -458,6 +461,7 @@ async function testNewProducts(browser, errors, width) {
   const count = (tag) => data.filter((x) => x.tag === tag).length
   const ids = () => p.locator('#results .listrow').evaluateAll((rows) => rows.map((r) => r.dataset.open))
   await p.goto(pathToFileURL(file).href + '#hot')
+  await p.waitForSelector('body:not([inert])')
   assert.equal((await p.textContent('[data-page=hot]')).trim(), '五年新品 ' + data.length)
   assert.match(await p.innerText('#title'), /近五年热门新品/)
   assert.equal(await p.innerText('#tagline'), '2022—2026 · ' + markets + ' 个市场')

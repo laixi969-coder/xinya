@@ -14,12 +14,8 @@ function projectBranch(t, uid) {
 function hasProjectWork(t) {
   return !!(t.gates || t.supply || t.landscape || t.technology || t.team || t.assets)
 }
-function commitRD(patch, message) {
-  const before = { temp, active }
-  temp = { ...temp, ...patch }
-  if (!savePlan(message)) {
-    ;({ temp, active } = before)
-    drawPlan()
+async function commitRD(patch, message) {
+  if (!(await savePlan({ message, draft: { ...temp, ...patch } }))) {
     const warn = $('mcontent')?.querySelector('.rdError')
     if (warn) warn.textContent = '未保存。请检查表单、浏览器空间或另一页面对本方案的修改。'
     return false

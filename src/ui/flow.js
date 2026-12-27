@@ -59,23 +59,20 @@ function planLink() {
      : '<small>新版待验证</small>'
  }</section>`
 }
-function ensureStudy() {
-  const r = linkName(temp)
-  if (!r) {
-    selectStudy(fromPlan(demo && choice === '10A'), true)
-    if (!rStored) return null
-    temp.review = study.uid
-    if (!savePlan()) {
-      delete temp.review
-      drawPlan()
-      return null
-    }
-  } else if (study !== r) selectStudy(r)
-  return study
+async function ensureStudy(changes) {
+  const existing = linkName(temp)
+  if (existing) {
+    if (study !== existing) selectStudy(existing)
+    return !changes || storeR(changes)
+  }
+  const next = revisedStudy(fromPlan(demo && choice === '10A'), changes || {})
+  if (!next || !(await savePlan({ research: withStudy(next), draft: { ...temp, review: next.uid } }))) return false
+  selectStudy(next)
+  return true
 }
-function jumpStudy(tab = 'records') {
+async function jumpStudy(tab = 'records') {
   if ($('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
-  if (!ensureStudy()) return
+  if (!(await ensureStudy())) return
   rTab = tab
   openStudy()
   renderExplorer()
@@ -87,7 +84,7 @@ function closeResearch() {
   drawPlan()
   $(rdView === 'design' ? 'explorer' : 'rdNav').scrollIntoView({ block: 'start' })
 }
-function resumeStudy(r) {
+async function resumeStudy(r) {
   if (!r) return
   if (r.uid === temp.review) {
     $('idea').value = brief.q
@@ -114,9 +111,14 @@ function resumeStudy(r) {
   }
   demo = false
   labStart()
-  selectStudy(r, !rBank.includes(r))
-  if (!active && rStored) savePlan()
-  jumpStudy()
+  if (!active) {
+    if (!rBank.includes(r)) {
+      r = revisedStudy(r, {})
+      if (!r || !(await savePlan({ research: withStudy(r) }))) return
+    } else if (!(await savePlan())) return
+  }
+  selectStudy(r)
+  return jumpStudy()
 }
 // Pick the first applicable constraint. For each constraint try one changed
 // mechanism, never the method being compared against.
@@ -152,7 +154,7 @@ function nextDirection(r, d, previous) {
   if (j.against) return pick(['05C', '03C'], '前版出现弃用')
   return pick([pivotFor(r).id, ...choose(d).ids], '备选设计')
 }
-function iterate(ai = false) {
+async function iterate(ai = false) {
   const r = linkName(temp)
   if (!r) return
   const a = r.ai
@@ -193,8 +195,7 @@ function iterate(ai = false) {
       ideaModel: a.model,
     })
   if (!rStored) return toast(studyWarning || '请先备份未保存的依据')
-  savePlan()
-  if (!storageOK) return
+  if (!(await savePlan())) return
   Object.assign(edit, projectBranch(temp, active))
   d.from = id
   brief = d

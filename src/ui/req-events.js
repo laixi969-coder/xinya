@@ -1,4 +1,6 @@
-function saveCosts(form) {
+async function saveCosts(form) {
+  while (workspacePending) await workspacePending
+  if (!form.isConnected) return
   const { period, book, actual, ...values } = Object.fromEntries(new FormData(form))
   for (const name of Object.keys(values)) {
     const field = form.elements[name]
@@ -11,14 +13,15 @@ function saveCosts(form) {
     (study.book || '') !== book.trim() ||
     !!study.actual !== !!actual
   if (!changed) return
-  if (storeR({ cost: values, period: period.trim(), book: book.trim(), actual: !!actual })) rReport()
+  const saved = await storeR({ cost: values, period: period.trim(), book: book.trim(), actual: !!actual }, true)
+  if (saved && !queuedClick) rReport()
 }
 
-document.addEventListener('submit', (e) => {
+document.addEventListener('submit', async (e) => {
   const f = e.target
   if (f.id === 'rNumbers') {
     e.preventDefault()
-    saveCosts(f)
+    await saveCosts(f)
     toast(rStored ? '测算已更新' : studyWarning)
     if (small.matches) $('rDoc').scrollIntoView()
   }
@@ -27,12 +30,16 @@ document.addEventListener('submit', (e) => {
     queryMarket($('sTerm').value, $('sCountry').value, $('sMode').value)
   }
 })
-document.addEventListener('change', (e) => {
+document.addEventListener('change', async (e) => {
   const target = e.target,
     { use, excerpt } = target.dataset
-  if (target.form?.id === 'rNumbers') saveCosts(target.form)
+  if (target.form?.id === 'rNumbers') return saveCosts(target.form)
+  if (use || target.id === 'rPivot') {
+    while (workspacePending) await workspacePending
+    if (!target.isConnected) return
+  }
   if (target.id === 'rPivot') {
-    if (!storeR({ pivot: target.value })) return renderR()
+    if (!(await storeR({ pivot: target.value }, true))) return renderR()
     rReport()
     $('rPivot').focus({ preventScroll: true })
   }
@@ -43,7 +50,7 @@ document.addEventListener('change', (e) => {
       return
     }
     const ev = study.ev.map((a) => a.id === use ? { ...a, include: target.checked } : a)
-    if (!storeR({ ev })) {
+    if (!(await storeR({ ev }, true))) {
       target.checked = !target.checked
       return
     }
@@ -64,7 +71,7 @@ $('modal').addEventListener('close', () => {
     $('mcontent').innerHTML = ''
   }
 })
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const button = e.target.closest('[data-r]')
   if (!button || button.disabled) return
   const { r: op, rkey: key } = button.dataset
@@ -104,7 +111,7 @@ document.addEventListener('click', (e) => {
       button.dataset.r = 'del'
       break
     case 'del':
-      if (!storeR({ ev: study.ev.filter((a) => a.id !== key) })) {
+      if (!(await storeR({ ev: study.ev.filter((a) => a.id !== key) }))) {
         $('eHint').textContent = studyWarning
         return
       }
@@ -121,7 +128,7 @@ document.addEventListener('click', (e) => {
       applyFile()
       break
     case 'showEvidence':
-      jumpStudy()
+      await jumpStudy()
       $('rec-' + key)?.scrollIntoView({ block: 'center' })
       break
     case 'cite':
@@ -140,7 +147,7 @@ document.addEventListener('click', (e) => {
       if (duplicate(lead)) return
       const draft = evidenceDraft(study)
       entry(draft, lead)
-      if (!storeR(draft)) return
+      if (!(await storeR(draft))) return
       button.textContent = '已收录'
       document.querySelector('[data-r=tab][data-rkey=records]').textContent = '证据 ' + study.ev.length
       rReport()
@@ -180,7 +187,14 @@ document.addEventListener('click', (e) => {
       button.dataset.r = 'dropOK'
       break
     case 'dropOK': {
-      if (!writeResearch(rBank.filter((x) => x.uid !== key))) {
+      const plans = projects.map((p) => {
+        if (p.temp.review !== key) return p
+        const draft = { ...p.temp }
+        delete draft.review
+        return { ...p, temp: draft }
+      })
+      const research = rBank.filter((x) => x.uid !== key)
+      if (!(await saveWorkspace({ plans, research, removing: key }))) {
         $('historyMsg').textContent = studyWarning
         break
       }
@@ -189,7 +203,6 @@ document.addEventListener('click', (e) => {
       if (temp.review === key) {
         delete temp.review
         closeResearch()
-        if (active) savePlan()
       } else drawPlan()
       historyR()
       break
@@ -228,3 +241,27 @@ document.addEventListener('click', (e) => {
       break
   }
 })
+
+// A cost field can start an autosave on blur, between pointerdown and click.
+// Hold the first action until the write succeeds. Never repeat an explicit
+// submission or dispatch against a replacement form.
+let queuedClick
+for (const type of ['click', 'submit', 'cancel']) {
+  document.addEventListener(type, async (event) => {
+    if (!workspacePending) return
+    const button = event.target.closest('button, a')
+    if (type === 'click' && !button) return
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (type !== 'click' || queuedClick || document.documentElement.dataset.saving !== 'auto') return
+    queuedClick = button
+    try {
+      while (workspacePending) {
+        if ((await workspacePending).error) return
+      }
+      if (button.isConnected) button.click()
+    } finally {
+      queuedClick = null
+    }
+  }, true)
+}

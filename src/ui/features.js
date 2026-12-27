@@ -54,7 +54,7 @@ async function analyzeMarket() {
         sample: [e.via, e.when, e.limit].join(' ').slice(0, 130),
       })),
     })
-    storeAnalysis(r, rev, 'marketAI', result)
+    await storeAnalysis(r, rev, 'marketAI', result)
     marketWork = null
   } catch (e) {
     marketWork = study?.uid === r.uid ? { id: r.uid, error: tellError(e) } : null
@@ -129,7 +129,7 @@ async function generateIdea() {
 function renderIdea() {
   if (view === 'lab' && $('ideaRead')) $('ideaRead').outerHTML = innovationUI()
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   if (e.target.id === 'runMarket') analyzeMarket()
   if (e.target.id === 'jumpMarket') $('marketRead')?.scrollIntoView({ block: 'center' })
   if (e.target.id === 'runIdea') generateIdea()
@@ -137,8 +137,7 @@ document.addEventListener('click', (e) => {
     if (temp.layers && mixBlocked(currentNeed())) return toast('请先核对需求与组合对照')
     const [name, opp, plan, trial] = ideaResult.texts,
       goal = model(brief, choice, temp).goal
-    savePlan()
-    if (!storageOK) return
+    if (!(await savePlan())) return
     temp = {
       ...(temp.layers
         ? {

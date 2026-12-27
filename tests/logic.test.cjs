@@ -325,32 +325,26 @@ test('单条资料的来源和范围在导入后完整保留', () => {
   assert.equal(lib.readStudy({ ...record, ev }).ev[0].via, ev[0].via)
 })
 
-const makeShelf = vm.runInNewContext(fs.readFileSync('src/ui/storage.js', 'utf8') + '\n;recordStore', {
-  localStorage: {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, raw) => memory.set(key, raw),
-  },
-})
-const memory = new Map()
-test('两页独立添加能合并，旧页不得覆盖更新或让删除的记录复活', () => {
+const { data: memory, open: makeShelf } = require('./memory-storage.cjs')()
+test('两页独立添加能合并，旧页不得覆盖更新或让删除的记录复活', async () => {
   const open = () => makeShelf('shared', (r) => ({ uid: r.uid, n: r.n || 0 }))
   const a = open(),
     b = open()
-  a.save([{ uid: '1' }])
-  b.save([{ uid: '2' }])
-  assert.equal(a.save([{ uid: '1', n: 2 }]).rows.length, 2)
-  assert.match(b.save([{ uid: '2' }, { uid: '1', n: 3 }]).error, /另一页面/)
+  await a.save([{ uid: '1' }])
+  await b.save([{ uid: '2' }])
+  assert.equal((await a.save([{ uid: '1', n: 2 }])).rows.length, 2)
+  assert.match((await b.save([{ uid: '2' }, { uid: '1', n: 3 }])).error, /另一页面/)
   const c = open(),
     d = open()
-  c.save(c.rows.filter((r) => r.uid !== '1'))
-  assert.match(d.save([{ uid: '2' }, { uid: '1', n: 4 }]).error, /另一页面/)
+  await c.save(c.rows.filter((r) => r.uid !== '1'))
+  assert.match((await d.save([{ uid: '2' }, { uid: '1', n: 4 }])).error, /另一页面/)
   assert.deepEqual(JSON.parse(memory.get('shared')), [{ uid: '2', n: 0 }])
 })
-test('损坏或重复的记录不会被正常保存流程覆盖', () => {
+test('损坏或重复的记录不会被正常保存流程覆盖', async () => {
   for (const raw of ['bad', 'null', '[{},null]', '[{"uid":"x"},{"uid":"x"}]']) {
     memory.set('bad', raw)
     const store = makeShelf('bad', (x) => x)
-    assert.ok(store.save([]).error)
+    assert.ok((await store.save([])).error)
     assert.equal(memory.get('bad'), raw)
   }
 })

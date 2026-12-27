@@ -415,12 +415,8 @@ function specFooter(label) {
   return `<div class="rdError" role="alert" id="specError"></div>
     <div class="rdActions"><button type="submit" class="primary">${label}</button>${labButton('cancel', '取消', 'outlined')}</div>`
 }
-function saveSpecChanges(patch) {
-  const before = { temp, active }
-  temp = { ...temp, ...patch }
-  if (savePlan()) return $('modal').close()
-  ;({ temp, active } = before)
-  drawPlan()
+async function saveSpecChanges(patch) {
+  if (await savePlan({ draft: { ...temp, ...patch } })) return $('modal').close()
   $('specError').textContent = '没有写入。请检查浏览器存储空间或另一页面的更改，保留表单后重试。'
 }
 function technicalSheet(s, route, saved) {

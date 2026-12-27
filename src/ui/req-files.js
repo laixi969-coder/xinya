@@ -143,7 +143,7 @@ function updateFileCount() {
   b.textContent = '收录所选 · ' + n
   b.disabled = !n
 }
-function applyFile() {
+async function applyFile() {
   const picked = excerpts.filter((e) => e.on)
   if (picked.length > 50) {
     $('importState').textContent = '一次请先选取最多 50 段相关材料。'
@@ -159,7 +159,7 @@ function applyFile() {
     if (!duplicate(obj)) entry(draft, obj)
   }
   const count = draft.ev.length - study.ev.length
-  if (count && !storeR(draft)) {
+  if (count && !(await storeR(draft))) {
     $('importState').textContent = studyWarning
     return
   }
@@ -321,11 +321,13 @@ function historyR() {
       const existing = new Set(rBank.map((r) => r.uid))
       const added = list.filter((r) => !existing.has(r.uid))
       if (added.length) {
-        if (!writeResearch([...rBank, ...added])) {
+        if (!(await saveWorkspace({ research: [...rBank, ...added] }))) {
+          if (!selected()) return
           $('historyMsg').textContent = '没有导入。' + studyWarning
           input.value = ''
           return
         }
+        if (!selected()) return
         drawPlan()
       }
       historyR()

@@ -239,19 +239,49 @@ const researchShelf = recordStore(RKEY, readStudy)
 rBank = researchShelf.rows
 rStored = !researchShelf.damaged
 let studyWarning = ''
-function writeResearch(next) {
-  const result = researchShelf.save(next, study?.uid === temp.review ? temp.review : undefined)
+// Keep a plan and its linked study in one transaction. Reading the unchanged
+// side also checks that the open editor still refers to the same revision.
+let workspacePending
+async function saveWorkspace({ plans, research, linked = temp.review, removing, auto = false, publish }) {
+  // A newly merged plan may refer to a study this tab has never seen.
+  // Refresh the pair even when only one document is being written.
+  const edits = [
+    projectShelf.edit(plans || projects, active, !!plans),
+    researchShelf.edit(research || rBank, linked, !!research),
+  ]
+  document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
+  const operation = saveRecords(edits, (saved, studies) => {
+    if (removing && saved.some((p) => p.temp.review === removing))
+      throw Error('另一页面已关联此研究，请刷新后再移除。')
+    if (linked && linked !== removing && (
+      !studies.some((r) => r.uid === linked) ||
+      saved.filter((p) => p.temp.review === linked).length > 1
+    )) throw Error('另一页面已更改研究关联，请刷新后再核对。')
+  })
+  workspacePending = operation
+  const result = await operation
+  if (workspacePending === operation) {
+    workspacePending = null
+    document.documentElement?.removeAttribute('data-saving')
+  }
+  if (plans) storageOK = !result.error
+  if (research) rStored = !result.error
   studyWarning = result.error || ''
-  rStored = !studyWarning
-  if (rStored) rBank = result.rows
-  else toast(studyWarning)
-  return rStored
+  if (result.error) {
+    publish?.(false)
+    toast(result.error)
+    return false
+  }
+  ;[projects, rBank] = result.rows
+  const counter = document.querySelector('.labtitle [data-lab=archive]')
+  if (counter) counter.textContent = '我的方案　' + projects.length
+  publish?.(true)
+  return true
 }
-// Commit a new revision only after its complete record has been saved.
-function storeR(changes = {}) {
-  const next = { ...study, ...changes, rev: study.rev + 1, date: dayR() }
+function revisedStudy(r, changes) {
+  const next = { ...r, ...changes, rev: r.rev + 1, date: dayR() }
   // A removed or edited excerpt may have been quoted in either summary.
-  if (changes.ev && study.ev.some((e, i) => e !== next.ev[i])) {
+  if (changes.ev && r.ev.some((e, i) => e !== next.ev[i])) {
     delete next.ai
     delete next.marketAI
   }
@@ -260,23 +290,49 @@ function storeR(changes = {}) {
       ? '每份研究最多收录 ' + maxEvidence + ' 条材料，请减少选取或先整理旧记录。'
       : '本份研究的证据编号不足，请减少选取或另建研究。'
     toast(studyWarning)
-    return false
+    return null
   }
-  if (!writeResearch([next, ...rBank.filter((r) => r.uid !== study.uid)])) return false
-  study = next
+  return next
+}
+function withStudy(next) {
+  return [next, ...rBank.filter((r) => r.uid !== next.uid)]
+}
+async function storeR(changes, auto = false) {
+  const next = revisedStudy(study, changes)
+  if (!next) return false
+  const saved = await saveWorkspace({
+    research: withStudy(next),
+    auto,
+    publish(ok) {
+      if (ok) study = next
+    },
+  })
+  if (!saved) return false
   aiError = ''
-  if (inResearch()) drawPlan()
   if ($('rSaved')) $('rSaved').textContent = '已存本机'
   return true
 }
-function storeAnalysis(r, rev, key, result) {
+async function storeAnalysis(r, rev, key, result) {
+  // Two analyses can finish together. Serialize their publication without
+  // keeping a transaction open while waiting for either network request.
+  while (workspacePending) await workspacePending
   if (study !== r || r.rev !== rev || !rBank.includes(r))
     throw Error('资料已更新，请重新分析。')
-  // Parallel analyses use the same evidence revision. Keep paid results available on write failure.
-  r[key] = { ...result, rev }
-  if (!writeResearch(rBank) && $('rSaved')) $('rSaved').textContent = '未保存，请备份'
+  const next = { ...r, [key]: { ...result, rev } }
+  await saveWorkspace({
+    research: withStudy(next),
+    linked: r.uid,
+    auto: true,
+    publish(ok) {
+      // Keep both parallel analyses on the same evidence object. Even a failed
+      // result is available for export, without advancing the disk baseline.
+      r[key] = next[key]
+      if (ok) rBank[rBank.indexOf(next)] = r
+      else if ($('rSaved')) $('rSaved').textContent = '未保存，请备份'
+    },
+  })
 }
-function selectStudy(r, save = false) {
+function selectStudy(r) {
   study = r
   rTab = 'records'
   webPool = []
@@ -285,7 +341,6 @@ function selectStudy(r, save = false) {
   rWorking = ''
   aiNew = false
   aiError = ''
-  if (save) storeR()
 }
 function openStudy() {
   $('req').hidden = false
@@ -299,8 +354,10 @@ function openStudy() {
     rbutton('tolab', '返回方案 ↓', 'outlined') +
     '</div></div>' +
     '<div class="rdesk"><aside class="rleft"><div class="rnav" id="rNav"></div><div id="rContent"></div></aside><article id="rDoc"></article></div>'
-  $('rStage').onchange = (e) => {
-    if (!storeR({ stage: e.target.value })) e.target.value = study.stage
+  $('rStage').onchange = async (e) => {
+    while (workspacePending) await workspacePending
+    if (!e.target.isConnected) return
+    if (!(await storeR({ stage: e.target.value }, true))) e.target.value = study.stage
     renderR()
   }
   rconnect()

@@ -82,6 +82,7 @@ def document():
     scripts = "\n;\n".join(read(UI / (name + ".js")) for name in SCRIPTS)
     app = (
         read(UI / "app.js")
+        .replace("__DATABASE__", read(UI / "database.js"))
         .replace("__LAB__", scripts)
         .replace("__SCENE__", picture("coffee"))
         .replace("__STORE__", picture("snackStore"))

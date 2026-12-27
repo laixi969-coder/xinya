@@ -550,30 +550,21 @@ function editPlan() {
       '</div></div>',
   )
 }
-function persist() {
-  const res = projectShelf.save(projects, active)
-  storageOK = !res.error
-  if (storageOK) projects = res.rows
-  else toast(res.error)
-  const counter = document.querySelector('.labtitle [data-lab=archive]')
-  if (counter && storageOK) counter.textContent = '我的方案　' + projects.length
-}
-function savePlan(message = '已保存到「我的方案」') {
+async function savePlan({ message = '已保存到「我的方案」', research, draft = temp } = {}) {
   const q = {
-    uid: active || Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7),
+    uid: active || crypto.randomUUID().replaceAll('-', ''),
     choice,
     brief: structuredClone(brief),
-    temp: structuredClone(temp),
+    temp: structuredClone(draft),
     date: new Date().toLocaleDateString('zh-CN'),
   }
-  const before = projects
-  projects = [q, ...projects.filter((x) => x.uid !== active)]
-  persist()
-  if (!storageOK) projects = before
-  else active = q.uid
+  const plans = [q, ...projects.filter((x) => x.uid !== active)]
+  if (!(await saveWorkspace({ plans, research, linked: draft.review }))) return false
+  active = q.uid
+  temp = draft
   drawPlan()
-  if (storageOK) toast(message)
-  return storageOK
+  toast(message)
+  return true
 }
 function archive() {
   checked = checked.filter((uid) => projects.some((x) => x.uid === uid))
@@ -773,7 +764,7 @@ document.addEventListener('change', (e) => {
   el.textContent = '对比所选 ' + checked.length + ' / 2'
   el.disabled = checked.length !== 2
 })
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   let el = e.target.closest('button')
   if (!el || el.disabled) return
   let { lab, id, act } = el.dataset
@@ -942,7 +933,7 @@ document.addEventListener('click', (e) => {
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'
       } else temp.verdict = $('verdict').value
-      if (savePlan()) $('modal').close()
+      if (await savePlan()) $('modal').close()
       else {
         ;({ temp, active } = before)
         drawPlan()
@@ -993,13 +984,7 @@ document.addEventListener('click', (e) => {
       el.dataset.lab = 'erase'
       break
     case 'erase': {
-      const before = projects
-      projects = projects.filter((x) => x.uid !== id)
-      persist()
-      if (!storageOK) {
-        projects = before
-        break
-      }
+      if (!(await saveWorkspace({ plans: projects.filter((x) => x.uid !== id) }))) break
       if (active === id) active = ''
       archive()
       drawPlan()

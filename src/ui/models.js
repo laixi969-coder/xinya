@@ -10,10 +10,10 @@ const llmProviders = {
 }
 const llmKey = 'category-room/llm-v1',
   textsAPI = {},
-  taskRoutes = {},
   customBase = (k) => k.startsWith('custom') || k === 'compat'
 function baseOK(base) {
   return (
+    typeof base === 'string' &&
     /^https:\/\/[a-z0-9.-]+\.[a-z]{2,24}(?:\/[a-z0-9_.\/-]*)?$/i.test(base) &&
     base.length <= 300 &&
     !base.includes('..') &&
@@ -24,36 +24,110 @@ function cleanProfile(x) {
   const { ids, model, base, when, saved } = x
   return { base: baseOK(base) ? base : '', model, ids, when, saved: !!saved }
 }
-let configFromDisk = {}
-try {
-  configFromDisk = JSON.parse(localStorage.getItem(llmKey)) || {}
-} catch {}
-for (const [k, [, base]] of Object.entries(llmProviders)) {
-  const c = configFromDisk.profiles?.[k] || {}
-  textsAPI[k] = {
-    provider: k,
-    base: base || (baseOK(c.base) ? c.base : ''),
-    key: '',
-    saved: c.saved === true,
-    ids: Array.isArray(c.ids) ? c.ids.map(String).slice(0, 2000) : [],
-    when: String(c.when || ''),
+// Only persist a specific edit, never a whole page's stale preferences. The
+// current page must not silently adopt another tab's API endpoint or model.
+function modelPreferences(key, decode, warningId) {
+  function read(raw) {
+    const value = JSON.parse(raw ?? '{}')
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw Error()
+    return decode(value)
   }
-}
-for (const key of Object.keys(taskTitles)) {
-  const r = configFromDisk.routes?.[key]
-  taskRoutes[key] =
-    r && Object.hasOwn(llmProviders, r.provider)
-      ? { provider: r.provider, model: String(r.model || '') }
-      : { provider: 'local', model: '' }
-}
-function persistModels() {
-  const profiles = Object.fromEntries(Object.entries(textsAPI).map(([k, c]) => [k, cleanProfile(c)]))
+  let baseline,
+    pending = 0
   try {
-    localStorage.setItem(llmKey, JSON.stringify({ profiles, routes: taskRoutes }))
-  } catch {
-    toast('模型偏好只在当前页面生效，请检查浏览器存储')
+    if (!startupError) baseline = read(startupData.get(key))
+  } catch {}
+  const failed = new Set()
+  function warning() {
+    if (!baseline) return '无法读取模型偏好，设置仅在本页生效。'
+    if (failed.size) return '部分设置未保存，仅在本页生效。请核对其他页面的修改和存储空间。'
+    return pending ? '正在保存…' : ''
   }
+  async function save(changes, valid = () => true) {
+    const applied = []
+    pending++
+    if ($(warningId)) $(warningId).textContent = warning()
+    try {
+      if (!baseline) throw Error()
+      await writeData([key], (raw) => {
+        const latest = read(raw.get(key))
+        for (const change of changes) {
+          const [group, id, value] = change,
+            from = group ? baseline[group] : baseline,
+            to = group ? latest[group] : latest,
+            current = JSON.stringify(to[id])
+          if (current !== JSON.stringify(from[id]) && current !== JSON.stringify(value)) {
+            // Keep both providers' profiles even when their preferred default differs.
+            if (!group && id === 'provider') continue
+            throw Error('模型设置冲突')
+          }
+          to[id] = value
+          applied.push(change)
+        }
+        if (!valid(baseline, latest)) throw Error('接口地址已变化')
+        return new Map([[key, JSON.stringify(latest)]])
+      })
+    } catch {
+      applied.length = 0
+    }
+    for (const change of changes) {
+      const [group, id, value] = change,
+        slot = group + '/' + id
+      if (applied.includes(change)) {
+        const target = group ? baseline[group] : baseline
+        target[id] = value
+        failed.delete(slot)
+      } else failed.add(slot)
+    }
+    pending--
+    if ($(warningId)) $(warningId).textContent = warning() || '已保存在本机'
+    if (applied.length < changes.length) toast(warning())
+    return applied.length === changes.length
+  }
+  return { initial: structuredClone(baseline || decode({})), save, warning }
+}
+const modelPrefs = modelPreferences(llmKey, (data) => {
+  const profiles = {},
+    routes = {}
+  for (const [k, [, base]] of Object.entries(llmProviders)) {
+    const c = data.profiles?.[k] || {}
+    profiles[k] = {
+      base: base || (baseOK(c.base) ? c.base : ''),
+      ids: Array.isArray(c.ids) ? c.ids.slice(0, 2000).map(String) : [],
+      when: String(c.when || ''),
+      saved: c.saved === true,
+    }
+  }
+  for (const key of Object.keys(taskTitles)) {
+    const r = data.routes?.[key]
+    routes[key] =
+      typeof r?.provider === 'string' && Object.hasOwn(llmProviders, r.provider)
+        ? { provider: r.provider, model: String(r.model || '') }
+        : { provider: 'local', model: '' }
+  }
+  return { profiles, routes }
+}, 'textPrefWarning')
+const taskRoutes = modelPrefs.initial.routes
+for (const [k, profile] of Object.entries(modelPrefs.initial.profiles))
+  textsAPI[k] = { ...profile, provider: k, key: '' }
+function persistModels(tasks, provider) {
   document.querySelectorAll('.routeBtn').forEach((b) => (b.textContent = routeCaption(b.dataset.models)))
+  const changes = tasks.map((t) => ['routes', t, { ...taskRoutes[t] }]),
+    bases = tasks.map((t) => {
+      const base = textsAPI[taskRoutes[t].provider]?.base
+      return baseOK(base) ? base : ''
+    })
+  if (provider) changes.push(['profiles', provider, cleanProfile(textsAPI[provider])])
+  return modelPrefs.save(changes, (before, next) => {
+    // Never bind a model to an unseen address, including when another tab set
+    // a model while this page was changing that provider's address.
+    if (
+      provider &&
+      before.profiles[provider].base !== next.profiles[provider].base &&
+      Object.values(next.routes).some((r) => r.provider === provider && r.model)
+    ) return false
+    return tasks.every((t, i) => (next.profiles[next.routes[t].provider]?.base || '') === bases[i])
+  })
 }
 function serviceName(k) {
   if (k === 'local') return '本机'
@@ -102,7 +176,13 @@ async function keyOperation(button, scope, c) {
   els.forEach((el) => (el.disabled = true))
   area.textContent = '正在访问 Mac 钥匙串…'
   try {
-    const res = await requestR('/vault', { ...vaultAddress(scope, k, c), action })
+    const address = vaultAddress(scope, k, c),
+      original = scope === 'art' ? profilesArt[k] : c,
+      res = await requestR('/vault', { ...address, action })
+    if (c.base !== address.base || c.key !== address.key || (scope === 'art' && profilesArt[k] !== original)) {
+      toast('接口设置已变化，请重新核对钥匙串状态。')
+      return
+    }
     if (action === 'status' && !res.saved) {
       area.textContent = '未找到此平台和地址对应的密钥。'
       return
@@ -112,7 +192,7 @@ async function keyOperation(button, scope, c) {
     c.verified = false
     if (scope === 'art') {
       profilesArt[k] = { ...c }
-      saveAPI()
+      saveAPI(k)
       renderStatus()
       if (artDraft === c) {
         $('artKey').value = ''
@@ -120,7 +200,7 @@ async function keyOperation(button, scope, c) {
         $('artVault').innerHTML = vaultBar(c)
       }
     } else {
-      persistModels()
+      persistModels([], k)
       if ($('llmKey') && currentText === k) {
         $('llmKey').value = ''
         $('llmKey').placeholder = keyHint(c)
@@ -206,11 +286,11 @@ function renderService(k) {
       $('llmNote').textContent = '请先从已同步目录选择模型。'
       return
     }
-    for (const key of Object.keys(taskRoutes))
-      if (t === 'all' || t === key) taskRoutes[key] = { provider: k, model }
+    const tasks = t === 'all' ? Object.keys(taskRoutes) : [t]
+    for (const key of tasks) taskRoutes[key] = { provider: k, model }
     currentTask = t
     renderRoutes()
-    persistModels()
+    persistModels(tasks)
     $('llmNote').textContent = '已分配给' + (taskTitles[t] || '全部四项任务') + '。'
   }
   $('llmKey').oninput = (e) => {
@@ -226,14 +306,15 @@ function renderService(k) {
       const base = e.target.value.trim().replace(/\/+$/, '')
       if (c.base === base) return
       Object.assign(c, { base, key: '', saved: false, ids: [], when: '' })
-      for (const r of Object.values(taskRoutes)) if (r.provider === k) r.model = ''
+      const tasks = Object.keys(taskRoutes).filter((t) => taskRoutes[t].provider === k)
+      for (const t of tasks) taskRoutes[t].model = ''
       $('catalogHolder').innerHTML = ''
       $('llmVault').innerHTML = vaultBar(c)
       $('llmKey').value = ''
       $('llmKey').placeholder = keyHint(c)
       $('llmNote').textContent = '地址变更后，请填写该地址的专用密钥。'
       renderRoutes()
-      persistModels()
+      persistModels(tasks, k)
     }
   $('llmTest').onclick = () => inspectText(c, true)
   $('llmSync').onclick = () => inspectText(c, false)
@@ -264,9 +345,9 @@ async function inspectText(c, test) {
     })
     if (c.base !== base || c.key !== token) return
     if (!test && d.models.length) {
-      c.ids = d.models
+      c.ids = d.models.slice(0, 2000).map(String)
       c.when = new Date().toLocaleString('zh-CN')
-      persistModels()
+      persistModels([], c.provider)
       if ($('routeRows')) renderRoutes()
       if (currentText === c.provider && $('catalogHolder')) $('catalogHolder').innerHTML = catalogPicker(c)
     }
@@ -291,7 +372,7 @@ function modelSettings(t) {
   modal(
     '模型设置',
     `<div class="modelBox rform"><div id="llmService"></div>
- <div class="llmHead"><b>分配任务模型</b><small>选择自动保存在本机</small></div>
+ <div class="llmHead"><b>分配任务模型</b><small id="textPrefWarning" role="status">${modelPrefs.warning() || '选择自动保存在本机'}</small></div>
  <div id="routeRows"></div>
  <small>同步后从候选列表选择支持对话的模型，也可直接填 ID。自定义接口须支持 HTTPS、Bearer 密钥和 /chat/completions，目录用 /models。外发前可核对材料。图片和文字密钥分别保存。</small>
  <div class="apiActions"><button class="primary" id="modelDone">完成</button>${artButton('config', '出图接口 ↗', 'linkbtn')}</div></div>`,
@@ -307,13 +388,13 @@ function modelSettings(t) {
     currentTask = t
     if (k !== 'local') renderService(k)
     renderRoutes()
-    persistModels()
+    persistModels([t])
   }
   $('routeRows').oninput = (e) => {
     const t = e.target.dataset.modelid
     if (!t) return
     taskRoutes[t].model = e.target.value.trim()
-    persistModels()
+    persistModels([t])
   }
   $('routeRows').onclick = (e) => {
     const k = e.target.dataset.configure
