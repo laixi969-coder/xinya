@@ -1,0 +1,764 @@
+@media (min-width: 901px) {
+  .head {
+    gap: clamp(18px, 3vw, 70px);
+  }
+  nav {
+    gap: clamp(14px, 2vw, 36px);
+  }
+}
+@media (min-width: 901px) and (max-width: 975px) {
+  nav {
+    font-size: 14px;
+    gap: 14px;
+  }
+  .toptools {
+    gap: 12px;
+  }
+  .logo {
+    font-size: 20px;
+  }
+}
+@media (max-width: 500px) {
+  nav b {
+    display: none;
+  }
+  nav button {
+    font-size: 13px;
+  }
+  nav {
+    gap: 1px;
+  }
+}
+@media (max-width: 355px) {
+  nav button {
+    font-size: 12px;
+  }
+  .toptools {
+    gap: 6px;
+  }
+  #comp {
+    padding-inline: 6px;
+  }
+}
+.analogPair {
+  margin: 16px 0 20px;
+}
+.analogPair section {
+  min-width: 0;
+}
+.analogPair .real {
+  height: 190px;
+}
+.analogPair h3 {
+  margin: 6px 0;
+  color: var(--navy);
+}
+.analogPair .pic .real {
+  height: 190px;
+}
+.analogPair > section > .real {
+  margin: 14px 0 8px;
+}
+.lensgrid section {
+  min-width: 0;
+}
+.lensgrid section p {
+  color: var(--sub);
+  font-size: 12px !important;
+  line-height: 1.45 !important;
+  margin: 5px 0 9px;
+  overflow-wrap: anywhere;
+}
+.seminar .slidebtn .real {
+  height: 150px;
+  background: #fff;
+}
+.seminar small {
+  display: block;
+  line-height: 1.6;
+}
+.rheading,
+.rbuttons,
+.rrow,
+.rfoot,
+.ehead,
+.rtop,
+.exboundary,
+.msummary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.rheading,
+.rtop,
+.ehead,
+.exboundary,
+.msummary {
+  justify-content: space-between;
+}
+#lab,
+#req {
+  scroll-margin-top: 120px;
+}
+#req {
+  max-width: 1430px;
+  margin: 0 auto;
+  padding: 28px var(--edge) 74px;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+  font-size: 14px;
+}
+#req a,
+.rhelp a:not(.primary) {
+  text-underline-offset: 3px;
+  color: var(--accent);
+}
+.rheading h1 {
+  font-size: clamp(29px, 2.25vw, 38px);
+  line-height: 1.3;
+}
+.rState {
+  display: inline-flex;
+  gap: 7px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--accent);
+  margin-right: 7px;
+}
+.rState:before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.rState.connected {
+  color: #2351ce;
+}
+.rState.connected:before {
+  background: #2a58e4;
+}
+.rdesk {
+  display: grid;
+  grid-template-columns: minmax(320px, 32%) minmax(0, 1fr);
+  gap: clamp(15px, 1.6vw, 25px);
+  align-items: start;
+}
+#rDoc,
+.rleft {
+  background: var(--paper);
+  border-radius: 6px;
+  border: 1px solid #ced5e1;
+  min-width: 0;
+}
+#rDoc {
+  padding: clamp(18px, 2vw, 33px);
+  border-top: 3px solid var(--primary);
+}
+.rleft {
+  padding: 0 clamp(13px, 1.4vw, 21px) 18px;
+}
+#rDoc,
+#rNav,
+.ecard {
+  scroll-margin-top: 96px;
+}
+.rnav {
+  display: flex;
+  gap: 6px;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.rnav button {
+  color: var(--sub);
+  padding: 15px 0 12px;
+  flex: 1;
+  border-bottom: 3px solid transparent;
+}
+.rnav .on {
+  font-weight: 700;
+  color: var(--navy);
+  border-color: var(--accent);
+}
+.rnav button:hover {
+  color: var(--accent);
+}
+.rrow {
+  gap: 8px;
+}
+.rrow small {
+  margin-left: auto;
+}
+.rrow small.warn,
+.rWarn,
+.unconfirmed,
+.rAi summary small {
+  color: #b92944;
+}
+.guideR,
+.eHint,
+.msummary {
+  font-size: 12.5px;
+  color: var(--sub);
+  margin: 11px 0;
+  line-height: 1.6;
+}
+.eHint,
+.rBlank {
+  padding: 12px;
+  background: #f1f4fa;
+  border-radius: 4px;
+}
+.rBlank {
+  padding: 18px;
+  margin-top: 20px;
+}
+.rBlank p {
+  margin: 7px 0;
+  color: var(--sub);
+}
+.evList {
+  max-height: min(76vh, 900px);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.ecard {
+  border-top: 1px solid var(--line);
+  padding: 14px 3px;
+  font-size: 13.5px;
+}
+.ecard:focus {
+  outline: none;
+  background: #e9efff;
+}
+.ehead {
+  font-size: 13px;
+}
+.ehead label,
+.checkR,
+.exrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.ehead label {
+  color: var(--navy);
+  font-weight: 650;
+}
+.ecard p {
+  margin-top: 8px;
+  white-space: pre-wrap;
+}
+.ecard small {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.55;
+}
+.ecard button {
+  font-size: 12.5px;
+}
+.ecard > div:last-child:not(.ehead) {
+  margin-top: 6px;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+#req input[type='checkbox'],
+.rform input[type='checkbox'] {
+  flex-shrink: 0;
+  accent-color: var(--primary);
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+.coffee-photo {
+  display: block;
+  text-align: center;
+  margin: 9px auto;
+}
+.coffee-photo img.real {
+  height: 135px;
+  border-radius: 4px;
+}
+.rtop {
+  flex-wrap: nowrap;
+  align-items: flex-start;
+}
+.rtop h2 {
+  font-size: clamp(23px, 1.9vw, 32px);
+  line-height: 1.35;
+  margin-top: 4px;
+}
+.rtop small,
+.rNext > small {
+  letter-spacing: 0.09em;
+  color: var(--accent);
+  font-weight: 650;
+}
+.askAI {
+  min-width: 95px;
+  margin-top: 4px;
+}
+.rwhy {
+  margin: 9px 0 18px;
+  color: var(--sub);
+}
+.judges {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.judges section {
+  background: #f1f4fa;
+  border-radius: 4px;
+  padding: 15px;
+  line-height: 1.55;
+}
+.judges .yes {
+  background: #e9efff;
+}
+.judges .bad {
+  background: #ffeff2;
+}
+.judges b {
+  font-size: 13px;
+  color: var(--sub);
+}
+.judges strong {
+  display: block;
+  font-size: 21px;
+  color: #3e4d71;
+  margin: 4px 0;
+}
+.yes strong {
+  color: #2351ce;
+}
+.bad strong {
+  color: #b92944;
+}
+.judges p {
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+.cite {
+  font-size: 11px;
+  border: 1px solid #b8c4d6;
+  background: var(--paper);
+  line-height: 18px;
+  border-radius: 3px;
+  padding: 0 4px;
+  color: var(--navy);
+  margin-left: 3px;
+}
+.aiIntro,
+.smallr {
+  font-size: 12.5px;
+  color: var(--sub);
+  margin-top: 10px;
+}
+.aiIntro {
+  display: block;
+}
+.rsub,
+.rNext,
+.rAi,
+.reading {
+  margin-top: 20px;
+}
+.rsub {
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+}
+.rsub h3,
+.rNext h3 {
+  font-size: 17px;
+  color: var(--navy);
+  margin-bottom: 9px;
+}
+.rsub p,
+.rNext p,
+.rAi p,
+.rhelp p,
+.rLayers p {
+  margin: 7px 0;
+  line-height: 1.75;
+}
+.rsub p b,
+.rNext p b,
+.rAi p b {
+  color: var(--navy);
+}
+.rLayers {
+  font-size: 13px;
+  color: var(--sub);
+  padding-top: 9px;
+}
+.rLayers summary,
+.rAi summary {
+  color: var(--navy);
+  cursor: pointer;
+  font-weight: 650;
+  padding-block: 4px;
+}
+.rWarn {
+  display: block;
+}
+.rNext {
+  background: #f3f5f9;
+  border-radius: 5px;
+  padding: 18px 21px;
+}
+.rNext h3 {
+  margin: 6px 0 12px;
+}
+.exboundary {
+  font-size: 13px;
+  border-top: 1px solid #ced5e1;
+  margin-top: 13px;
+  padding-top: 12px;
+}
+.rfoot {
+  margin-top: 20px;
+}
+.rfoot .linkbtn {
+  margin-left: auto;
+  font-size: 13px;
+}
+.rAi,
+.reading {
+  border-left: 3px solid #6887f4;
+  background: #f0f3ff;
+  padding: 10px 15px;
+}
+.rAi .outlined {
+  margin: 8px 0;
+}
+.rMetrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 9px;
+  margin: 10px 0;
+}
+.rMetrics span {
+  border-left: 2px solid #b8c4d6;
+  padding-left: 12px;
+}
+.rMetrics b {
+  display: block;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.findR > div,
+.nGrid {
+  display: grid;
+  gap: 10px;
+}
+.findR > div:first-child,
+.nGrid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.findR > div:nth-child(2) {
+  grid-template-columns: 1fr auto;
+  margin: 9px 0;
+}
+.rform,
+.rhelp {
+  margin: 15px 0;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.rhelp h3 {
+  margin-top: 18px;
+}
+.rform .tools2 {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+#rNumbers label,
+.rform label {
+  font-weight: 550;
+  font-size: 13px;
+  color: var(--sub);
+  min-width: 0;
+}
+.rform > label,
+.rform .fields,
+.nGrid,
+#rNumbers > label {
+  margin: 12px 0;
+}
+.rform input:not([type='checkbox']),
+.rform textarea,
+#rNumbers input:not([type='checkbox']),
+.findR input {
+  width: 100%;
+  border: 1px solid #ced5e1;
+  padding: 9px 10px;
+  background: white;
+  color: var(--ink);
+  font-weight: 400;
+  display: block;
+  font-size: 14px;
+  border-radius: 4px;
+  line-height: 1.5;
+  resize: vertical;
+  min-height: 39px;
+}
+.rform input:not([type='checkbox']),
+.rform textarea,
+.rform .fields select,
+#rNumbers input:not([type='checkbox']) {
+  margin-top: 5px;
+}
+.rform select,
+.findR select {
+  max-width: none;
+  width: 100%;
+  min-width: 0;
+  background-color: #fff;
+}
+.rform .fields select {
+  display: block;
+  font-weight: 400;
+  color: var(--ink);
+  height: 41px;
+}
+.rform .rrow input:not([type='checkbox']) {
+  flex: 1;
+  min-width: 115px;
+}
+.rform .rrow select {
+  width: auto;
+}
+.rform .rrow {
+  margin: 10px 0;
+}
+.rform .exrow {
+  font-weight: 400;
+  border-top: 1px solid var(--line);
+  padding: 12px 3px;
+  color: var(--ink);
+  align-items: flex-start;
+}
+.exrow:hover {
+  background: #eaf0ff;
+}
+.exrow small {
+  display: block;
+  margin-bottom: 4px;
+}
+.exrow span {
+  white-space: pre-wrap;
+}
+.rform .summary {
+  border-top: 1px solid var(--line);
+  padding: 13px 4px;
+}
+.rform .summary small {
+  display: block;
+}
+.rform .summary button {
+  margin: 6px 16px 0 0;
+}
+.rform [data-r='remove'] {
+  margin-left: auto;
+}
+@media (max-width: 1000px) {
+  .judges section {
+    padding: 11px;
+  }
+  .judges {
+    gap: 6px;
+  }
+}
+@media (max-width: 900px) {
+  #req {
+    padding-top: 21px;
+  }
+  .rdesk {
+    grid-template-columns: 1fr;
+  }
+  .rheading {
+    gap: 14px;
+  }
+  .evList {
+    max-height: 315px;
+  }
+  .rleft {
+    padding-inline: 16px;
+  }
+  .rform input:not([type='checkbox']),
+  .rform textarea,
+  #rNumbers input:not([type='checkbox']),
+  .findR input {
+    font-size: 16px;
+  }
+  #rDoc,
+  #rNav,
+  .ecard {
+    scroll-margin-top: 112px;
+  }
+}
+@media (max-width: 620px) {
+  .rheading h1 {
+    font-size: 25px;
+  }
+  .rbuttons {
+    gap: 7px;
+  }
+  .rState {
+    font-size: 12px;
+    margin: 0;
+  }
+  .rnav {
+    margin-bottom: 12px;
+  }
+  .rleft,
+  #rDoc {
+    padding-inline: 13px;
+  }
+  .rrow {
+    gap: 6px;
+  }
+  .judges,
+  .analogPair {
+    grid-template-columns: 1fr;
+  }
+  .judges section {
+    padding: 11px 13px;
+  }
+  .judges strong {
+    display: inline-block;
+    font-size: 17px;
+    margin: 0 0 0 14px;
+  }
+  .judges p {
+    margin: 4px 0;
+  }
+  .rNext {
+    padding: 14px;
+  }
+  .rfoot .linkbtn {
+    margin: 4px 0;
+  }
+  .rtop h2 {
+    font-size: 21px;
+  }
+  .askAI {
+    min-width: 74px;
+  }
+  .rwhy {
+    margin-bottom: 12px;
+  }
+  .evList {
+    max-height: 260px;
+  }
+  .analogPair .real {
+    height: 155px;
+  }
+  .rform .fields {
+    grid-template-columns: 1fr;
+  }
+  .rform .tools2 {
+    gap: 9px;
+  }
+  .exrow small {
+    font-size: 11px;
+  }
+}
+
+.rpivot {
+  margin-top: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  font-size: 13px;
+}
+.rpivot label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--navy);
+}
+.rpivot select {
+  max-width: 100%;
+  min-width: 0;
+  min-height: 35px;
+  font-weight: 400;
+  font-size: 13px;
+  text-overflow: ellipsis;
+}
+.rpivot p {
+  margin-top: 7px;
+  color: var(--sub);
+}
+.rmarketNotes {
+  padding: 4px 11px 6px;
+  background: #f1f4fa;
+  border-radius: 4px;
+  margin: 7px 0;
+}
+.rmarketNotes .cite {
+  margin-right: 6px;
+}
+@media (max-width: 530px) {
+  .rpivot label {
+    display: block;
+  }
+  .rpivot select {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+  }
+}
+
+.rpivot > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.rpivot label {
+  flex: 1;
+  min-width: 0;
+}
+.rpivot .askAI {
+  margin: 0;
+  min-height: 36px;
+}
+.rpivot select {
+  flex: 1;
+  min-width: 0;
+  max-width: 410px;
+}
+@media (max-width: 530px) {
+  .rpivot > div {
+    align-items: flex-end;
+  }
+  .rpivot .askAI {
+    min-height: 35px;
+  }
+  .rpivot select {
+    max-width: 100%;
+  }
+}
+
+#req .rheading {
+  margin-bottom: 16px;
+}
+#rContent .rrow {
+  margin-bottom: 12px;
+}
+#req #jumpMarket {
+  margin: 0 0 12px;
+}
+#rContent .guideR:empty {
+  display: none;
+}

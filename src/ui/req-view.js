@@ -1,0 +1,533 @@
+const RKEY = 'category-room/req-1',
+  sessionNonce = document.querySelector('meta[name="room-session"]')?.content,
+  reqFields = {
+    q: '产品或品类',
+    title: '待验证方案',
+    user: '目标用户',
+    scene: '触发场景',
+    task: '想完成的事',
+    alt: '现有替代',
+    pain: '遇到的问题与代价',
+    plan: '首版设计',
+    payer: '谁付钱、谁拍板',
+    price: '价格与交换条件',
+    decision: '要做的决定',
+    deadline: '验证期限',
+    budget: '成本上限',
+    period: '统计周期',
+    book: '数据出处与限制',
+  },
+  biases = {
+    unknown: '未说明',
+    regular: '正常条件',
+    discount: '促销或补贴',
+    friend: '熟人样本',
+    founder: '创始人代操作',
+    other: '其他限制',
+  },
+  regions = {
+    cn: '中国内地',
+    jp: '日本',
+    kr: '韩国',
+    us: '美国',
+    gb: '英国',
+    fr: '法国',
+    de: '德国',
+    hk: '中国香港',
+    sg: '新加坡',
+  }
+const rbutton = (act, text, cls = 'outlined', key = '') =>
+  '<button type="button" class="' +
+  cls +
+  '" data-r="' +
+  act +
+  '" data-rkey="' +
+  safe(key) +
+  '">' +
+  text +
+  '</button>'
+const selectR = (id, opts, val, label) =>
+  '<select id="' +
+  id +
+  '" aria-label="' +
+  safe(label) +
+  '">' +
+  option(Object.entries(opts), val) +
+  '</select>'
+const dayR = () => new Date().toLocaleDateString('sv-SE')
+const rlink = (url, text) =>
+  /^https?:\/\/[^\s]+$/i.test(url || '')
+    ? '<a href="' + safe(url) + '" target="_blank" rel="noopener noreferrer">' + safe(text) + ' ↗</a>'
+    : ''
+const sessionInfo = { ready: !!sessionNonce, model: '', reader: false }
+async function requestR(path, data, timeout = 55000) {
+  if (!sessionNonce) throw new Error('请从启动器打开本机版。')
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      'X-Room': sessionNonce,
+      'Content-Type': data instanceof Blob ? 'application/octet-stream' : 'application/json',
+    },
+    body: data instanceof Blob ? data : JSON.stringify(data),
+    signal: AbortSignal.timeout(timeout),
+  })
+  const obj = await response.json()
+  if (!response.ok) throw new Error(obj.error || '操作失败，未更改原记录。')
+  return obj
+}
+function tellError(e) {
+  if (e.name === 'TimeoutError') return '处理时间较长，稍后再试。'
+  if (e.name === 'TypeError') return '本机连接已断开。请重新打开启动器并刷新页面。'
+  return e.message
+}
+if (sessionNonce)
+  fetch('/health')
+    .then((res) => res.json())
+    .then((x) => {
+      Object.assign(sessionInfo, x)
+      rconnect()
+      if ($('routeRows')) renderRoutes()
+    })
+    .catch(() => {
+      sessionInfo.ready = false
+      rconnect()
+    })
+function rconnect() {
+  const el = $('rState')
+  if (!el) return
+  el.textContent = !sessionInfo.ready
+    ? '启用本机服务 ↗'
+    : sessionInfo.model
+      ? '本机模型可用'
+      : '本机服务已连接'
+  el.classList.toggle('connected', !!sessionInfo.model)
+}
+function connectionInfo() {
+  modal(
+    '本机 AI 与市场检索',
+    '<div class="rhelp"><h3>' +
+      safe(sessionInfo.model || '启动本机版') +
+      '</h3>' +
+      (!sessionInfo.model
+        ? '<p>在 Mac 上双击与网页放在一起的「启动新芽.command」，浏览器会打开本机版。运行时保留终端窗口。</p><p><a class="primary" href="http://127.0.0.1:17361/#lab" target="_blank" rel="noopener noreferrer">打开已启动的本机版 ↗</a></p>'
+        : '<p>分析时加载本地模型。空闲约 7 分钟后释放内存，下次会自动加载。</p>') +
+      '<h3>数据怎样使用</h3><p>文件和访谈在本机读取。默认使用本机模型。若在「模型设置」中指定外部模型，确认后发送对应的研究背景、创新方法或勾选材料摘要，可能收费。模型可能误读，输出只供提出假设，不能改变证据分类和三项判断。</p><p>主动检索时，搜索词与市场会发给 Google 新闻、Bing 或 Apple。请勿在检索词中填写客户姓名或未发布方案。引用前应打开原文核对。</p><p>离线文件和本机网页的浏览器存储分开，可在「历史依据」下载与导入备份。备份含录入资料，请妥善保管。</p>' +
+      '<h3>方法来源</h3><p>' +
+      rlink('https://github.com/laixi969-coder/REQ', 'REQ 真需求决策闸门') +
+      ' 依据梁宁《真需求》提炼。证据标记和实验规则由工具实现，不是书中原文。资料中的命令只当作待审查文本。</p></div>',
+  )
+}
+const blankStudy = () => ({
+  uid: Date.now().toString(36) + Math.random().toString(36).slice(3, 9),
+  q: '',
+  title: '',
+  decision: '是否值得做下一版样品',
+  stage: 'blind',
+  kind: 'goods',
+  cost: {},
+  ev: [],
+  cursor: 1,
+  rev: 0,
+})
+function entry(r, a) {
+  const e = {
+    id: 'E' + r.cursor++,
+    kind: 'note',
+    text: '',
+    via: '',
+    when: '',
+    limit: '',
+    url: '',
+    bias: 'unknown',
+    include: r.ev.filter((x) => x.include).length < 15,
+    ...a,
+  }
+  r.ev.push(e)
+  return e
+}
+function exampleMarket(r) {
+  entry(r, {
+    kind: 'market',
+    text: '小久保在日本发布了架在手冲滤杯上的辅助杯，利用底部六孔分散水流。这个结构已有替代品。',
+    via: 'KOKUBO · 产品发布稿',
+    when: '2025-02-18',
+    url: 'https://kokubopress.com/wp/wp-content/uploads/2025/02/20250218_KOKUBO_shower-drip.pdf',
+    limit: '厂商的设计说明，无法证明挂耳袋适配性和办公室购买意愿。',
+  })
+  entry(r, {
+    kind: 'market',
+    text: '日本 Watts 页面列出同类辅助杯，采集时含税标价 110 日元。',
+    via: 'Watts · 商品 366159',
+    when: '2026-12-26',
+    url: 'https://watts-online.jp/collections/kitchen-consumables/products/41844',
+    limit: '查阅日期。单店标价，非销量或本方案目标售价。',
+  })
+  entry(r, {
+    kind: 'market',
+    text: '三条公开评论里，两条同时提到不用持续看守和杯体开裂。可分开验证减少看守与改善注水，并检查结构稳定性。',
+    via: 'Watts · 滤杯辅助器买家评价',
+    when: '2026-12-26',
+    url: 'https://watts-online.jp/collections/kitchen-consumables/products/41844',
+    limit: '查阅日期。小样本、自选评论、同一商品，不代表开裂率或本方案质量。',
+  })
+}
+function approvedSignal(b) {
+  const link = b.evidenceOrigin
+  if ((linkName(temp) || priorStudy(temp)) && !link) return ''
+  if (link && !rBank.some((r) => r.uid === link.uid && r.rev === link.rev)) return ''
+  return b.signal || ''
+}
+function fromPlan(withExample = false) {
+  const m = model(brief, choice, temp),
+    r = {
+      ...blankStudy(),
+      q: brief.q,
+      title: m.name,
+      scene: m.scene,
+      task: m.goal,
+      user: m.user,
+      pain: m.pain,
+      alt: m.old,
+      plan: m.plan,
+      method: choice,
+      kind: brief.t === 'app' ? 'subscription' : 'goods',
+      trial: m.trial,
+      original: true,
+    }
+  if (withExample && choice === '10A' && brief.q === '咖啡' && !temp.name) {
+    r.example = true
+    exampleMarket(r)
+  }
+
+  if (!brief.evidenceOrigin && approvedSignal(brief))
+    entry(r, { text: brief.signal, via: brief.source || '来自创新推演的输入' })
+  if (m.proof) entry(r, { text: m.proof, via: '方案 · 验证笔记' })
+  const v = temp.experiment
+  if (v?.some((n) => n !== '')) {
+    entry(r, {
+      text: experimentStats(v).text,
+      via: '方案 · 小试记录',
+      limit: '请确认选择标准、交付条件、样本来源与时间。',
+    })
+    ;[r.cost.revenue, r.cost.variable, r.cost.fixed] = v.slice(4)
+    r.stage = 'check'
+  }
+  return r
+}
+let rBank = [],
+  study = null,
+  rTab = 'records',
+  rStored = true,
+  webPool = [],
+  searchState = {},
+  rWorking = '',
+  requestKey = 0,
+  aiPending = null,
+  aiError = '',
+  aiNew = false
+const researchShelf = recordStore(RKEY, readStudy)
+rBank = researchShelf.rows
+rStored = !researchShelf.damaged
+let studyWarning = ''
+function writeResearch(next) {
+  const result = researchShelf.save(next)
+  studyWarning = result.error || ''
+  rStored = !studyWarning
+  if (rStored) rBank = result.rows
+  else toast(studyWarning)
+  return rStored
+}
+function storeR(touch = true) {
+  if (touch) {
+    study.rev++
+    study.date = dayR()
+    aiError = ''
+  }
+  rBank = [study, ...rBank.filter((r) => r.uid !== study.uid)]
+  writeResearch(rBank)
+  if ($('rSaved')) {
+    $('rSaved').textContent = rStored ? '已存本机' : '未保存，请备份'
+    $('rSaved').classList.toggle('warn', !rStored)
+  }
+}
+function selectStudy(r, save = false) {
+  study = r
+  rTab = 'records'
+  webPool = []
+  searchState = {}
+  requestKey++
+  rWorking = ''
+  aiNew = false
+  aiError = ''
+  if (save) storeR()
+}
+function openStudy() {
+  $('req').hidden = false
+  const r = study
+  $('req').innerHTML =
+    '<div class="rheading"><h2 id="rname">' +
+    safe(r.title || r.q || '未命名') +
+    '</h2><div class="rbuttons"><button type="button" class="rState" id="rState" data-r="connection">连接状态</button>' +
+    rbutton('setup', '验证条件', 'linkbtn') +
+    selectR('rStage', { blind: '想法盲测', check: '经营体检', quick: '快速判断' }, r.stage, '研究方式') +
+    rbutton('tolab', '返回方案 ↓', 'outlined') +
+    '</div></div>' +
+    '<div class="rdesk"><aside class="rleft"><div class="rnav" id="rNav"></div><div id="rContent"></div></aside><article id="rDoc"></article></div>'
+  $('rStage').onchange = (e) => {
+    study.stage = e.target.value
+    storeR()
+    renderR()
+  }
+  rconnect()
+  renderR()
+}
+function renderR() {
+  if (!inResearch()) return
+  $('rname').textContent = study.title || study.q || '未命名'
+  $('rNav').innerHTML = Object.entries({
+    records: '证据 ' + study.ev.length,
+    market: '市场检索',
+    cost: '成本测算',
+  })
+    .map(([id, n]) => rbutton('tab', n, id === rTab ? 'on' : '', id))
+    .join('')
+  $('rContent').innerHTML = rTab === 'records' ? rRecords() : rTab === 'market' ? rMarket() : rCosts()
+  rReport()
+}
+function rRecords() {
+  const r = study,
+    ev = r.ev
+  return (
+    '<div class="rrow">' +
+    rbutton('add', '＋ 添加证据', 'primary') +
+    rbutton('import', '导入资料', 'outlined') +
+    '<small id="rSaved">' +
+    (!rStored ? '请备份' : rBank.includes(r) ? '已存本机' : r.example ? '样例' : '未保存') +
+    '</small></div>' +
+    '<div class="guideR">' +
+    (ev.length ? 'AI 仅读取勾选摘录，最多 15 条，每条前 290 字。' : '') +
+    '</div>' +
+    (ev.length
+      ? '<div class="evList">' +
+        ev
+          .map(
+            (e) =>
+              '<section id="rec-' +
+              e.id +
+              '" class="ecard" tabindex="-1"><div class="ehead"><label><input type="checkbox" data-use="' +
+              e.id +
+              '" ' +
+              (e.include ? 'checked' : '') +
+              '> ' +
+              e.id +
+              '　' +
+              safe(reqTypes[e.kind]) +
+              '</label>' +
+              rbutton('evEdit', e.kind === 'note' ? '归类' : '编辑', 'linkbtn', e.id) +
+              '</div>' +
+              (e.url?.includes('20250218_KOKUBO_shower-drip.pdf')
+                ? '<a class="coffee-photo" href="' +
+                  kit.external.X1.url +
+                  '" target="_blank" rel="noopener noreferrer">' +
+                  refImage('X1') +
+                  '<small>小久保 · 品牌实拍与图源 ↗</small></a>'
+                : '') +
+              '<p>' +
+              safe(e.text.slice(0, 188)) +
+              (e.text.length > 188 ? '…' : '') +
+              '</p><small>' +
+              safe(
+                [e.via, e.when, e.bias !== 'unknown' ? biases[e.bias] : ''].filter(Boolean).join(' · '),
+              ) +
+              ' ' +
+              rlink(e.url, '原文') +
+              '</small>' +
+              (e.limit ? '<small>' + safe(e.limit) + '</small>' : '') +
+              '</section>',
+          )
+          .join('') +
+        '</div>'
+      : '<div class="rBlank"><p>暂无记录</p>' +
+        rbutton('tab', '查找竞品 →', 'linkbtn', 'market') +
+        '</div>')
+  )
+}
+function rCite(list) {
+  return unique(list.map((e) => e.id))
+    .slice(0, 8)
+    .map((id) => rbutton('cite', id, 'cite', id))
+    .join(' ')
+}
+function valueLook(r) {
+  const s = [r.q, r.title, r.task, r.pain, r.plan, ...r.ev.map((e) => e.text.slice(0, 240))].join(' '),
+    which = []
+  if (/安心|安全感|不确定|担心|忘|害怕|出错/.test(s)) which.push('保障感可观察重复确认或回避行为是否改变。')
+  if (/愉快|仪式|快乐|解压|治愈|情绪|陪伴|愉悦|放松|手办|兴趣|喜欢/.test(s))
+    which.push('愉悦感可看无人提醒时是否仍自愿体验或保留。')
+  if (/社交|身份|彰显|礼品|公开|展示|手办|礼物|送礼/.test(s))
+    which.push('表达价值要问希望被谁看见，并区分购买人和使用人。')
+  if (!which.length) which.push('对照旧办法的时间、返工与结果。若主张情绪价值，请让用户复现当时的行为。')
+  return which.join('')
+}
+function rReport() {
+  if (!inResearch()) return
+  drawPlan()
+  const r = study,
+    j = judge(r),
+    v = r.stage === 'check',
+    quick = r.stage === 'quick',
+    cost = j.cost,
+    proof = r.ev.filter((e) => e.kind === 'market'),
+    base = r.ev.filter((e) => e.kind === 'note'),
+    caveats = unique(r.ev.flatMap((e) => evidenceFlags(e.text))).slice(0, 5)
+  const fullDetail =
+    '<details class="rLayers"><summary>判断详情</summary>' +
+    j.items.map((x, i) => '<p><b>' + reqStatus[i] + '</b>　' + safe(x.why) + '</p>').join('') +
+    [
+      ['价值', valueLook(r)],
+      [
+        '共识',
+        (r.payer ? '填写的付款和决策方为「' + r.payer + '」。' : '付费、使用与决策角色尚未核对。') + j.alt,
+      ],
+      ['模式', reqPurposes[r.kind][1] + ' 核对谁负责获客、履约和售后，谁承担失败成本。'],
+      ['求真', j.gap + ' 记录与预期相反的选择和退出原因。'],
+    ]
+      .map(([k, t]) => '<p><b>' + k + '</b>　' + safe(t) + '</p>')
+      .join('') +
+    '</details>'
+  const st = (x, i) =>
+    '<section class="' +
+    (x.tag === '有反证' ? 'bad' : x.tag === '有支持' ? 'yes' : 'pending') +
+    '"><b>' +
+    reqStatus[i] +
+    '</b><strong>' +
+    x.tag +
+    '</strong>' +
+    rCite([...x.minus, ...x.plus]) +
+    '</section>'
+  const budget = '期限　' + (r.deadline || '待商定') + '　　 成本上限　' + (r.budget || '待商定')
+  const support = j.support,
+    counter = j.against
+  const section = (title, txt) => '<div class="rsub"><h3>' + title + '</h3>' + txt + '</div>'
+  $('rDoc').innerHTML =
+    '<div class="rtop"><div><small>投入建议' +
+    (r.example ? ' · 咖啡示例' : '') +
+    '</small><h2>' +
+    safe(j.resource) +
+    '</h2></div>' +
+    '</div><p class="rwhy">' +
+    safe(j.why) +
+    '</p><div class="judges">' +
+    j.items.map(st).join('') +
+    '</div>' +
+    fullDetail +
+    (sessionNonce ? pivotUI(r) : '') +
+    '<div id="rai" aria-live="polite">' +
+    aiPanel() +
+    '</div>' +
+    (sessionNonce ? marketUI(r) : '') +
+    (cost.out.length || v
+      ? section(
+          '经营边界',
+          rMetrics(cost) +
+            '<p class="smallr">' +
+            safe(r.actual && r.period && r.book ? '实账 · ' + r.book : '情景测算') +
+            ' ' +
+            rbutton('tab', '编辑测算 →', 'linkbtn', 'cost') +
+            '</p>',
+        )
+      : '') +
+    (quick
+      ? ''
+      : section(
+          '支持与反证',
+          '<p><b>支持</b>　' +
+            (support ? safe(support.text.slice(0, 150)) + rCite([support]) : '暂无行为记录') +
+            '</p>' +
+            '<p><b>反证</b>　' +
+            (counter
+              ? safe(counter.text.slice(0, 150)) + rCite([counter])
+              : cost.loss
+                ? '按输入成本，继续按当前条件交付无法覆盖变动成本。'
+                : '暂无记录') +
+            '</p>' +
+            '<p><b>替代解释</b>　' +
+            safe(j.alt) +
+            '</p>' +
+            (proof.length
+              ? '<p><b>外部市场</b>　' +
+                proof.length +
+                ' 条摘录，仅作参照。' +
+                rCite(proof) +
+                '</p>' +
+                marketReadout(r)
+              : '') +
+            (base.length
+              ? '<p class="unconfirmed">有 ' + base.length + ' 条待核实。' + rCite(base) + '</p>'
+              : '') +
+            caveats.map((t) => '<small class="rWarn">' + t + '</small>').join(''),
+        )) +
+    '<div class="rNext"><small>下一步</small><h3>' +
+    safe(j.gap) +
+    '</h3><p><b>对象</b>　' +
+    safe(j.who) +
+    '</p><p><b>动作</b>　' +
+    safe(j.what) +
+    '</p><p><b>指标</b>　' +
+    safe(j.measure) +
+    '</p><details><summary>继续与停止条件</summary><p><b>继续</b>　' +
+    safe(j.goOn) +
+    '</p><p><b>停止或修正</b>　' +
+    safe(j.halt) +
+    '</p></details><div class="exboundary">' +
+    safe(budget) +
+    ' ' +
+    rbutton('setup', '补充约束', 'linkbtn') +
+    '</div></div>' +
+    '<div class="rfoot">' +
+    rbutton('iterate', '推演下一版', 'primary') +
+    rbutton('tolab', '返回方案 ↓') +
+    rbutton('export', '导出报告 ↓', 'outlined') +
+    '</div>'
+  const ask = $('rDoc').querySelector('.askAI')
+  if (ask) ask.disabled = !!aiPending
+  if ($('rPivot')) $('rPivot').disabled = !!aiPending
+}
+function rMetrics(cost) {
+  return cost.out.length
+    ? '<div class="rMetrics">' +
+        cost.out.map(([n, v]) => '<span><small>' + n + '</small><b>' + safe(v) + '</b></span>').join('') +
+        '</div>'
+    : ''
+}
+function rCosts() {
+  const r = study
+  return (
+    '<p class="guideR">单位为元，未知请留空。</p><form id="rNumbers">' +
+    '<label>统计周期<input maxlength="50" name="period" placeholder="如 2026 年 11 月" value="' +
+    safe(r.period) +
+    '"></label>' +
+    '<div class="nGrid">' +
+    Object.entries(reqNum)
+      .map(
+        ([k, n]) =>
+          '<label>' +
+          n +
+          '<input type="number" step="' +
+          (['orders', 'capacity', 'buyers'].includes(k) ? '1' : '0.01') +
+          '" min="0" max="999999999" name="' +
+          k +
+          '" value="' +
+          safe(r.cost[k]) +
+          '"></label>',
+      )
+      .join('') +
+    '</div>' +
+    '<label>数据出处与限制<input name="book" maxlength="240" placeholder="例如对账单，剔除退款与内部单" value="' +
+    safe(r.book) +
+    '"></label><label class="checkR"><input type="checkbox" name="actual" ' +
+    (r.actual ? 'checked' : '') +
+    '> 来自同一周期的实际经营记录</label><button type="submit" class="primary">更新判断</button></form>' +
+    '<details class="rLayers"><summary>计算口径</summary><p>每单贡献为净实收减变动成本。获客费用单列，避免重复。回本单量为本期固定费用与获客投入之和除以正的每单贡献，向上取整。同期经营结余用单量乘贡献，再扣两项支出。未填获客费用时另行标记。该结果未考虑其他未列项目。</p><p>获取一个新付费客户的成本为同渠道同期获客支出除以新增付费人数。现金缓冲为可用现金除以稳定的月净消耗，不适用于明显季节性业务。</p></details>'
+  )
+}

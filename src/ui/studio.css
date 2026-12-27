@@ -1,0 +1,472 @@
+@media (min-width: 901px) and (max-width: 1170px) {
+  .head {
+    gap: 18px;
+  }
+  .head nav {
+    gap: 14px;
+  }
+  .head nav button {
+    font-size: 14px;
+  }
+  .head .full {
+    display: none;
+  }
+}
+@media (min-width: 901px) and (max-width: 966px) {
+  .head nav b {
+    display: none;
+  }
+}
+@media (max-width: 570px) {
+  .head nav {
+    gap: 2px;
+    justify-content: space-between;
+  }
+  .head nav b {
+    display: none;
+  }
+  .head nav button {
+    font-size: clamp(11.5px, 3.22vw, 13px);
+  }
+}
+@media (max-width: 350px) {
+  .head nav {
+    gap: 1px;
+  }
+  .head nav button {
+    font-size: 11px;
+    letter-spacing: -0.15px;
+  }
+}
+#studio {
+  max-width: 1430px;
+  margin: auto;
+  padding: 28px var(--edge) 66px;
+  scroll-margin-top: 112px;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.sline,
+.scontext,
+.scontext > div,
+.sfoot,
+#shotFoot,
+.apiActions,
+.apiIntro,
+.renderTools,
+.nameRefine,
+#renderLine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sline,
+.scontext,
+#shotFoot,
+.apiIntro,
+.renderTools {
+  justify-content: space-between;
+}
+.scontext {
+  border-block: 1px solid var(--line);
+  margin: 20px 0;
+  padding: 14px 0;
+}
+.scontext b {
+  font-size: 16px;
+}
+.scontext .linkbtn {
+  font-size: 13px;
+}
+.packLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.1fr);
+  gap: 20px;
+  align-items: start;
+}
+.packLayout > div {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.spane {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+  padding: 20px 23px;
+}
+.sline h2 {
+  font-size: 21px;
+  line-height: 1.3;
+}
+.sline .linkbtn,
+#shotFoot .linkbtn {
+  font-size: 13px;
+}
+.brandList {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+.nameOpt {
+  display: grid;
+  grid-template-columns: minmax(76px, 25%) 1fr;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 14px;
+  border-radius: 5px;
+  text-align: left;
+  border: 1px solid var(--line);
+}
+.nameOpt b {
+  font-size: 19px;
+  font-weight: 680;
+  color: var(--navy);
+}
+.nameOpt span {
+  font-size: 13px;
+  color: var(--sub);
+  line-height: 1.65;
+  font-weight: 400;
+}
+.nameOpt:hover,
+.nameOpt.selected {
+  border-color: var(--primary);
+}
+.nameOpt.selected {
+  background: #f1f5ff;
+  box-shadow: inset 3px 0 var(--primary);
+}
+.nameOpt.selected b,
+.toBrand {
+  color: var(--accent);
+}
+.packFields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.spane label,
+.colorHead,
+.artConfig label {
+  display: block;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--sub);
+  font-weight: 550;
+}
+.spane input,
+.spane select,
+.spane textarea,
+.artConfig select,
+.artConfig input {
+  display: block;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  min-height: 39px;
+  background-color: white;
+  border: 1px solid #cbd3e1;
+  border-radius: 5px;
+  margin-top: 5px;
+  padding-inline: 10px;
+  font-size: 14px;
+  color: var(--ink);
+  font-weight: 400;
+}
+.spane select,
+.artConfig select {
+  padding-right: 26px;
+  text-overflow: ellipsis;
+}
+.spane textarea {
+  padding: 12px;
+  line-height: 1.6;
+  resize: vertical;
+}
+.nameRefine,
+.renderTools {
+  margin-top: 13px;
+  align-items: end;
+}
+.nameRefine > label,
+.renderTools label {
+  flex: 1;
+}
+.nameRefine button,
+.renderTools button {
+  min-height: 39px;
+}
+.spane small {
+  display: block;
+  line-height: 1.6;
+}
+.spane #nameMessage,
+.spane #artMessage {
+  margin-top: 9px;
+}
+.spane .sline + .packFields {
+  margin-top: 16px;
+}
+.colorHead {
+  margin: 16px 0 7px;
+}
+.colorHead span {
+  margin-left: 12px;
+  color: var(--navy);
+}
+.swatches {
+  display: flex;
+  gap: 7px;
+}
+.swatches button {
+  flex: 1;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.swatches span {
+  display: block;
+  width: 100%;
+  height: 30px;
+  border-radius: 3px;
+}
+.swatches [aria-pressed='true'] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+#packImage {
+  border-radius: 5px;
+  overflow: hidden;
+  background: #f3f5f9;
+  margin: 12px 0;
+  scroll-margin-top: 110px;
+}
+#packImage svg,
+#packImage img {
+  display: block;
+  object-fit: contain;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.25;
+}
+.artSwitch {
+  display: flex;
+  background: var(--light);
+  padding: 3px;
+  border-radius: 6px;
+  gap: 2px;
+}
+.artTab {
+  border-radius: 4px;
+  padding: 6px 10px;
+  font-size: 12.5px;
+  color: var(--sub);
+}
+.artTab[aria-pressed='true'] {
+  color: var(--accent);
+  background: white;
+  box-shadow: 0 1px 3px #1721391f;
+}
+#shotFoot > div .linkbtn + .linkbtn {
+  margin-left: 16px;
+}
+.spane #shotFoot b {
+  font-size: 14px;
+}
+.sfoot {
+  margin-top: 18px;
+}
+#renderLine {
+  font-size: 13px;
+  color: var(--sub);
+  margin: 15px 0 10px;
+}
+#renderLine b {
+  color: var(--ink);
+}
+#artBrief {
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+}
+#artBrief summary {
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--sub);
+}
+#artBrief .sline {
+  margin-top: 10px;
+}
+.renderTools .primary {
+  min-width: 155px;
+}
+#jobActions {
+  margin-top: 5px;
+}
+.artConfig .apiBase {
+  display: block;
+  margin: -4px 0 8px;
+  overflow-wrap: anywhere;
+}
+.artConfig .apiTip {
+  font-size: 13px !important;
+  background: #f0f4ff;
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin: 7px 0;
+  color: var(--sub);
+}
+.artConfig .apiActions {
+  margin: 13px 0;
+}
+.artConfig small {
+  font-weight: 400;
+}
+.apiIntro {
+  color: var(--sub);
+  font-size: 13px;
+}
+#testState,
+#syncState {
+  color: var(--accent);
+  font-size: 13px;
+  line-height: 1.7;
+}
+#artModels {
+  border-top: 1px solid var(--line);
+  margin-top: 12px;
+  padding-top: 8px;
+}
+#artModels label + label {
+  margin-top: 8px;
+}
+@media (max-width: 1100px) {
+  .spane {
+    padding: 16px;
+  }
+  .packLayout {
+    gap: 12px;
+  }
+  .packLayout > div {
+    gap: 12px;
+  }
+}
+@media (max-width: 900px) {
+  #studio {
+    padding-top: 21px;
+  }
+  .packLayout {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .packLayout > div {
+    display: contents;
+  }
+  .packLayout .spane {
+    width: 100%;
+  }
+  .scontext {
+    margin: 14px 0;
+  }
+  .nameOpt {
+    padding: 10px;
+  }
+  .nameOpt b {
+    font-size: 17px;
+  }
+  .nameOpt span {
+    font-size: 12px;
+  }
+  .spane label input,
+  .spane label select,
+  .artConfig select {
+    font-size: 16px;
+  }
+  .sline h2 {
+    font-size: 19px;
+  }
+  #packImage svg,
+  #packImage img {
+    max-height: 540px;
+  }
+  #packImage {
+    display: flex;
+    justify-content: center;
+  }
+  .artSwitch button {
+    padding: 5px 8px;
+  }
+}
+@media (max-width: 620px) {
+  .spane {
+    padding: 14px;
+  }
+  .packFields,
+  .swatches {
+    gap: 8px;
+  }
+  #studio .rheading h1 {
+    font-size: 25px;
+  }
+  .sline,
+  .renderTools,
+  .nameRefine {
+    gap: 8px;
+  }
+  .spane select,
+  .spane label input {
+    font-size: 14px;
+  }
+  .renderTools .primary {
+    min-width: 116px;
+  }
+  .scontext > div {
+    gap: 8px;
+  }
+  .scontext b {
+    font-size: 14px;
+  }
+  .sline h2 {
+    font-size: 17px;
+  }
+  .apiActions {
+    gap: 6px;
+  }
+  #studio .rheading p {
+    font-size: 13px;
+  }
+}
+
+.seePackage {
+  display: none;
+}
+@media (max-width: 900px) {
+  .packStage > section:first-child {
+    order: -1;
+  }
+  .seePackage {
+    display: inline-flex;
+  }
+  #packImage svg,
+  #packImage img {
+    max-height: 42svh;
+  }
+  #packImage {
+    margin: 8px 0;
+  }
+  #shotFoot small {
+    display: none;
+  }
+  .artSwitch {
+    flex-wrap: wrap;
+  }
+  .scontext {
+    margin: 10px 0;
+  }
+  .packStage > section:first-child {
+    padding-block: 11px;
+  }
+}

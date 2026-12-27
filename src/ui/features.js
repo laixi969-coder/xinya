@@ -1,0 +1,155 @@
+const marketLabels = ['竞品与渠道对照', '需求假设', '其他解释', '下一步核实'],
+  ideaLabels = ['产品名', '品类机会', '设计方案', '验证实验']
+let marketWork = null,
+  ideaWork = null,
+  ideaResult = null
+function marketInputs(r) {
+  return r.ev.filter((e) => e.include && e.kind === 'market').slice(0, 15)
+}
+function aiParagraphs(a, labels) {
+  return a.texts.map((x, i) => `<p><b>${labels[i]}</b>　${safe(x)}</p>`).join('')
+}
+function anchorExcerpt(r, id) {
+  const e = r.ev.find((x) => x.id === id)
+  return (
+    '<div class="focusQuote"><strong>材料摘录</strong> ' +
+    rCite([e]) +
+    '<p>' +
+    safe(e.text.slice(0, 290)) +
+    '</p><small>' +
+    safe([e.via, e.when, e.limit].filter(Boolean).join(' · ')) +
+    '</small></div><b>模型推测与核实建议</b>'
+  )
+}
+function marketUI(r) {
+  const a = r.marketAI,
+    count = marketInputs(r).length,
+    busy = marketWork?.uid === r.uid
+  return `<section class="modelRead" id="marketRead"><div class="sline">${routeChip('market')}<button class="outlined" id="runMarket" type="button" ${busy ? 'disabled' : ''}>${busy ? '分析中…' : a ? '重新分析市场' : 'AI 市场分析'}</button></div>
+ <small>${count ? '已选 ' + count + ' 条市场摘录' : '未选摘录，仅生成假设。'}</small>
+ ${busy ? '<p>正在比较替代品与渠道…</p>' : marketWork?.error && marketWork.id === r.uid ? `<p>${safe(marketWork.error)}</p>` : ''}
+ ${!a ? '' : a.rev !== r.rev ? '<p>资料已变，请重新分析市场。</p>' : `<details open><summary>${a.used.length ? '市场解读 · 待核查' : '调研假设 · 无市场依据'}</summary><small>${safe(a.model)}</small>${a.anchor ? anchorExcerpt(r, a.anchor) : ''}${aiParagraphs(a, marketLabels)}${a.used.length ? '<p>阅读材料 ' + rCite(r.ev.filter((e) => a.used.includes(e.id))) + '</p>' : ''}</details>`}</section>`
+}
+async function analyzeMarket() {
+  const r = study,
+    rev = r.rev
+  if (marketWork?.uid) return toast('当前有市场分析正在进行')
+  marketWork = { uid: r.uid }
+  rReport()
+  try {
+    const result = await textRun('market', '/market', {
+      ctx: {
+        品类: r.q,
+        方案: r.title,
+        人群: r.user,
+        场景: r.scene,
+        任务: r.task,
+        替代: r.alt,
+        价格: r.price,
+      },
+      evidence: marketInputs(r).map((e) => ({
+        id: e.id,
+        text: e.text.slice(0, 290),
+        sample: [e.via, e.when, e.limit].join(' ').slice(0, 130),
+      })),
+    })
+    if (study !== r || study.rev !== rev) throw Error('资料已更新，请重新分析。')
+    r.marketAI = { ...result, rev }
+    storeR(false)
+    marketWork = null
+  } catch (e) {
+    marketWork = { id: r.uid, error: tellError(e) }
+  } finally {
+    rReport()
+  }
+}
+function ideaData() {
+  const m = model(brief, choice, temp)
+  return {
+    品类: brief.q,
+    用户: m.user,
+    时刻: m.scene,
+    目标: m.goal,
+    障碍: m.pain,
+    现有替代: m.old,
+    已有设计: m.name + ' · ' + m.plan,
+    参考案例: m.a.brand + ' · ' + m.a.product,
+    创新方法: m.a.tag,
+    案例做法: m.a.way,
+    用户观察: linkName(temp) ? '' : approvedSignal(brief),
+    销售渠道: m.channel,
+    ...innovationBasis(),
+  }
+}
+function ideaKey() {
+  return JSON.stringify([active, choice, temp.review, temp.originStudy, ideaData()])
+}
+function innovationUI() {
+  const id = ideaKey(),
+    a = ideaResult?.id === id ? ideaResult : null
+  return `<section class="modelRead" id="ideaRead"><div class="sline">${routeChip('idea')}<button type="button" id="runIdea" class="outlined" ${ideaWork ? 'disabled' : ''}>${ideaWork ? '推演中…' : a ? '换一个方向' : 'AI 推演新版'}</button></div>
+ ${a?.error ? `<p>${safe(a.error)}</p>` : a ? `<small>待验证 · ${safe(a.model)}</small>${aiParagraphs(a, ideaLabels)}<button type="button" class="primary" id="useIdea">采用为新版</button>` : ''}</section>`
+}
+async function generateIdea() {
+  if (ideaWork) return
+  const ctx = ideaData(),
+    id = ideaKey()
+  ideaWork = id
+  renderIdea()
+  try {
+    const result = await textRun('idea', '/innovate', { ctx })
+    ideaResult = { ...result, id }
+  } catch (e) {
+    ideaResult = { error: tellError(e), id }
+  } finally {
+    ideaWork = null
+    renderIdea()
+  }
+}
+function renderIdea() {
+  if (view === 'lab' && $('ideaRead')) $('ideaRead').outerHTML = innovationUI()
+}
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'runMarket') analyzeMarket()
+  if (e.target.id === 'jumpMarket') $('marketRead')?.scrollIntoView({ block: 'center' })
+  if (e.target.id === 'runIdea') generateIdea()
+  if (e.target.id === 'useIdea' && ideaResult?.id === ideaKey()) {
+    const [name, opp, plan, trial] = ideaResult.texts,
+      goal = model(brief, choice, temp).goal
+    savePlan()
+    if (!storageOK) return
+    temp = {
+      name,
+      opp,
+      plan,
+      trial,
+      goal,
+      aiDraft: true,
+      ...priorReference(brief.q),
+      ideaModel: ideaResult.model,
+    }
+    active = ''
+    demo = false
+    ideaResult = null
+    labStart()
+    savePlan()
+    $('plan').scrollIntoView({ block: 'start' })
+  }
+})
+const sampleScene = '__SCENE__'
+function matchesSample(p) {
+  return (
+    choice === '10A' &&
+    brief.q === '咖啡' &&
+    p.name === '匀滴' &&
+    p.form === 'box' &&
+    p.style === 'rings' &&
+    p.ink === 0 &&
+    ['shelf', 'auto'].includes(p.photo) &&
+    !p.customPrompt &&
+    !p.location &&
+    p.label === '挂耳分水桥' &&
+    p.sub === '挂耳咖啡   /   DRIP COFFEE' &&
+    p.series === 'S E R I E S   /   01'
+  )
+}

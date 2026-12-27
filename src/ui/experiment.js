@@ -1,0 +1,154 @@
+const expNames = [
+  '旧版参与人数',
+  '旧版实际选择人数',
+  '新版参与人数',
+  '新版实际选择人数',
+  '新版每单实收（元）',
+  '每单变动成本（元）',
+  '本次固定投入（元）',
+]
+function experimentStats(v) {
+  if (!v || v.every((x) => x === '')) return { text: '', ok: true }
+  let [oldN, oldY, newN, newY, price, cost, fixed] = v.map(Number),
+    error = (text) => ({ text, ok: false })
+  if (
+    v.some(
+      (x, i) =>
+        x !== '' &&
+        (!Number.isFinite(+x) ||
+          +x < 0 ||
+          +x > 999999999 ||
+          (i < 4 && !Number.isInteger(+x)) ||
+          (i >= 4 && !/^\d+(?:\.\d{1,2})?$/.test(x))),
+    )
+  )
+    return error('人数请填非负整数，金额最多两位小数，每项不超过 999999999。')
+  let s = ''
+  if (v.slice(0, 4).some((x) => x !== '')) {
+    if (v.slice(0, 4).includes('') || !oldN || !newN || oldY > oldN || newY > newN)
+      return error('请填齐两组人数，参与人数要大于零，实际选择人数不能超过参与人数。')
+    let a = (oldY / oldN) * 100,
+      b = (newY / newN) * 100,
+      d = b - a,
+      delta =
+        d === 0
+          ? '持平'
+          : Math.abs(d) < 0.01
+            ? '相差不足 0.01 个百分点'
+            : (d > 0 ? '高出 ' : '低于 ') + Math.abs(d).toFixed(2) + ' 个百分点'
+    s =
+      '旧版 ' +
+      oldY +
+      '/' +
+      oldN +
+      '（' +
+      a.toFixed(2) +
+      '%），新版 ' +
+      newY +
+      '/' +
+      newN +
+      '（' +
+      b.toFixed(2) +
+      '%），新版与旧版相比' +
+      delta +
+      '。' +
+      (d > 0 ? '换一批目标用户再测，追踪下次主动选择。' : '先问未选择者为什么放弃，再决定改哪一步。') +
+      ' 仅描述本次样本，无法确认因果。'
+  }
+  if (v.slice(4).some((x) => x !== '')) {
+    if (v[4] === '' || v[5] === '') return error('请同时填写每单实收和变动成本。')
+    let cents = (x) => Math.round(x * 100),
+      unit = cents(price) - cents(cost)
+    s +=
+      (s ? '\n' : '') +
+      '每单实收 ' +
+      price +
+      ' 元，变动成本 ' +
+      cost +
+      ' 元，每单贡献 ' +
+      (unit / 100).toFixed(2) +
+      ' 元。' +
+      (unit <= 0
+        ? '当前每增加一单都无法贡献固定投入，先查定价或交付成本。'
+        : v[6] !== ''
+          ? '覆盖 ' + fixed + ' 元固定投入至少需要 ' + Math.ceil(cents(fixed) / unit) + ' 单。'
+          : '填写固定投入后可估算回本单量。')
+  }
+  return { text: s, ok: true }
+}
+function expShow(v) {
+  let r = experimentStats(v)
+  return r.text ? '<p class="edata">' + safe(r.text) + '</p>' : ''
+}
+function experimentForm() {
+  modal(
+    '小试数据 · ' + model(brief, choice, temp).name,
+    '<p class="muted">同一时段、可比人群、同一选择标准。先确定统计的是预约、付费还是再次选择。每组每人只计一次。</p><div class="fields expinputs">' +
+      expNames
+        .map(
+          (n, i) =>
+            (i === 4
+              ? '<p class="muted">可选。变动成本包含物料、履约和售后。每单贡献等于实收减去变动成本。</p>'
+              : '') +
+            '<label>' +
+            n +
+            '<input type="number" min="0" step="' +
+            (i < 4 ? '1' : '0.01') +
+            '" value="' +
+            safe(temp.experiment?.[i] || '') +
+            '"></label>',
+        )
+        .join('') +
+      '</div><div id="numbers" class="rule" role="status"></div><div class="tools2">' +
+      labButton('applydata', '记录并保存方案', 'primary') +
+      labButton('cancel', '取消', 'outlined') +
+      '</div>',
+  )
+  const update = () => {
+    const r = readExperiment()
+    $('numbers').textContent = r.text || '录入两组选择人数或单笔成本，结果会在这里显示。'
+    document.querySelector('[data-lab=applydata]').disabled = !r.ok
+  }
+  document.querySelector('.expinputs').oninput = update
+  update()
+}
+function readExperiment() {
+  let fields = Array.from(document.querySelectorAll('.expinputs input')),
+    v = fields.map((x) => x.value)
+  return fields.some((x) => !x.validity.valid)
+    ? { ok: false, text: '请检查输入，金额精确到分，人数为非负整数。' }
+    : { ...experimentStats(v), v }
+}
+function applyExperiment() {
+  const r = readExperiment()
+  if (!r.ok) return
+  const review = linkName(temp)
+  if (review) {
+    // Never replace accounting data or a user-classified observation with sample economics.
+    const prev = experimentStats(temp.experiment).text
+    const note = review.ev.find((e) => e.kind === 'note' && e.via === '方案 · 小试记录' && e.text === prev)
+    if (note && r.text) note.text = r.text
+    else if (note) review.ev = review.ev.filter((e) => e !== note)
+    else if (r.text)
+      entry(review, {
+        text: r.text,
+        include: false,
+        via: '方案 · 小试记录',
+        limit: '样本记录，另核对实际履约条件。',
+      })
+    const columns = ['revenue', 'variable', 'fixed']
+    if (
+      !review.actual &&
+      columns.every((k, i) => (review.cost[k] || '') === (temp.experiment?.[i + 4] || ''))
+    ) {
+      columns.forEach((k, i) => (review.cost[k] = r.v[i + 4]))
+    }
+    if (study !== review) selectStudy(review)
+    storeR()
+    if (inResearch()) renderR()
+  }
+  temp.experiment = r.v
+  if (r.text && r.v[0] && (!temp.verdict || temp.verdict === '尚未实测')) temp.verdict = '正在验证'
+  $('modal').close()
+  savePlan()
+}

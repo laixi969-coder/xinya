@@ -1,0 +1,5 @@
+* text=auto
+*.webp binary
+dist/*.html binary linguist-generated=true
+dist/*.command text eol=lf linguist-generated=true
+*.zsh text eol=lf

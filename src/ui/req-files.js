@@ -1,0 +1,411 @@
+let excerpts = [],
+  fileLabel = '',
+  importTitle = ''
+function rImport() {
+  excerpts = []
+  fileLabel = ''
+  modal(
+    '从资料里找证据',
+    '<div class="rform"><p>支持 UTF-8 文本、Markdown、CSV 和 JSON。本机版另可识别 PDF 与图片。文件原件不会进入研究记录，只保留你选中的摘录。</p>' +
+      '<input id="eFile" type="file" accept=".txt,.json,.md,.csv,.tsv,.pdf,.jpg,.jpeg,.png,.webp,.heic"><small>文本限 5 MB，PDF 和图片限 60 MB。PDF 最多读取前 120 页、其中 45 张扫描页，超过约 30 万字会停止。请按页核实 OCR 结果。</small>' +
+      '<p id="importState" class="eHint" role="status">按行、段落或页码拆分，最多预览 3000 段。每段勾选后先记为待核实线索。</p><div id="previewR"></div></div>',
+  )
+  const fileInput = $('eFile')
+  fileInput.onchange = async () => {
+    const file = fileInput.files[0]
+    if (!file) return
+    const kind = file.name.split('.').pop().toLowerCase(),
+      m = $('importState'),
+      panel = $('previewR')
+    excerpts = []
+    fileLabel = file.name.slice(0, 140)
+    panel.innerHTML = ''
+    m.textContent = '正在本机读取文件，请稍候…'
+    let rows = [],
+      prefix = ''
+    try {
+      if (['pdf', 'jpg', 'jpeg', 'png', 'heic', 'webp'].includes(kind)) {
+        if (!sessionNonce) throw new Error('请用「启动新芽.command」打开本机版，再导入 PDF 或图片。')
+        if (file.size > 60 * 1024 * 1024) throw new Error('请使用 60 MB 以内的文件。')
+        const x = await requestR('/read/' + kind, file, 320000)
+        if (!m.isConnected || fileInput.files[0] !== file) return
+        rows = x.pages.map((a) => ({
+          pos: '第 ' + a.page + ' 页' + (a.ocr ? ' · OCR' : ''),
+          text: a.text.replace(/[ﬀ-ﬆ]/g, (c) => c.normalize('NFKC')),
+        }))
+        prefix = '提取到 ' + x.pages.length + ' / ' + x.total + ' 页文字。'
+      } else {
+        if (file.size > 5242880 || !['txt', 'md', 'csv', 'tsv', 'json'].includes(kind))
+          throw new Error('请使用 5 MB 以内的 UTF-8 文本、CSV 或 JSON。')
+        let body = await file.text()
+        if (!m.isConnected || fileInput.files[0] !== file) return
+        let content
+        if (kind === 'json') {
+          const v = JSON.parse(body)
+          content = (Array.isArray(v) ? v : [v]).map((x) => (typeof x === 'string' ? x : JSON.stringify(x)))
+        } else if (kind === 'csv' || kind === 'tsv') {
+          const lines = []
+          let start = 0,
+            inside = false
+          for (let i = 0; i < body.length; i++) {
+            if (body[i] === '"') inside = !inside
+            if (body[i] === '\n' && !inside) {
+              lines.push(body.slice(start, i))
+              start = i + 1
+            }
+          }
+          lines.push(body.slice(start))
+          content = lines
+        } else content = body.split(kind === 'md' ? /\n\s*\n/ : /\n/)
+        rows = content
+          .slice(0, 3000)
+          .map((text, i) => ({ pos: '第 ' + (i + 1) + (kind === 'txt' ? ' 行' : ' 段'), text }))
+        if (content.length > 3000) prefix = '仅取前 3000 段。'
+      }
+      for (const a of rows) {
+        const t = a.text.trim()
+        for (let i = 0; i < t.length && excerpts.length < 3000; i += 680)
+          excerpts.push({
+            pos: a.pos + (t.length > 680 ? ' · ' + (i / 680 + 1) : ''),
+            text: t.slice(i, i + 680),
+          })
+      }
+      if (!excerpts.length) throw new Error('未发现可用文字。')
+      const themes = needs
+        .map((n) => [n.label, excerpts.filter((t) => n.re.test(t.text)).length])
+        .filter((x) => x[1])
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+      m.textContent =
+        prefix +
+        '共 ' +
+        excerpts.length +
+        ' 段。' +
+        (themes.length
+          ? '关键词命中 ' +
+            themes.map(([k, v]) => k + ' ' + v + ' 段').join('、') +
+            '。一段可多次归类，不代表人数或需求规模。'
+          : '')
+      panel.innerHTML =
+        '<div class="rrow"><input id="fExcerpt" placeholder="搜索原文或页码" aria-label="筛选片段">' +
+        selectR(
+          'fTheme',
+          { all: '全部主题', ...Object.fromEntries(needs.map((n, i) => [i, n.label])) },
+          'all',
+          '筛选主题',
+        ) +
+        '</div><div id="reviewList"></div><div class="tools2">' +
+        rbutton('addFiles', '收录所选', 'primary') +
+        rbutton('cancel', '取消') +
+        '</div>'
+      $('fExcerpt').oninput = $('fTheme').onchange = () => previewRows(0)
+      previewRows(0)
+    } catch (e) {
+      if (m.isConnected)
+        m.textContent = e.name === 'SyntaxError' ? 'JSON 无法解析，请检查格式。' : tellError(e)
+    }
+  }
+}
+function previewRows(page) {
+  const term = norm($('fExcerpt').value),
+    n = needs[+$('fTheme').value]
+  const list = excerpts
+    .map((e, i) => ({ ...e, i }))
+    .filter((e) => norm(e.pos + e.text).includes(term) && (!n || n.re.test(e.text)))
+  $('reviewList').innerHTML =
+    '<div class="rrow"><small>匹配 ' +
+    list.length +
+    ' 段</small>' +
+    (page ? rbutton('impage', '上一页', 'linkbtn', page - 1) : '') +
+    (list.length > (page + 1) * 12 ? rbutton('impage', '下一页', 'linkbtn', page + 1) : '') +
+    '</div>' +
+    list
+      .slice(page * 12, page * 12 + 12)
+      .map(
+        (a) =>
+          '<label class="exrow"><input type="checkbox" data-excerpt="' +
+          a.i +
+          '" ' +
+          (a.on ? 'checked' : '') +
+          '><span><small>' +
+          safe(a.pos) +
+          '</small>' +
+          safe(a.text) +
+          '</span></label>',
+      )
+      .join('')
+  updateFileCount()
+}
+function updateFileCount() {
+  const b = document.querySelector('[data-r=addFiles]'),
+    n = excerpts.filter((e) => e.on).length
+  b.textContent = '收录所选 · ' + n
+  b.disabled = !n
+}
+function applyFile() {
+  const picked = excerpts.filter((e) => e.on)
+  if (picked.length > 50) {
+    $('importState').textContent = '一次请先选取最多 50 段相关材料。'
+    return
+  }
+  let count = 0
+  for (let it of picked) {
+    const obj = {
+      via: fileLabel + ' · ' + it.pos,
+      text: it.text,
+      limit: '文档摘录 · ' + dayR() + ' 导入，原文与观察范围待复核。',
+    }
+    if (!duplicate(obj)) {
+      entry(study, obj)
+      count++
+    }
+  }
+  excerpts = []
+  storeR()
+  $('modal').close()
+  renderR()
+  toast('新增 ' + count + ' 条线索，重复片段已跳过')
+}
+function reportText(r) {
+  if (!r) return ''
+  const j = judge(r),
+    c = j.cost,
+    a = r.ai
+  return [
+    '# 真需求研究 · ' + (r.title || r.q),
+    '研究对象　' + r.q + ' / ' + reqPurposes[r.kind][0] + ' / ' + (r.date || dayR()),
+    ...Object.keys(reqFields)
+      .slice(2)
+      .filter((k) => r[k])
+      .map((k) => reqFields[k] + '　' + r[k]),
+    '## 投入建议 · ' + j.resource,
+    j.why,
+    ...j.items.map(
+      (x, i) =>
+        '**' +
+        reqStatus[i] +
+        '　' +
+        x.tag +
+        '**　' +
+        x.why +
+        ' ' +
+        unique([...x.plus, ...x.minus].map((e) => e.id)).join(' '),
+    ),
+    '## 依据与缺口',
+    '最强线索　' + (j.support ? j.support.id + ' ' + j.support.text : '待核实'),
+    '最强反证　' +
+      (j.against ? j.against.id + ' ' + j.against.text : '尚未确认直接反证，另看经济与交付边界。'),
+    '替代解释　' + j.alt,
+    '价值　' + valueLook(r),
+    '验证缺口　' + j.gap,
+    '运营　' + reqPurposes[r.kind][1],
+    ...(c.out.length
+      ? [
+          '## 同期经济估算 · ' + (r.actual && r.period && r.book ? '用户实账' : '情景，未核对实账'),
+          ...Object.keys(reqNum)
+            .filter((k) => r.cost[k] !== '' && r.cost[k] != null)
+            .map((k) => reqNum[k] + '　' + r.cost[k]),
+          ...c.out.map((x) => x.join('　')),
+          '金额按元计。假设获客支出单列、未计其他未列费用，现金缓冲按稳定消耗估算。',
+        ]
+      : []),
+    ...marketSignals(r).map(
+      ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
+    ),
+    '## 最小实验',
+    j.who + '　' + j.what,
+    '指标　' + j.measure,
+    '继续　' + j.goOn,
+    '停止或修正　' + j.halt,
+    '验证期限　' + (r.deadline || '待商定') + '　成本上限　' + (r.budget || '待商定'),
+    ...(r.marketAI?.rev === r.rev
+      ? [
+          '## 市场解读 · 待核查 · ' + r.marketAI.model,
+          '阅读材料　' + (r.marketAI.used.join('、') || '无市场依据，仅供调研'),
+          ...r.marketAI.texts.map((t, i) => marketLabels[i] + '　' + t),
+        ]
+      : []),
+    ...(a?.rev === r.rev && a
+      ? [
+          '## AI 假设 · ' + a.model,
+          a.axis ? '参考方法　' + a.axis + ' ' + byid.get(a.axis).tag + ' · ' + byid.get(a.axis).brand : '',
+          rModelNote + ' 阅读材料 ' + (a.used.join('、') || '仅背景'),
+          ...a.texts.map((t, i) => reqAIKeys[i] + '　' + t),
+        ]
+      : []),
+    '## 证据原文及范围',
+    ...r.ev.map((e) =>
+      [e.id + ' · ' + reqTypes[e.kind] + ' · ' + biases[e.bias], e.text, e.via, e.when, e.limit, e.url]
+        .filter(Boolean)
+        .join('　'),
+    ),
+    '方法依据　[REQ 真需求决策闸门](https://github.com/laixi969-coder/REQ)　用户提供的记录未经审计，外部资料只作市场参照。',
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+function downloadR(text, name, type = 'text/markdown') {
+  const brand = document.querySelector('.logo span').textContent.trim()
+  if (type === 'text/markdown') text = '\ufeff' + text + '\n\n---\n\n' + brand + ' · 产品创新与真需求研究\n'
+  const a = document.createElement('a'),
+    uri = URL.createObjectURL(new Blob([text], { type: type + ';charset=utf-8' }))
+  a.href = uri
+  a.download = brand + '-' + name
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(uri), 3000)
+}
+function historyR() {
+  modal(
+    '历史依据 · 打开对应方案',
+    '<div class="rform"><small>仅在当前浏览器保存。可把已保存的研究导出为 JSON，切换到本机版后再导入。不会同步原始文件。</small><div class="tools2">' +
+      (rBank.length ? rbutton('backup', '下载全部备份', 'outlined') : '') +
+      rbutton('restore', '导入备份', 'outlined') +
+      '<input type="file" id="restoreFile" accept=".json" hidden>' +
+      rbutton('coffee', '看咖啡示例', 'linkbtn') +
+      '</div><p id="historyMsg" role="status"></p>' +
+      (rBank.length
+        ? rBank
+            .map(
+              (r) =>
+                '<div class="summary"><b>' +
+                safe(r.title || r.q) +
+                '</b><small>' +
+                safe(r.date) +
+                ' · ' +
+                r.ev.length +
+                ' 条材料 · ' +
+                safe(judge(r).resource) +
+                '</small><div>' +
+                rbutton('open', '打开方案', 'linkbtn', r.uid) +
+                rbutton('drop', '移除', 'subtle', r.uid) +
+                '</div></div>',
+            )
+            .join('')
+        : '<p>保存的研究会在这里显示。</p>') +
+      '</div>',
+  )
+  $('restoreFile').onchange = async (e) => {
+    const f = e.target.files[0]
+    if (!f) return
+    try {
+      if (f.size > 8 * 1024 * 1024) throw 0
+      const raw = JSON.parse(await f.text())
+      if (!e.target.isConnected || !$('modal').open) return
+      if (
+        raw.format !== 'pinlei-req-1' ||
+        !Array.isArray(raw.records) ||
+        !raw.records.length ||
+        raw.records.length > 400
+      )
+        throw 0
+      const list = raw.records.map(readStudy)
+      if (new Set(list.map((r) => r.uid)).size !== list.length) throw Error()
+      let add = 0,
+        skip = 0
+      for (let r of list) {
+        if (rBank.some((x) => x.uid === r.uid)) {
+          skip++
+          continue
+        }
+        rBank.push(r)
+        add++
+      }
+      if (add) {
+        writeResearch(rBank)
+        drawPlan()
+      }
+      historyR()
+      $('historyMsg').textContent =
+        '导入 ' + add + ' 份，跳过 ' + skip + ' 份已有记录。' + (!rStored ? studyWarning : '')
+    } catch {
+      $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
+    }
+  }
+}
+function readStudy(raw) {
+  if (
+    !raw ||
+    typeof raw.uid !== 'string' ||
+    typeof raw.kind !== 'string' ||
+    !/^[a-z0-9]{5,32}$/.test(raw.uid) ||
+    !Object.hasOwn(reqPurposes, raw.kind) ||
+    !['quick', 'check', 'blind'].includes(raw.stage) ||
+    !Array.isArray(raw.ev) ||
+    raw.ev.length > 4000
+  )
+    throw Error()
+  const clean = (x, n = 200) => (typeof x === 'string' ? x.slice(0, n) : ''),
+    r = blankStudy()
+  r.uid = raw.uid
+  for (let k of Object.keys(reqFields)) r[k] = clean(raw[k], 1800)
+  r.pivot = full.some((x) => x.id === raw.pivot) ? raw.pivot : ''
+  r.trial = clean(raw.trial, 1800)
+  r.date = clean(raw.date)
+  r.stage = raw.stage
+  r.kind = raw.kind
+  r.actual = raw.actual === true
+  r.example = raw.example === true
+  r.original = raw.original === true
+  r.method = byid.has(raw.method) ? raw.method : ''
+  for (const k of Object.keys(reqNum)) {
+    const n = costValue(k, raw.cost?.[k])
+    if (n !== null) r.cost[k] = String(n)
+  }
+  const ids = new Set()
+  let used = 0
+  r.ev = raw.ev.map((e) => {
+    if (
+      !e ||
+      typeof e.id !== 'string' ||
+      typeof e.kind !== 'string' ||
+      !/^E[1-9]\d{0,6}$/.test(e.id) ||
+      ids.has(e.id) ||
+      !Object.hasOwn(reqTypes, e.kind)
+    )
+      throw Error()
+    ids.add(e.id)
+    r.cursor = Math.max(r.cursor, Number(e.id.slice(1)) + 1)
+    return {
+      id: e.id,
+      text: clean(e.text, 1800),
+      via: clean(e.via, 1800),
+      limit: clean(e.limit, 1800),
+      bias: typeof e.bias === 'string' && Object.hasOwn(biases, e.bias) ? e.bias : 'unknown',
+      when: clean(e.when),
+      url: clean(e.url, 2400),
+      include: e.include === true && ++used <= 15,
+      kind: e.kind,
+    }
+  })
+  if (Number.isSafeInteger(raw.cursor) && raw.cursor <= 10000000) r.cursor = Math.max(r.cursor, raw.cursor)
+  r.rev = Number.isSafeInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0
+  // Only restore an analysis over exactly the same evidence set and revision.
+  for (const key of ['marketAI', 'ai']) {
+    const a = raw[key],
+      market = key === 'marketAI'
+    if (
+      !a ||
+      a.rev !== r.rev ||
+      !Array.isArray(a.texts) ||
+      a.texts.length !== (market ? 4 : 6) ||
+      !a.texts.every((t) => typeof t === 'string' && t.trim())
+    )
+      continue
+    const used = r.ev.filter((e) => e.include && (!market || e.kind === 'market')).map((e) => e.id)
+    if (
+      !Array.isArray(a.used) ||
+      JSON.stringify(a.used) !== JSON.stringify(used) ||
+      (a.anchor && !used.includes(a.anchor))
+    )
+      continue
+    r[key] = {
+      rev: r.rev,
+      axis: full.some((x) => x.id === a.axis) ? a.axis : '',
+      texts: a.texts.map((t) => clean(t, market ? 300 : 280)),
+      used,
+      model: clean(a.model),
+      anchor: a.anchor || '',
+    }
+  }
+  return r
+}

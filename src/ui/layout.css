@@ -1,0 +1,322 @@
+.modelTop,
+.routeBtn {
+  color: var(--accent);
+  font-weight: 600;
+}
+.routeBtn {
+  display: block;
+  font-size: 12px;
+  line-height: 1.55;
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  padding: 4px 0;
+}
+.modelRead {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 13px 15px;
+  margin: 16px 0;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.modelRead small,
+.modelBox small,
+#nameMessage {
+  display: block;
+  line-height: 1.65;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+.modelRead p {
+  margin: 9px 0;
+  overflow-wrap: anywhere;
+}
+.modelRead summary {
+  margin: 10px 0 5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#locationField {
+  margin: 10px 0;
+}
+#locationField[hidden],
+.artTab[hidden] {
+  display: none;
+}
+#packImage img.roomSample {
+  aspect-ratio: auto;
+  max-height: 56vh;
+  object-fit: contain;
+  background: #eef1f8;
+}
+#modal:has(.modelBox) {
+  width: min(815px, 96vw);
+}
+#llmService,
+.modelBox,
+.modelBox label {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.modelBox,
+.modelBox * {
+  min-width: 0;
+}
+.llmHead,
+.vaultBar,
+.modelPick,
+.refCheck {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.llmHead {
+  justify-content: space-between;
+}
+.llmHead b {
+  white-space: nowrap;
+}
+.llmHead select {
+  max-width: 65%;
+}
+.vaultBar {
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.modelBox .llmHead {
+  margin-top: 5px;
+}
+.modelBox .apiActions {
+  margin: 0;
+}
+.modelBox #llmService {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.modelBox select,
+.modelBox input {
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  font-size: 14px;
+  border: 1px solid #cbd3e4;
+  background: #fff;
+  border-radius: 6px;
+}
+.routeRow {
+  display: grid;
+  grid-template-columns: 102px minmax(0, 0.85fr) minmax(0, 1.25fr);
+  gap: 12px;
+  align-items: center;
+  padding: 7px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.routeRow.focused {
+  background: var(--tint);
+}
+.modelPick button {
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-size: 13px;
+}
+#llmNote {
+  color: var(--accent);
+}
+.artConfig .refCheck {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.artConfig .refCheck input {
+  width: auto;
+}
+.toCloud {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 13px/1.6 inherit;
+  max-height: 36vh;
+  overflow-y: auto;
+  background: var(--light);
+  padding: 14px;
+}
+@media (max-width: 1280px) {
+  .toptools .full {
+    display: none;
+  }
+  .head {
+    column-gap: 16px;
+  }
+  .toptools {
+    gap: 10px;
+  }
+}
+@media (max-width: 620px) {
+  .routeRow {
+    grid-template-columns: 1fr 1.4fr;
+    gap: 6px;
+    padding: 7px 3px;
+  }
+  .modelPick,
+  .routeRow small {
+    grid-column: 1/-1;
+  }
+  .toptools {
+    gap: 7px;
+  }
+  .modelTop {
+    font-size: 12px;
+  }
+  #packImage img.roomSample {
+    max-height: 42svh;
+  }
+  .modelBox select,
+  .modelBox input {
+    font-size: 16px;
+  }
+  .artTab {
+    padding: 5px 6px;
+  }
+}
+@media (max-width: 390px) {
+  .head {
+    column-gap: 4px;
+  }
+  .toptools {
+    gap: 5px;
+  }
+  #comp {
+    font-size: 11px;
+    padding: 5px;
+  }
+  .head .logo {
+    font-size: 16px;
+    gap: 5px;
+  }
+  .head .logo svg {
+    width: 21px;
+  }
+}
+.catalogRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 135px auto;
+  align-items: center;
+  gap: 8px;
+}
+.focusQuote {
+  margin: 10px 0;
+  padding: 12px 14px;
+  background: var(--light);
+  border-left: 3px solid var(--accent);
+}
+.catalogRow .outlined {
+  white-space: nowrap;
+}
+@media (max-width: 620px) {
+  .catalogRow {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  #loadedModels {
+    grid-column: 1/-1;
+  }
+}
+
+#basis {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 22px 0 16px;
+}
+.resultTitle {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.resultTitle h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.basisText {
+  min-width: 0;
+}
+.basisText > span {
+  color: var(--sub);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.cover a {
+  color: var(--accent);
+  text-decoration: none;
+}
+.basisNote small {
+  display: block;
+  color: var(--sub);
+  margin-top: 5px;
+  line-height: 1.55;
+}
+#basis .rbuttons,
+.basisNote .rbuttons {
+  font-size: 14px;
+  gap: 10px;
+}
+#lab #req {
+  padding: 7px 0 25px;
+  max-width: none;
+  margin-bottom: 25px;
+  border-bottom: 1px solid var(--line);
+}
+#req .rheading h2 {
+  font-size: 20px;
+  margin: 0;
+}
+#plan {
+  scroll-margin-top: 125px;
+}
+.basisNote {
+  font-size: 14px;
+  background: var(--wash);
+  border-left: 3px solid var(--accent);
+  padding: 15px 18px;
+  margin: 20px 0;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.basisNote p {
+  margin: 4px 0 10px;
+}
+#setupR [readonly] {
+  background: var(--wash);
+  color: var(--sub);
+}
+@media (max-width: 620px) {
+  #basis {
+    margin: 16px 0 13px;
+    gap: 8px;
+  }
+  #basis .rbuttons {
+    display: flex;
+    justify-content: space-between;
+    gap: 5px;
+    width: 100%;
+  }
+  #basis .rbuttons button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  #basis .rbuttons .linkbtn {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 365px) {
+  #basis .rbuttons button {
+    font-size: 12px;
+    padding-inline: 5px;
+  }
+}
