@@ -1,3 +1,4 @@
+const maxEvidence = 4000, maxEvidenceId = 9999999
 let excerpts = [],
   fileLabel = '',
   importTitle = ''
@@ -148,20 +149,21 @@ function applyFile() {
     $('importState').textContent = '一次请先选取最多 50 段相关材料。'
     return
   }
-  let count = 0
+  const draft = evidenceDraft(study)
   for (let it of picked) {
     const obj = {
       via: fileLabel + ' · ' + it.pos,
       text: it.text,
       limit: '文档摘录 · ' + dayR() + ' 导入，原文与观察范围待复核。',
     }
-    if (!duplicate(obj)) {
-      entry(study, obj)
-      count++
-    }
+    if (!duplicate(obj)) entry(draft, obj)
+  }
+  const count = draft.ev.length - study.ev.length
+  if (count && !storeR(draft)) {
+    $('importState').textContent = studyWarning
+    return
   }
   excerpts = []
-  storeR()
   $('modal').close()
   renderR()
   toast('新增 ' + count + ' 条线索，重复片段已跳过')
@@ -299,39 +301,39 @@ function historyR() {
       '</div>',
   )
   $('restoreFile').onchange = async (e) => {
-    const f = e.target.files[0]
+    const input = e.target
+    const f = input.files[0]
     if (!f) return
+    const selected = () => input.isConnected && $('modal').open && input.files[0] === f
     try {
-      if (f.size > 8 * 1024 * 1024) throw 0
-      const raw = JSON.parse(await f.text())
-      if (!e.target.isConnected || !$('modal').open) return
-      if (
-        raw.format !== 'pinlei-req-1' ||
-        !Array.isArray(raw.records) ||
-        !raw.records.length ||
-        raw.records.length > 400
-      )
-        throw 0
+      if (f.size > 8 * 1024 * 1024) {
+        $('historyMsg').textContent = '没有导入。研究备份不能超过 8 MB。'
+        input.value = ''
+        return
+      }
+      const text = await f.text()
+      if (!selected()) return
+      const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
+      if (raw.format !== 'pinlei-req-1' || !Array.isArray(raw.records) || !raw.records.length)
+        throw Error()
       const list = raw.records.map(readStudy)
       if (new Set(list.map((r) => r.uid)).size !== list.length) throw Error()
-      let add = 0,
-        skip = 0
-      for (let r of list) {
-        if (rBank.some((x) => x.uid === r.uid)) {
-          skip++
-          continue
+      const existing = new Set(rBank.map((r) => r.uid))
+      const added = list.filter((r) => !existing.has(r.uid))
+      if (added.length) {
+        if (!writeResearch([...rBank, ...added])) {
+          $('historyMsg').textContent = '没有导入。' + studyWarning
+          input.value = ''
+          return
         }
-        rBank.push(r)
-        add++
-      }
-      if (add) {
-        writeResearch(rBank)
         drawPlan()
       }
       historyR()
       $('historyMsg').textContent =
-        '导入 ' + add + ' 份，跳过 ' + skip + ' 份已有记录。' + (!rStored ? studyWarning : '')
+        '导入 ' + added.length + ' 份，跳过 ' + (list.length - added.length) + ' 份已有记录。'
     } catch {
+      if (!selected()) return
+      input.value = ''
       $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
     }
   }
@@ -345,7 +347,8 @@ function readStudy(raw) {
     !Object.hasOwn(reqPurposes, raw.kind) ||
     !['quick', 'check', 'blind'].includes(raw.stage) ||
     !Array.isArray(raw.ev) ||
-    raw.ev.length > 4000
+    raw.ev.length > maxEvidence ||
+    (raw.cost !== undefined && (!raw.cost || typeof raw.cost !== 'object' || Array.isArray(raw.cost)))
   )
     throw Error()
   const clean = (x, n = 200) => (typeof x === 'string' ? x.slice(0, n) : ''),
@@ -396,7 +399,8 @@ function readStudy(raw) {
       kind: e.kind,
     }
   })
-  if (Number.isSafeInteger(raw.cursor) && raw.cursor <= 10000000) r.cursor = Math.max(r.cursor, raw.cursor)
+  if (Number.isSafeInteger(raw.cursor) && raw.cursor <= maxEvidenceId + 1)
+    r.cursor = Math.max(r.cursor, raw.cursor)
   r.rev = Number.isSafeInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0
   // Only restore an analysis over exactly the same evidence set and revision.
   for (const key of ['marketAI', 'ai']) {

@@ -6485,7 +6485,15 @@ function recordStore(key, parse) {
     }
     return records
   }
-  const index = (rows) => new Map(rows.map((x) => [x.uid, JSON.stringify(parse(x))]))
+  function index(rows) {
+    const state = new Map()
+    for (const item of rows) {
+      const row = parse(item)
+      if (!row?.uid || state.has(row.uid)) throw Error('记录编号无效或重复')
+      state.set(row.uid, JSON.stringify(row))
+    }
+    return state
+  }
   let rows = []
   try {
     rawAtLoad = localStorage.getItem(key)
@@ -6494,7 +6502,7 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function save(next) {
+  function save(next, editing) {
     try {
       if (damaged) return { error: '原记录有损坏，已阻止覆盖。请先导出备份。' }
       const raw = localStorage.getItem(key)
@@ -6506,12 +6514,22 @@ function recordStore(key, parse) {
           theirs = index(current),
           changed = new Set()
         for (const id of new Set([...snapshot.keys(), ...mine.keys()])) {
-          if (snapshot.get(id) === mine.get(id)) continue
+          // An open editor holds its own copy. Merging another row must not
+          // advance that editor's baseline past an unseen edit or deletion.
+          const dirty = snapshot.get(id) !== mine.get(id)
+          if (!dirty && id !== editing) continue
           if (theirs.get(id) !== snapshot.get(id) && theirs.get(id) !== mine.get(id))
             return { error: '另一页面已更改此记录。请先导出当前版本，刷新后再对照。' }
-          changed.add(id)
+          if (dirty) changed.add(id)
         }
-        merged = [...next.filter((x) => changed.has(x.uid)), ...current.filter((x) => !changed.has(x.uid))]
+        // Keep references held by open forms and pending analyses when both
+        // tabs agree on a row. For other rows preserve the latest saved order.
+        const local = new Map(next.map((x) => [x.uid, x]))
+        merged = next.filter((x) => changed.has(x.uid))
+        for (const row of current) {
+          if (changed.has(row.uid)) continue
+          merged.push(mine.get(row.uid) === theirs.get(row.uid) ? local.get(row.uid) : row)
+        }
       }
       const state = index(merged),
         payload = JSON.stringify(merged)
@@ -7640,10 +7658,11 @@ function applyExperiment() {
     // Never replace accounting data or a user-classified observation with sample economics.
     const prev = experimentStats(temp.experiment).text
     const note = review.ev.find((e) => e.kind === 'note' && e.via === '方案 · 小试记录' && e.text === prev)
-    if (note && r.text) note.text = r.text
-    else if (note) review.ev = review.ev.filter((e) => e !== note)
+    const changes = evidenceDraft(review)
+    if (note && r.text) changes.ev[changes.ev.indexOf(note)] = { ...note, text: r.text }
+    else if (note) changes.ev = changes.ev.filter((e) => e !== note)
     else if (r.text)
-      entry(review, {
+      entry(changes, {
         text: r.text,
         include: false,
         via: '方案 · 小试记录',
@@ -7654,16 +7673,17 @@ function applyExperiment() {
       !review.actual &&
       columns.every((k, i) => (review.cost[k] || '') === (temp.experiment?.[i + 4] || ''))
     ) {
-      columns.forEach((k, i) => (review.cost[k] = r.v[i + 4]))
+      changes.cost = { ...review.cost }
+      columns.forEach((k, i) => (changes.cost[k] = r.v[i + 4]))
     }
     if (study !== review) selectStudy(review)
-    storeR()
+    if (!storeR(changes)) return ($('numbers').textContent = studyWarning)
     if (inResearch()) renderR()
   }
   temp.experiment = r.v
   if (r.text && r.v[0] && (!temp.verdict || temp.verdict === '尚未实测')) temp.verdict = '正在验证'
-  $('modal').close()
-  savePlan()
+  if (savePlan()) $('modal').close()
+  else $('numbers').textContent = (review ? '研究已更新，' : '') + '方案未保存。请检查存储空间或其他页面的修改后重试。'
 }
 
 ;
@@ -10613,8 +10633,28 @@ const saleOrigins = {
 }
 const saleSources = { source: '客源', channel: '渠道', proof: '凭据索引' }
 const saleKey = (s) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase()
+// Existing ledgers remain readable so the user can resolve ambiguous references.
+const saleReferenceKey = (s) => saleKey(s).replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu, '')
+function saleReferenceIssue(rows) {
+  const proofs = new Set()
+  for (const b of rows) {
+    const proof = saleReferenceKey(b.proof)
+    if (!proof || !saleReferenceKey(b.source)) return '请填写可辨认的客源和凭据索引。'
+    if (proofs.has(proof)) return '凭据索引重复，请核对订单范围和不可见字符。'
+    proofs.add(proof)
+  }
+  return ''
+}
 const saleCents = (n) => Math.round(n * 100)
-const saleMoney = (cents) => '¥' + (cents / 100).toFixed(2)
+// Round nonnegative integer cents without a floating quotient crossing the half-cent boundary.
+function averageCents(total, count) {
+  const remainder = total % count
+  return (total - remainder) / count + Number(remainder * 2 >= count)
+}
+function saleMoney(cents) {
+  const digits = String(Math.abs(cents)).padStart(3, '0')
+  return '¥' + (cents < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+}
 
 function readBatches(rows = []) {
   if (!Array.isArray(rows) || rows.length > 1000) throw Error('每个方案最多记录 1000 个批次。')
@@ -10734,11 +10774,10 @@ function salesGroups(r) {
       start = dates[0],
       end = dates.at(-1)
     const period = start === end ? start : start + ' 至 ' + end
-    const independent = new Set(
-      rows
-        .filter((b) => b.independent && b.delivered > b.refunded)
-        .map((b) => b.date + '/' + saleKey(b.source)),
-    ).size
+    const delivered = rows.filter((b) => b.independent && b.delivered > b.refunded)
+    const independent = saleReferenceIssue(delivered)
+      ? 0
+      : new Set(delivered.map((b) => b.date + '/' + saleReferenceKey(b.source))).size
     const total = saleTotals(rows)
     const { orders, revenue, buyers, variable, spend, fixed } = total
     const ready =
@@ -10746,11 +10785,11 @@ function salesGroups(r) {
       orders > 0 &&
       orders <= 999999999 &&
       buyers <= 999999999 &&
-      Math.max(Math.round(variable / orders), fixed, spend) <= 99999999900
+      Math.max(averageCents(variable, orders), fixed, spend) <= 99999999900
     const cost = ready
       ? {
-          revenue: Math.round(revenue / orders) / 100,
-          variable: Math.round(variable / orders) / 100,
+          revenue: averageCents(revenue, orders) / 100,
+          variable: averageCents(variable, orders) / 100,
           spend: spend / 100,
           fixed: fixed / 100,
           orders,
@@ -10788,7 +10827,7 @@ function currentSaleSample(t) {
   const latest = latestSample(t)
   return latest && sampleVerdict(latest) === 'pass' ? latest : null
 }
-function scopedSales(r, t) {
+function scopedSales(r, t, type) {
   if (!r?.batches?.length) return r
   // A detached study (e.g. a research-only backup) has no sample to verify a binding against.
   if (!t?.spec) return { ...r, batches: r.batches.filter((b) => !b.sampleId) }
@@ -10796,14 +10835,31 @@ function scopedSales(r, t) {
   const batches = (r.batches || []).filter(
     (b) => sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date,
   )
-  return { ...r, batches }
+  if (!batches.length) return { ...r, batches }
+  // Keep provisional sales for costing. Only a deliverable version supports scaling.
+  // Older studies may not specify the product type, but still name the sample stage.
+  if (!type && typeof temp !== 'undefined' && temp === t && typeof brief !== 'undefined') type = brief?.t
+  if (!type && typeof projects !== 'undefined') type = projects.find((p) => p.temp === t)?.brief?.t
+  const subject = type || r.subject
+  const profile = deliveryProfiles[subject]
+  const stages = profile
+    ? [profile.pilot || profile.stage]
+    : subject
+      ? physicalStages
+      : [...physicalStages, ...Object.values(deliveryProfiles).map((p) => p.pilot || p.stage)]
+  const expected = profile?.pilot || profile?.stage || '功能样或相应交付版本'
+  const saleRestriction = stages.includes(sample.stage)
+    ? ''
+    : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
+  return { ...r, batches, saleRestriction }
 }
 
 function salesEvidence(r) {
-  const rows = r.batches || [],
-    groups = salesGroups(r)
+  const rows = r.batches || []
   const paid = rows.some((b) => b.delivered > b.refunded)
   const sold = rows.some((b) => b.paid > b.delivered)
+  if (r.saleRestriction) return { paid, sold, complete: false, summary: r.saleRestriction }
+  const groups = salesGroups(r)
   const complete = groups.some((g) => g.rows[0].sampleId && g.repeatable && g.aligned)
   const summary = !rows.length
     ? '请按独立批次补录试销，自报多批交付只作线索。'
@@ -10812,7 +10868,7 @@ function salesEvidence(r) {
       : !groups.length
         ? '只有特殊样本，需补正常价交付。'
         : !groups.some((g) => g.independent >= 2)
-          ? '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
+          ? saleReferenceIssue(rows) || '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
           : !groups.some((g) => g.repeatable)
             ? '请复核独立客源、未交付、全退或未获正结余的批次。'
             : !complete
@@ -11016,6 +11072,9 @@ function saleForm(b) {
     let batches
     try {
       batches = readBatches(b ? rows.map((x) => (x.id === b.id ? data : x)) : [...rows, data])
+      const key = saleReferenceKey(data.proof)
+      const issue = saleReferenceIssue(batches.filter((x) => saleReferenceKey(x.proof) === key))
+      if (issue) throw Error(issue)
     } catch (error) {
       form.querySelector('.rdError').textContent = error.message
       return
@@ -11036,16 +11095,8 @@ function saleDraft(r, group) {
   }
 }
 function saveSales(changes, message) {
-  const r = ensureStudy()
-  if (!r) return
-  if (study !== r) selectStudy(r)
-  const previous = { ...r }
-  Object.assign(r, changes)
-  storeR()
-  if (!rStored) {
-    for (const key of Object.keys(changes)) if (!(key in previous)) delete r[key]
-    Object.assign(r, previous)
-    drawPlan()
+  if (!ensureStudy()) return
+  if (!storeR(changes)) {
     const alert = $('mcontent').querySelector('.rdError')
     if (alert) alert.textContent = studyWarning
     return
@@ -11705,11 +11756,13 @@ const supplyQuoteFields = {
   deposit: ['生产款预付（%）', 0, 100],
   balanceDays: ['交货后付尾款（天）', 0, 3650, 1],
 }
+// One part per million distinguishes one refund at the largest supported volume.
+const returnScale = 1000000
 const supplyPlanFields = {
   production: ['计划投产（件）', 1, 1000000, 1],
   sales: ['计划售出（件）', 0, 1000000, 1],
   price: ['每件售价（元）', 0.01],
-  returns: ['预计全退率（%）', 0, 100],
+  returns: ['预计全退率（%）', 0, 100, 100 / returnScale],
   fee: ['渠道扣点（%）', 0, 100],
   cac: ['每单获客支出（元）'],
   days: ['交货至售完计划量（天）', 0, 3650, 1],
@@ -11771,12 +11824,8 @@ const supplyString = (value, max) => typeof value === 'string' && !!value.trim()
 function supplyNumbers(obj, fields) {
   return Object.entries(fields).every(([k, [, low = 0, high = 9999999.99, step = 0.01]]) => {
     const n = obj?.[k]
-    return (
-      Number.isFinite(n) &&
-      n >= low &&
-      n <= high &&
-      (step === 1 ? Number.isInteger(n) : Math.round(n * 100) / 100 === n)
-    )
+    const scale = 1 / step
+    return Number.isFinite(n) && n >= low && n <= high && Math.round(n * scale) / scale === n
   })
 }
 function validSupplyQuote(q) {
@@ -11834,7 +11883,7 @@ function supplyCalc(q, s) {
   const produced = Math.max(q.moq, s.production)
   const good = Math.floor((produced * cents(q.yieldPct)) / 10000)
   const sold = Math.min(good, s.sales)
-  const returned = Math.ceil((sold * cents(s.returns)) / 10000)
+  const returned = Math.ceil((sold * Math.round(s.returns * (returnScale / 100))) / returnScale)
   const goods = produced * (cents(q.unit) + cents(q.processing))
   const advance = portion(goods, q.deposit)
   const upfront = cents(q.mold) + cents(q.testing) + advance
@@ -12256,16 +12305,16 @@ function supplyPresets(t, r) {
   const capacity = supplyCapacity(t.supply)
   const presets = []
   for (const group of salesGroups(scopedSales(r, t))) {
-    const { orders, retained, spend, buyers } = group.total
-    if (!group.total.valid || !orders || !buyers) continue
+    const { orders, retained, spend } = group.total
+    if (!group.total.valid || !orders) continue
     const price = group.rows[0].price
     presets.push({
       label: '试销 ' + group.period + ' · ¥' + price + ' · ' + orders + ' 单',
       values: {
         price,
         sales: orders,
-        returns: Math.floor(((orders - retained) * 10000) / orders) / 100,
-        cac: Math.round(spend / buyers) / 100,
+        returns: Math.floor(((orders - retained) * returnScale) / orders) / (returnScale / 100),
+        cac: averageCents(spend, orders) / 100,
       },
     })
   }
@@ -12277,8 +12326,8 @@ function supplyPresets(t, r) {
     values.fee = 0
   }
   if (Number(c.orders) > 0) values.sales = Number(c.orders)
-  if (Number(c.buyers) > 0 && c.spend !== '' && c.spend != null)
-    values.cac = Math.round((Number(c.spend) * 100) / Number(c.buyers)) / 100
+  if (values.sales && c.spend !== '' && c.spend != null)
+    values.cac = averageCents(saleCents(Number(c.spend)), values.sales) / 100
   if (c.cash !== '' && c.cash != null) values.budget = Number(c.cash)
   if (Object.keys(values).length)
     presets.push({
@@ -12309,7 +12358,7 @@ function supplyScenarioForm(data, old, preferred, copy) {
     <label>情境名称<input name="name" required maxlength="100" value="${safe(old ? old.name + (copy ? ' · 复核' : '') : '')}" placeholder="${capacity ? '如首月预留 100 份' : '如首批 1000 件'}"></label>
     <label>供应商报价<select name="quoteId">${quotes.map((q) => '<option value="' + safe(q.id) + '"' + (quote.id === q.id ? ' selected' : '') + '>' + safe(q.name) + (capacity ? ' · 最低预留 ' + q.moq + ' 份' : ' · 起订 ' + q.moq + ' 件') + '</option>').join('')}</select></label></div>
     <p class="rdNote" id="supplyTerms"></p>
-    ${presets.length ? '<div class="rdActions"><label>带入参考数据<select id="supplyPreset">' + presets.map((p, i) => '<option value="' + i + '">' + safe(p.label) + '</option>').join('') + '</select></label>' + supplyButton('preset', '填入参考值', '', 'outlined') + '</div><p class="rdNote">只替换参考来源中已有的数值。试销全退率截至小数点后两位，成本净实收不重复扣退和渠道费。请核对价格、支出和现金可用比例。不会改写原记录。</p>' : ''}
+    ${presets.length ? '<div class="rdActions"><label>带入参考数据<select id="supplyPreset">' + presets.map((p, i) => '<option value="' + i + '">' + safe(p.label) + '</option>').join('') + '</select></label>' + supplyButton('preset', '填入参考值', '', 'outlined') + '</div><p class="rdNote">只替换已有参考值，不改写原记录。试销全退率按百分比向下保留四位小数，退款单数向上取整。成本净实收不重复扣退和渠道费。获客支出按已交付单量分摊，每单四舍五入至分，合计可能有尾差。</p>' : ''}
     ${supplyInputs(supplyFields(supplyPlanFields, capacity), initial)}
     <label>数据来源与假设（选填）<input maxlength="400" name="source" value="${safe(old?.source)}" placeholder="订单依据或特殊合同条款"></label>
     <div id="supplyLive" aria-live="polite"></div>
@@ -15296,16 +15345,18 @@ function openExchangeInbox() {
   const box = $('exchangeInbox')
   const err = box.querySelector('.rdError')
   const current = () => box.isConnected && $('modal').open
+  let selectedFile
   async function preview(file) {
+    selectedFile = file
     err.textContent = ''
     try {
       const p = await readExchangeFile(file)
-      if (!current()) return
+      if (!current() || selectedFile !== file) return
       if (p.kind === 'asset') return receiveAsset(p.asset)
       if (p.kind === 'task') return respondToTask(p)
       reviewReply(p)
     } catch (e) {
-      err.textContent = e.message
+      if (current() && selectedFile === file) err.textContent = e.message
     }
   }
   $('exchangeFile').onchange = (e) => {
@@ -15325,6 +15376,7 @@ function openExchangeInbox() {
   let revision = 0
   async function refresh() {
     const at = ++revision
+    selectedFile = null
     folderHelp()
     list.replaceChildren()
     if (!exchangeFolder) return
@@ -15445,18 +15497,35 @@ function investmentLimit(t, r) {
   const team = t.team && teamStatus(t, r)
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
+  const comparison = mixLimit(t)
+  if (comparison) return ['design', t.comparison ? '先精简组合设计' : '先补组合对照', comparison]
+  const trial = trialLimit(t)
+  if (trial) return ['gates', '先复核实验结果', trial.detail]
   return null
+}
+function trialLimit(t) {
+  const cards = t.gates?.cards || []
+  if (cards.some((c) => c.result && c.result.outcome !== '达标'))
+    return { blocked: true, detail: '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。' }
+  const open = cards.filter((c) => !c.result).length
+  return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
+}
+function mixLimit(t) {
+  if (!t.layers) return ''
+  if (!t.comparison) return '请按相同标准对照旧做法、单一版和组合版，再评估扩大投入。'
+  return weakMix(t.comparison) ? compareResult(t.comparison) : ''
 }
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
   const limit = investmentLimit(t, r)
-  if (!limit || (limit[0] !== 'gates' && !j.items.every((x) => x.tag === '有支持'))) return j
+  if (!limit || (!gatePaused(limit[1]) && !j.items.every((x) => x.tag === '有支持'))) return j
   return {
     ...j,
     resource: limit[1],
     why: limit[2],
     gap: limit[2],
     what: {
+      design: '回到方案推演，核对组合中的改动并复测。',
       gates: '先在阶段决策中复核项目状态。',
       technology: '回到技术与工艺，按当前规格复测所选路线。',
       team: '核对交付内容，处理团队待复核的关键任务。',
@@ -15469,7 +15538,7 @@ function projectJudgement(r, t) {
 
 // G0–G7 report the current evidence independently of the team's chosen stage.
 function gateChecks(t, m, study) {
-  const r = scopedSales(study, t)
+  const r = scopedSales(study, t, m.t)
   const j = judge(r || { ev: [] })
   const landscape = landscapeStatus(t, study)
   const sample = latestSample(t)
@@ -15499,7 +15568,7 @@ function gateChecks(t, m, study) {
   const production = pilot && (!needsSupply || supply.done)
   const salesGroup = salesGroups(r).find((g) => g.aligned && g.repeatable && g.rows[0].sampleId)
   const dates = new Set(salesGroup?.rows.map((b) => b.date)).size
-  const usage = r?.ev?.filter((e) => e.kind === 'use' && e.text?.trim() && e.via?.trim()) || []
+  const usage = j.items[1].plus.filter((e) => e.kind === 'use')
   const business = row('sales', sales)
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
@@ -15606,28 +15675,20 @@ function gateChecks(t, m, study) {
   }
   for (let i = 0; i < rows.length; i++) checkTasks(i)
   const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
-  const weak = weakMix(t.comparison)
-  const experiments = t.gates?.cards || []
-  const openTrials = experiments.filter((c) => !c.result).length
-  const adverseTrial = experiments.some((c) => c.result && c.result.outcome !== '达标')
-  const ready = !missing && !weak && !openTrials && !adverseTrial
+  const comparison = mixLimit(t)
+  const trial = trialLimit(t)
+  const ready = !missing && !comparison && !trial
   const review = missing
     ? missing.label + ' · ' + missing.detail
-    : weak
-      ? compareResult(t.comparison)
-      : openTrials
-        ? '仍有 ' + openTrials + ' 项实验未记录结果。请随本次评审复核。'
-        : adverseTrial
-          ? '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。'
-          : '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+    : comparison || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
   rows.push(
     test(
-      missing?.target || (weak ? 'design' : ready ? 'review' : 'gates'),
+      missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
       ready,
       '可提交扩张评审',
       '仍需复核',
       review,
-      missing?.blocked || weak || adverseTrial,
+      missing?.blocked || weakMix(t.comparison) || trial?.blocked,
     ),
   )
   checkTasks(7)
@@ -15826,7 +15887,7 @@ function developmentSections(m) {
 }
 function developmentState(t, m) {
   const study = linkName(t)
-  const r = scopedSales(study, t)
+  const r = scopedSales(study, t, m.t)
   const j = judge(r || { ev: [], user: m.user, scene: m.scene, alt: m.old, title: m.name })
   const need = j.items[0]
   const checks = {
@@ -15851,7 +15912,7 @@ function developmentState(t, m) {
   // Category work is optional. A stronger name cannot offset a failed sample or a losing order.
   function next() {
     const limit = investmentLimit(t, study)
-    if (limit?.[0] === 'gates') return limit
+    if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
@@ -16083,6 +16144,7 @@ const projectShelf = recordStore(labKey, (z) => {
   if (
     !b ||
     typeof b.q !== 'string' ||
+    typeof b.t !== 'string' ||
     !Object.hasOwn(types, b.t) ||
     !Array.isArray(b.vals) ||
     b.vals.length !== 10 ||
@@ -16091,7 +16153,11 @@ const projectShelf = recordStore(labKey, (z) => {
     !/^\w+$/.test(z.uid) ||
     !byid.has(z.choice) ||
     !z.temp ||
-    typeof z.temp !== 'object'
+    typeof z.temp !== 'object' ||
+    Array.isArray(z.temp) ||
+    ['name', 'plan', 'goal', 'trial', 'opp', 'proof', 'verdict'].some(
+      (key) => z.temp[key] != null && typeof z.temp[key] !== 'string',
+    )
   )
     throw Error()
   if (
@@ -16562,14 +16628,14 @@ function editPlan() {
         ['尚未实测', '正在验证', '继续小试', '修改后重试', '暂时放弃'].map((x) => [x, x]),
         m.verdict,
       ) +
-      '</select></label><div class="tools2">' +
+      '</select></label><div class="rdError" role="alert"></div><div class="tools2">' +
       labButton('edited', '保存方案', 'primary') +
       labButton('cancel', '取消', 'outlined') +
       '</div></div>',
   )
 }
 function persist() {
-  const res = projectShelf.save(projects)
+  const res = projectShelf.save(projects, active)
   storageOK = !res.error
   if (storageOK) projects = res.rows
   else toast(res.error)
@@ -16921,12 +16987,14 @@ document.addEventListener('click', (e) => {
       break
     case 'edited': {
       const old = model(brief, choice, temp)
+      const before = { temp, active }
       temp = { ...temp, ...Object.fromEntries(edits.map(([k]) => [k, $('edit-' + k).value.trim()])) }
       const changed =
         ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k]) || (temp.category && old.opp !== temp.opp)
       if (changed && temp.brandPack) {
         temp.artId = crypto.randomUUID()
-        if (temp.brandPack.label === old.name.slice(0, 28)) temp.brandPack.label = temp.name.slice(0, 28)
+        if (temp.brandPack.label === old.name.slice(0, 28))
+          temp.brandPack = { ...temp.brandPack, label: temp.name.slice(0, 28) }
       }
       if (
         changed &&
@@ -16958,8 +17026,12 @@ document.addEventListener('click', (e) => {
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'
       } else temp.verdict = $('verdict').value
-      $('modal').close()
-      savePlan()
+      if (savePlan()) $('modal').close()
+      else {
+        ;({ temp, active } = before)
+        drawPlan()
+        $('mcontent').querySelector('.rdError').textContent = '未保存。请检查存储空间或其他页面的修改后重试。'
+      }
       break
     }
     case 'save':
@@ -17234,33 +17306,37 @@ function economics(f = {}) {
       return null
     }
   }
-  const money = (k) => (number(k) == null ? null : Math.round(number(k) * 100))
-  let got = money('revenue'),
+  const money = (k) => {
+    const value = number(k)
+    return value === null ? null : saleCents(value)
+  }
+  const got = money('revenue'),
     cost = money('variable'),
     fixed = money('fixed'),
     spend = money('spend'),
     qty = number('orders'),
     cap = number('capacity'),
-    buyers = number('buyers')
-  let contribution = got !== null && cost !== null ? got - cost : null
-  let breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
+    buyers = number('buyers'),
+    cash = money('cash'),
+    burn = money('burn')
+  const contribution = got !== null && cost !== null ? got - cost : null
+  const breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
   let surplus =
     qty !== null && contribution !== null && fixed !== null ? qty * contribution - fixed - (spend ?? 0) : null
   const overflow =
     surplus !== null && (!Number.isSafeInteger(qty * contribution) || !Number.isSafeInteger(surplus))
   if (overflow) surplus = null
-  let out = [],
-    moneyText = (n) => '¥' + (n / 100).toFixed(2)
-  if (contribution != null) out.push(['每单贡献', moneyText(contribution)])
-  if (spend !== null && buyers > 0) out.push(['每位新客获取成本', moneyText(spend / buyers)])
+  const out = []
+  if (contribution != null) out.push(['每单贡献', saleMoney(contribution)])
+  if (spend !== null && buyers > 0) out.push(['每位新客获取成本', saleMoney(averageCents(spend, buyers))])
   if (spend > 0 && buyers === 0) out.push(['获客成本', '无新增付费客户，无法计算'])
   if (contribution <= 0 && contribution != null) out.push(['回本单量', '当前贡献不足'])
   if (breakEven !== null)
     out.push([spend === null ? '固定费用回本量 · 未计获客' : '含本期获客的回本量', breakEven + ' 单'])
   if (surplus != null)
-    out.push([spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', moneyText(surplus)])
-  if (money('cash') !== null && money('burn') > 0)
-    out.push(['现金缓冲 · 假设消耗稳定', (money('cash') / money('burn')).toFixed(1) + ' 个月'])
+    out.push([spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', saleMoney(surplus)])
+  if (cash !== null && burn > 0)
+    out.push(['现金缓冲 · 假设消耗稳定', (cash / burn).toFixed(1) + ' 个月'])
   const issue = invalid
     ? '请检查金额与人数的格式。'
     : overflow
@@ -17536,6 +17612,7 @@ function judge(r) {
 }
 
 ;
+const maxEvidence = 4000, maxEvidenceId = 9999999
 let excerpts = [],
   fileLabel = '',
   importTitle = ''
@@ -17686,20 +17763,21 @@ function applyFile() {
     $('importState').textContent = '一次请先选取最多 50 段相关材料。'
     return
   }
-  let count = 0
+  const draft = evidenceDraft(study)
   for (let it of picked) {
     const obj = {
       via: fileLabel + ' · ' + it.pos,
       text: it.text,
       limit: '文档摘录 · ' + dayR() + ' 导入，原文与观察范围待复核。',
     }
-    if (!duplicate(obj)) {
-      entry(study, obj)
-      count++
-    }
+    if (!duplicate(obj)) entry(draft, obj)
+  }
+  const count = draft.ev.length - study.ev.length
+  if (count && !storeR(draft)) {
+    $('importState').textContent = studyWarning
+    return
   }
   excerpts = []
-  storeR()
   $('modal').close()
   renderR()
   toast('新增 ' + count + ' 条线索，重复片段已跳过')
@@ -17837,39 +17915,39 @@ function historyR() {
       '</div>',
   )
   $('restoreFile').onchange = async (e) => {
-    const f = e.target.files[0]
+    const input = e.target
+    const f = input.files[0]
     if (!f) return
+    const selected = () => input.isConnected && $('modal').open && input.files[0] === f
     try {
-      if (f.size > 8 * 1024 * 1024) throw 0
-      const raw = JSON.parse(await f.text())
-      if (!e.target.isConnected || !$('modal').open) return
-      if (
-        raw.format !== 'pinlei-req-1' ||
-        !Array.isArray(raw.records) ||
-        !raw.records.length ||
-        raw.records.length > 400
-      )
-        throw 0
+      if (f.size > 8 * 1024 * 1024) {
+        $('historyMsg').textContent = '没有导入。研究备份不能超过 8 MB。'
+        input.value = ''
+        return
+      }
+      const text = await f.text()
+      if (!selected()) return
+      const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
+      if (raw.format !== 'pinlei-req-1' || !Array.isArray(raw.records) || !raw.records.length)
+        throw Error()
       const list = raw.records.map(readStudy)
       if (new Set(list.map((r) => r.uid)).size !== list.length) throw Error()
-      let add = 0,
-        skip = 0
-      for (let r of list) {
-        if (rBank.some((x) => x.uid === r.uid)) {
-          skip++
-          continue
+      const existing = new Set(rBank.map((r) => r.uid))
+      const added = list.filter((r) => !existing.has(r.uid))
+      if (added.length) {
+        if (!writeResearch([...rBank, ...added])) {
+          $('historyMsg').textContent = '没有导入。' + studyWarning
+          input.value = ''
+          return
         }
-        rBank.push(r)
-        add++
-      }
-      if (add) {
-        writeResearch(rBank)
         drawPlan()
       }
       historyR()
       $('historyMsg').textContent =
-        '导入 ' + add + ' 份，跳过 ' + skip + ' 份已有记录。' + (!rStored ? studyWarning : '')
+        '导入 ' + added.length + ' 份，跳过 ' + (list.length - added.length) + ' 份已有记录。'
     } catch {
+      if (!selected()) return
+      input.value = ''
       $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
     }
   }
@@ -17883,7 +17961,8 @@ function readStudy(raw) {
     !Object.hasOwn(reqPurposes, raw.kind) ||
     !['quick', 'check', 'blind'].includes(raw.stage) ||
     !Array.isArray(raw.ev) ||
-    raw.ev.length > 4000
+    raw.ev.length > maxEvidence ||
+    (raw.cost !== undefined && (!raw.cost || typeof raw.cost !== 'object' || Array.isArray(raw.cost)))
   )
     throw Error()
   const clean = (x, n = 200) => (typeof x === 'string' ? x.slice(0, n) : ''),
@@ -17934,7 +18013,8 @@ function readStudy(raw) {
       kind: e.kind,
     }
   })
-  if (Number.isSafeInteger(raw.cursor) && raw.cursor <= 10000000) r.cursor = Math.max(r.cursor, raw.cursor)
+  if (Number.isSafeInteger(raw.cursor) && raw.cursor <= maxEvidenceId + 1)
+    r.cursor = Math.max(r.cursor, raw.cursor)
   r.rev = Number.isSafeInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0
   // Only restore an analysis over exactly the same evidence set and revision.
   for (const key of ['marketAI', 'ai']) {
@@ -18022,7 +18102,7 @@ function setupR() {
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
       '</div>' +
-      '<div class="tools2"><button class="primary" type="submit">' +
+      '<p class="rdError" role="alert"></p><div class="tools2"><button class="primary" type="submit">' +
       '保存条件' +
       '</button>' +
       rbutton('cancel', '取消') +
@@ -18033,10 +18113,10 @@ function setupR() {
   for (const key of ['q', 'title', 'plan', 'task']) f.elements[key].readOnly = true
   f.onsubmit = (e) => {
     e.preventDefault()
+    const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
-      s[k] = f.elements[k].value.trim()
-    s.kind = $('rKind').value
-    storeR()
+      changes[k] = f.elements[k].value.trim()
+    if (!storeR(changes)) return (f.querySelector('.rdError').textContent = studyWarning)
     $('modal').close()
     openStudy()
   }
@@ -18120,9 +18200,10 @@ function recordForm(id = '', source) {
       $('eHint').textContent = '这条材料已收录，可直接编辑。'
       return
     }
-    if (existing) Object.assign(existing, add)
-    else entry(study, add)
-    storeR()
+    const draft = evidenceDraft(study)
+    if (existing) draft.ev[draft.ev.indexOf(existing)] = { ...existing, ...add }
+    else entry(draft, add)
+    if (!storeR(draft)) return ($('eHint').textContent = studyWarning)
     $('modal').close()
     renderR()
   }
@@ -18354,13 +18435,10 @@ async function doAI() {
       },
       150000,
     )
-    if (study === r && rev === study.rev) {
-      study.ai = { ...res, rev, axis: pivot.id }
-      storeR(false)
-      aiNew = true
-    } else if (study.uid === id) aiError = '分析期间材料已更新，请重新分析。'
+    storeAnalysis(r, rev, 'ai', { ...res, axis: pivot.id })
+    aiNew = true
   } catch (e) {
-    if (study.uid === id) aiError = tellError(e)
+    if (study?.uid === id) aiError = tellError(e)
   } finally {
     aiPending = null
     rReport()
@@ -18595,6 +18673,9 @@ const blankStudy = () => ({
   cursor: 1,
   rev: 0,
 })
+function evidenceDraft(r) {
+  return { ev: [...r.ev], cursor: r.cursor }
+}
 function entry(r, a) {
   const e = {
     id: 'E' + r.cursor++,
@@ -18703,26 +18784,41 @@ rBank = researchShelf.rows
 rStored = !researchShelf.damaged
 let studyWarning = ''
 function writeResearch(next) {
-  const result = researchShelf.save(next)
+  const result = researchShelf.save(next, study?.uid === temp.review ? temp.review : undefined)
   studyWarning = result.error || ''
   rStored = !studyWarning
   if (rStored) rBank = result.rows
   else toast(studyWarning)
   return rStored
 }
-function storeR(touch = true) {
-  if (touch) {
-    study.rev++
-    study.date = dayR()
-    aiError = ''
+// Commit a new revision only after its complete record has been saved.
+function storeR(changes = {}) {
+  const next = { ...study, ...changes, rev: study.rev + 1, date: dayR() }
+  // A removed or edited excerpt may have been quoted in either summary.
+  if (changes.ev && study.ev.some((e, i) => e !== next.ev[i])) {
+    delete next.ai
+    delete next.marketAI
   }
-  rBank = [study, ...rBank.filter((r) => r.uid !== study.uid)]
-  writeResearch(rBank)
+  if (next.ev.length > maxEvidence || next.cursor > maxEvidenceId + 1) {
+    studyWarning = next.ev.length > maxEvidence
+      ? '每份研究最多收录 ' + maxEvidence + ' 条材料，请减少选取或先整理旧记录。'
+      : '本份研究的证据编号不足，请减少选取或另建研究。'
+    toast(studyWarning)
+    return false
+  }
+  if (!writeResearch([next, ...rBank.filter((r) => r.uid !== study.uid)])) return false
+  study = next
+  aiError = ''
   if (inResearch()) drawPlan()
-  if ($('rSaved')) {
-    $('rSaved').textContent = rStored ? '已存本机' : '未保存，请备份'
-    $('rSaved').classList.toggle('warn', !rStored)
-  }
+  if ($('rSaved')) $('rSaved').textContent = '已存本机'
+  return true
+}
+function storeAnalysis(r, rev, key, result) {
+  if (study !== r || r.rev !== rev || !rBank.includes(r))
+    throw Error('资料已更新，请重新分析。')
+  // Parallel analyses use the same evidence revision. Keep paid results available on write failure.
+  r[key] = { ...result, rev }
+  if (!writeResearch(rBank) && $('rSaved')) $('rSaved').textContent = '未保存，请备份'
 }
 function selectStudy(r, save = false) {
   study = r
@@ -18748,8 +18844,7 @@ function openStudy() {
     '</div></div>' +
     '<div class="rdesk"><aside class="rleft"><div class="rnav" id="rNav"></div><div id="rContent"></div></aside><article id="rDoc"></article></div>'
   $('rStage').onchange = (e) => {
-    study.stage = e.target.value
-    storeR()
+    if (!storeR({ stage: e.target.value })) e.target.value = study.stage
     renderR()
   }
   rconnect()
@@ -19033,9 +19128,7 @@ function saveCosts(form) {
     (study.book || '') !== book.trim() ||
     !!study.actual !== !!actual
   if (!changed) return
-  Object.assign(study, { cost: values, period: period.trim(), book: book.trim(), actual: !!actual })
-  storeR()
-  rReport()
+  if (storeR({ cost: values, period: period.trim(), book: book.trim(), actual: !!actual })) rReport()
 }
 
 document.addEventListener('submit', (e) => {
@@ -19056,8 +19149,7 @@ document.addEventListener('change', (e) => {
     { use, excerpt } = target.dataset
   if (target.form?.id === 'rNumbers') saveCosts(target.form)
   if (target.id === 'rPivot') {
-    study.pivot = target.value
-    storeR()
+    if (!storeR({ pivot: target.value })) return renderR()
     rReport()
     $('rPivot').focus({ preventScroll: true })
   }
@@ -19067,8 +19159,11 @@ document.addEventListener('change', (e) => {
       toast('最多勾选 15 条，请先取消一条')
       return
     }
-    study.ev.find((e) => e.id === use).include = target.checked
-    storeR()
+    const ev = study.ev.map((a) => a.id === use ? { ...a, include: target.checked } : a)
+    if (!storeR({ ev })) {
+      target.checked = !target.checked
+      return
+    }
     rReport()
   }
   if (excerpt !== undefined) {
@@ -19126,8 +19221,10 @@ document.addEventListener('click', (e) => {
       button.dataset.r = 'del'
       break
     case 'del':
-      study.ev = study.ev.filter((a) => a.id !== key)
-      storeR()
+      if (!storeR({ ev: study.ev.filter((a) => a.id !== key) })) {
+        $('eHint').textContent = studyWarning
+        return
+      }
       $('modal').close()
       renderR()
       break
@@ -19158,8 +19255,9 @@ document.addEventListener('click', (e) => {
     case 'take': {
       const lead = asLead(webPool[+key])
       if (duplicate(lead)) return
-      entry(study, lead)
-      storeR()
+      const draft = evidenceDraft(study)
+      entry(draft, lead)
+      if (!storeR(draft)) return
       button.textContent = '已收录'
       document.querySelector('[data-r=tab][data-rkey=records]').textContent = '证据 ' + study.ev.length
       rReport()
@@ -19203,6 +19301,8 @@ document.addEventListener('click', (e) => {
         $('historyMsg').textContent = studyWarning
         break
       }
+      // Invalidate pending analyses and searches even if another plan is open.
+      if (study?.uid === key) selectStudy(null)
       if (temp.review === key) {
         delete temp.review
         closeResearch()
@@ -23228,12 +23328,22 @@ function textRun(t, path, payload, timeout = 150000) {
       `<div class="artConfig rform"><b>${safe(serviceName(k))} / ${safe(model)}</b><small class="apiBase">${safe(c.base)}</small><p>将发送下面的材料及任务说明。可能按接口计费，请先核对敏感信息。</p><details open><summary>本次材料</summary><pre class="toCloud">${safe(JSON.stringify(payload, null, 2))}</pre></details><div class="apiActions"><button class="primary" id="runText">确认发送</button><button data-act="close" class="outlined">取消</button></div></div>`,
     )
     const dialog = $('modal'),
-      cancel = () => reject(Error('已取消，未发送材料。'))
+      send = $('runText'),
+      cancel = () => {
+        send.onclick = null
+        reject(Error('已取消，未发送材料。'))
+      }
     dialog.addEventListener('close', cancel, { once: true })
-    $('runText').onclick = () => {
+    send.onclick = () => {
+      if (!dialog.open || !send.isConnected) return
+      send.onclick = null
       dialog.removeEventListener('close', cancel)
       dialog.close()
-      resolve(requestR(path, { ...payload, route }, 225000))
+      requestR(path, { ...payload, route }, 225000).then(resolve, (error) => {
+        if (['TimeoutError', 'TypeError', 'SyntaxError'].includes(error.name))
+          reject(Error(tellError(error) + ' 请求可能已提交，请先核对平台记录，避免重复计费。'))
+        else reject(error)
+      })
     }
   })
 }
@@ -23295,12 +23405,10 @@ async function analyzeMarket() {
         sample: [e.via, e.when, e.limit].join(' ').slice(0, 130),
       })),
     })
-    if (study !== r || study.rev !== rev) throw Error('资料已更新，请重新分析。')
-    r.marketAI = { ...result, rev }
-    storeR(false)
+    storeAnalysis(r, rev, 'marketAI', result)
     marketWork = null
   } catch (e) {
-    marketWork = { id: r.uid, error: tellError(e) }
+    marketWork = study?.uid === r.uid ? { id: r.uid, error: tellError(e) } : null
   } finally {
     rReport()
   }
@@ -23911,7 +24019,7 @@ function priorReference(q) {
   return r && norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
 }
 function inResearch() {
-  return view === 'lab' && study?.uid === temp.review && !!$('rDoc') && !$('req').hidden
+  return view === 'lab' && !!study && study.uid === temp.review && !!$('rDoc') && !$('req').hidden
 }
 function basisStatus(r, t = temp) {
   const market = r.ev.filter((e) => e.kind === 'market').length

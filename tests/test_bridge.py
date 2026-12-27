@@ -1,6 +1,7 @@
 """Test the actual launcher code. No Keychain or outside service calls."""
 
 import base64
+import io
 import json
 import sys
 import unittest
@@ -48,6 +49,32 @@ class BridgeTests(unittest.TestCase):
                 )
         self.network.assert_not_called()
         self.vault.assert_not_called()
+
+    def test_incomplete_body_never_submits_a_paid_request(self):
+        body = json.dumps(dict(provider="openai", action="generate", confirm=True,
+                               model="demo", key="fake-token", prompt="layout")).encode()
+        handler = Mock(path="/art", rfile=io.BytesIO(body))
+        handler.headers = {
+            "Host": bridge["HOST"], "Origin": bridge["ORIGIN"], "X-Room": bridge["SECRET"],
+            "Content-Length": str(len(body) + 1),
+        }
+        bridge["Handler"].do_POST(handler)
+        self.network.assert_not_called()
+        self.assertEqual(handler.output.call_args.args[1], 400)
+
+    def test_custom_key_lookup_and_removal_still_work_offline(self):
+        base = "https://models.example.com/v1"
+        conf = dict(scope="text", provider="custom1", base=base + "/")
+        self.vault.side_effect = lambda account, action, value: {"saved": action == "status"}
+        with patch("socket.getaddrinfo", side_effect=OSError("offline")) as dns:
+            for action in ("status", "delete"):
+                result = bridge["vault_call"]({**conf, "action": action})
+                self.assertEqual(result["saved"], action == "status")
+                self.vault.assert_called_with("text / custom1 / " + base, action, "")
+            dns.assert_not_called()
+            with self.assertRaises(ValueError):
+                bridge["text_catalog"]({**conf, "action": "test", "saved": True})
+        self.network.assert_not_called()
 
     def test_keychain_scope_and_provider_binding(self):
         d = {"provider": "openai", "saved": True, "base": "https://example.com/"}
@@ -158,12 +185,11 @@ class BridgeTests(unittest.TestCase):
 
         def answer(payload, req):
             props = req["response_format"]["json_schema"]["schema"]["properties"]
-            return dict.fromkeys(props, "方案") | {"落实07D": "替换滚头", "落实09E": "折叠握柄"}, "fixture"
+            return dict.fromkeys(props, "方案") | {"落实07D": "替换滚头", "落实09E": "折叠\r\n握柄"}, "fixture"
 
         with patch.dict(bridge, structured=answer):
             text = bridge["extra_call"](data, False)["texts"][2]
-            self.assertIn("07D · 替换滚头", text)
-            self.assertIn("09E · 折叠握柄", text)
+            self.assertEqual(text.splitlines()[-2:], ["07D · 替换滚头", "09E · 折叠 握柄"])
             data["layers"].append(data["layers"][0])
             with self.assertRaises(ValueError):
                 bridge["extra_call"](data, False)
@@ -284,6 +310,64 @@ class BridgeTests(unittest.TestCase):
         for s in output["texts"][:3]:
             self.assertIn("已隐藏", s)
         self.assertEqual(output["texts"][3], "核查原价")
+
+    def test_market_claims_require_whole_values_and_units(self):
+        def model(d, req):
+            fields = req["response_format"]["json_schema"]["schema"]["properties"]
+            return dict(zip(fields, ["E1", "报价99元", "返还5%", "合计1,199元", "标价199 元"])), "demo"
+
+        with patch.dict(bridge, structured=model):
+            output = bridge["extra_call"]({
+                "ctx": {"品类": "咖啡"},
+                "evidence": [{"id": "E1", "text": "标价199元，返还15%，合计1199元"}],
+            }, True)
+        for text in output["texts"][:2]:
+            self.assertIn("已隐藏", text)
+        self.assertEqual(output["texts"][2:], ["合计1,199元", "标价199 元"])
+
+    def test_prices_match_the_cited_excerpt(self):
+        def model(d, req):
+            fields = req["response_format"]["json_schema"]["schema"]["properties"]
+            return dict(zip(fields, ["E1", "E1 售价$20", "挂牌￥88", "E2 售价$20", "报价10 元"])), "demo"
+
+        with patch.dict(bridge, structured=model):
+            output = bridge["extra_call"]({
+                "ctx": {"品类": "咖啡"},
+                "evidence": [{"id": "E1", "text": "售价10.00元"}, {"id": "E2", "text": "售价$20"}],
+            }, True)
+        for text in output["texts"][:2]:
+            self.assertIn("已隐藏", text)
+        self.assertEqual(output["texts"][2:], ["E2 售价$20", "报价10 元"])
+
+    def test_analysis_filters_unselected_fields_and_unsolicited_citations(self):
+        def remote(url, key, payload):
+            system, user = payload["messages"]
+            material = json.loads(user["content"])
+            self.assertEqual(material["任务背景与现有方案"], {"产品": "咖啡", "价格": "10 元"})
+            self.assertEqual(material["外部材料"], [])
+            fields = json.loads(system["content"].splitlines()[-1])
+            answer = dict.fromkeys(fields, "待核实")
+            answer.update({"为什么顾客可能继续用旧办法": "方便性", "先检查哪条材料": "E27"})
+            return {"choices": [{"message": {"content": json.dumps(answer)}}]}
+
+        self.network.side_effect = remote
+        route = dict(provider="openai", confirm=True, model="test", key="fake-token")
+        ctx = {"产品": "咖啡", "价格": "10 元", "未勾选原文": "不发送"}
+        out = bridge["ask"]({"ctx": ctx, "route": route})
+        self.assertEqual(out["anchor"], "")
+        self.assertEqual(out["used"], [])
+        self.network.assert_called_once()
+
+    def test_nested_model_fields_are_not_stringified_and_sent(self):
+        route = dict(provider="openai", confirm=True, model="test", key="fake-token")
+        private = {"附带材料": "不发送"}
+        for data in [
+            {"ctx": {"品类": "咖啡", "人群": private}},
+            {"ctx": {"品类": "咖啡"}, "evidence": [{"id": "E1", "text": "样本", "sample": private}]},
+        ]:
+            with self.assertRaises(ValueError):
+                bridge["extra_call"]({**data, "route": route}, True)
+        self.network.assert_not_called()
 
     def test_invalid_evidence_never_reaches_model(self):
         for evidence in [

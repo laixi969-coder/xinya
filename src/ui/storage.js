@@ -21,7 +21,15 @@ function recordStore(key, parse) {
     }
     return records
   }
-  const index = (rows) => new Map(rows.map((x) => [x.uid, JSON.stringify(parse(x))]))
+  function index(rows) {
+    const state = new Map()
+    for (const item of rows) {
+      const row = parse(item)
+      if (!row?.uid || state.has(row.uid)) throw Error('记录编号无效或重复')
+      state.set(row.uid, JSON.stringify(row))
+    }
+    return state
+  }
   let rows = []
   try {
     rawAtLoad = localStorage.getItem(key)
@@ -30,7 +38,7 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function save(next) {
+  function save(next, editing) {
     try {
       if (damaged) return { error: '原记录有损坏，已阻止覆盖。请先导出备份。' }
       const raw = localStorage.getItem(key)
@@ -42,12 +50,22 @@ function recordStore(key, parse) {
           theirs = index(current),
           changed = new Set()
         for (const id of new Set([...snapshot.keys(), ...mine.keys()])) {
-          if (snapshot.get(id) === mine.get(id)) continue
+          // An open editor holds its own copy. Merging another row must not
+          // advance that editor's baseline past an unseen edit or deletion.
+          const dirty = snapshot.get(id) !== mine.get(id)
+          if (!dirty && id !== editing) continue
           if (theirs.get(id) !== snapshot.get(id) && theirs.get(id) !== mine.get(id))
             return { error: '另一页面已更改此记录。请先导出当前版本，刷新后再对照。' }
-          changed.add(id)
+          if (dirty) changed.add(id)
         }
-        merged = [...next.filter((x) => changed.has(x.uid)), ...current.filter((x) => !changed.has(x.uid))]
+        // Keep references held by open forms and pending analyses when both
+        // tabs agree on a row. For other rows preserve the latest saved order.
+        const local = new Map(next.map((x) => [x.uid, x]))
+        merged = next.filter((x) => changed.has(x.uid))
+        for (const row of current) {
+          if (changed.has(row.uid)) continue
+          merged.push(mine.get(row.uid) === theirs.get(row.uid) ? local.get(row.uid) : row)
+        }
       }
       const state = index(merged),
         payload = JSON.stringify(merged)

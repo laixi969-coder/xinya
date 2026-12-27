@@ -216,6 +216,40 @@ test('仅带入当前样品正常价首单与成本参考，原始账目保持�
   assert.equal(JSON.stringify(r), old)
 })
 
+test('试销全退率带入后，按原量试算能还原实际全退数，包含百万单上限', () => {
+  for (const [orders, refunded] of [[10001, 1], [1000000, 1], [999999, 333333], [6, 1], [7, 7], [1, 0]]) {
+    const batch = {
+      sampleId: '', date: '2026-05-01', source: 'A', bias: 'regular', price: 20,
+      paid: orders, delivered: orders, refunded, spend: 0, variable: 0, fixed: 0,
+    }
+    const [preset] = api.supplyPresets({}, { batches: [batch] })
+    const result = api.supplyCalc(quote, { ...plan, production: orders, ...preset.values })
+    assert.equal(result.returned, refunded, String(orders))
+    assert.equal(result.gross, (orders - refunded) * 2000)
+  }
+  assert.equal(api.supplyCalc(quote, { ...plan, returns: 0.00001 }), null)
+  assert.equal(api.supplyCalc(quote, { ...plan, returns: 12.34 }).returned, 124)
+})
+
+test('资金试算只按交付单数分摊获客支出，未交付和复购不能改变分母', () => {
+  const batch = {
+    sampleId: '', date: '2026-05-01', source: 'A', bias: 'regular', price: 20,
+    paid: 100, delivered: 10, refunded: 1, spend: 100, variable: 0, fixed: 0,
+  }
+  const cost = { spend: '100', orders: '10', buyers: '5' }
+  const presets = api.supplyPresets({}, { batches: [batch], cost })
+  assert.equal(presets.length, 2)
+  for (const preset of presets) {
+    const result = api.supplyCalc(quote, { ...plan, ...preset.values })
+    assert.equal(result.reserve, 10000)
+    assert.equal(result.gap, 1010000)
+  }
+  const [missing] = api.supplyPresets({}, { cost: { ...cost, orders: '', cash: '500' } })
+  assert.equal(missing.values.cac, undefined)
+  const [rounding] = api.supplyPresets({}, { cost: { orders: '2', spend: '0.29' } })
+  assert.equal(rounding.values.cac, 0.15)
+})
+
 test('非实物按预留量付资源与人工，按实际交付计履约与获客，闲置不产生收入', () => {
   const q = {
     ...quote,

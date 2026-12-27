@@ -349,12 +349,22 @@ function textRun(t, path, payload, timeout = 150000) {
       `<div class="artConfig rform"><b>${safe(serviceName(k))} / ${safe(model)}</b><small class="apiBase">${safe(c.base)}</small><p>将发送下面的材料及任务说明。可能按接口计费，请先核对敏感信息。</p><details open><summary>本次材料</summary><pre class="toCloud">${safe(JSON.stringify(payload, null, 2))}</pre></details><div class="apiActions"><button class="primary" id="runText">确认发送</button><button data-act="close" class="outlined">取消</button></div></div>`,
     )
     const dialog = $('modal'),
-      cancel = () => reject(Error('已取消，未发送材料。'))
+      send = $('runText'),
+      cancel = () => {
+        send.onclick = null
+        reject(Error('已取消，未发送材料。'))
+      }
     dialog.addEventListener('close', cancel, { once: true })
-    $('runText').onclick = () => {
+    send.onclick = () => {
+      if (!dialog.open || !send.isConnected) return
+      send.onclick = null
       dialog.removeEventListener('close', cancel)
       dialog.close()
-      resolve(requestR(path, { ...payload, route }, 225000))
+      requestR(path, { ...payload, route }, 225000).then(resolve, (error) => {
+        if (['TimeoutError', 'TypeError', 'SyntaxError'].includes(error.name))
+          reject(Error(tellError(error) + ' 请求可能已提交，请先核对平台记录，避免重复计费。'))
+        else reject(error)
+      })
     }
   })
 }

@@ -60,6 +60,7 @@ const projectShelf = recordStore(labKey, (z) => {
   if (
     !b ||
     typeof b.q !== 'string' ||
+    typeof b.t !== 'string' ||
     !Object.hasOwn(types, b.t) ||
     !Array.isArray(b.vals) ||
     b.vals.length !== 10 ||
@@ -68,7 +69,11 @@ const projectShelf = recordStore(labKey, (z) => {
     !/^\w+$/.test(z.uid) ||
     !byid.has(z.choice) ||
     !z.temp ||
-    typeof z.temp !== 'object'
+    typeof z.temp !== 'object' ||
+    Array.isArray(z.temp) ||
+    ['name', 'plan', 'goal', 'trial', 'opp', 'proof', 'verdict'].some(
+      (key) => z.temp[key] != null && typeof z.temp[key] !== 'string',
+    )
   )
     throw Error()
   if (
@@ -539,14 +544,14 @@ function editPlan() {
         ['尚未实测', '正在验证', '继续小试', '修改后重试', '暂时放弃'].map((x) => [x, x]),
         m.verdict,
       ) +
-      '</select></label><div class="tools2">' +
+      '</select></label><div class="rdError" role="alert"></div><div class="tools2">' +
       labButton('edited', '保存方案', 'primary') +
       labButton('cancel', '取消', 'outlined') +
       '</div></div>',
   )
 }
 function persist() {
-  const res = projectShelf.save(projects)
+  const res = projectShelf.save(projects, active)
   storageOK = !res.error
   if (storageOK) projects = res.rows
   else toast(res.error)
@@ -898,12 +903,14 @@ document.addEventListener('click', (e) => {
       break
     case 'edited': {
       const old = model(brief, choice, temp)
+      const before = { temp, active }
       temp = { ...temp, ...Object.fromEntries(edits.map(([k]) => [k, $('edit-' + k).value.trim()])) }
       const changed =
         ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k]) || (temp.category && old.opp !== temp.opp)
       if (changed && temp.brandPack) {
         temp.artId = crypto.randomUUID()
-        if (temp.brandPack.label === old.name.slice(0, 28)) temp.brandPack.label = temp.name.slice(0, 28)
+        if (temp.brandPack.label === old.name.slice(0, 28))
+          temp.brandPack = { ...temp.brandPack, label: temp.name.slice(0, 28) }
       }
       if (
         changed &&
@@ -935,8 +942,12 @@ document.addEventListener('click', (e) => {
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'
       } else temp.verdict = $('verdict').value
-      $('modal').close()
-      savePlan()
+      if (savePlan()) $('modal').close()
+      else {
+        ;({ temp, active } = before)
+        drawPlan()
+        $('mcontent').querySelector('.rdError').textContent = '未保存。请检查存储空间或其他页面的修改后重试。'
+      }
       break
     }
     case 'save':

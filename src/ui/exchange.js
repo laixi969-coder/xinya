@@ -366,16 +366,18 @@ function openExchangeInbox() {
   const box = $('exchangeInbox')
   const err = box.querySelector('.rdError')
   const current = () => box.isConnected && $('modal').open
+  let selectedFile
   async function preview(file) {
+    selectedFile = file
     err.textContent = ''
     try {
       const p = await readExchangeFile(file)
-      if (!current()) return
+      if (!current() || selectedFile !== file) return
       if (p.kind === 'asset') return receiveAsset(p.asset)
       if (p.kind === 'task') return respondToTask(p)
       reviewReply(p)
     } catch (e) {
-      err.textContent = e.message
+      if (current() && selectedFile === file) err.textContent = e.message
     }
   }
   $('exchangeFile').onchange = (e) => {
@@ -395,6 +397,7 @@ function openExchangeInbox() {
   let revision = 0
   async function refresh() {
     const at = ++revision
+    selectedFile = null
     folderHelp()
     list.replaceChildren()
     if (!exchangeFolder) return

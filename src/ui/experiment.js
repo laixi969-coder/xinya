@@ -127,10 +127,11 @@ function applyExperiment() {
     // Never replace accounting data or a user-classified observation with sample economics.
     const prev = experimentStats(temp.experiment).text
     const note = review.ev.find((e) => e.kind === 'note' && e.via === '方案 · 小试记录' && e.text === prev)
-    if (note && r.text) note.text = r.text
-    else if (note) review.ev = review.ev.filter((e) => e !== note)
+    const changes = evidenceDraft(review)
+    if (note && r.text) changes.ev[changes.ev.indexOf(note)] = { ...note, text: r.text }
+    else if (note) changes.ev = changes.ev.filter((e) => e !== note)
     else if (r.text)
-      entry(review, {
+      entry(changes, {
         text: r.text,
         include: false,
         via: '方案 · 小试记录',
@@ -141,14 +142,15 @@ function applyExperiment() {
       !review.actual &&
       columns.every((k, i) => (review.cost[k] || '') === (temp.experiment?.[i + 4] || ''))
     ) {
-      columns.forEach((k, i) => (review.cost[k] = r.v[i + 4]))
+      changes.cost = { ...review.cost }
+      columns.forEach((k, i) => (changes.cost[k] = r.v[i + 4]))
     }
     if (study !== review) selectStudy(review)
-    storeR()
+    if (!storeR(changes)) return ($('numbers').textContent = studyWarning)
     if (inResearch()) renderR()
   }
   temp.experiment = r.v
   if (r.text && r.v[0] && (!temp.verdict || temp.verdict === '尚未实测')) temp.verdict = '正在验证'
-  $('modal').close()
-  savePlan()
+  if (savePlan()) $('modal').close()
+  else $('numbers').textContent = (review ? '研究已更新，' : '') + '方案未保存。请检查存储空间或其他页面的修改后重试。'
 }

@@ -26,6 +26,7 @@ import tempfile
 import threading
 import time
 from datetime import datetime, timezone
+from decimal import Decimal
 from email.utils import parsedate_to_datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -64,6 +65,13 @@ def fail(msg):
 
 def cut(x, n=240):
     return str(x or "").strip()[:n]
+
+
+def model_text(value, limit):
+    # A field may be omitted. Never serialize a nested record into a prompt.
+    if value is not None and not isinstance(value, str):
+        fail("模型材料字段必须是文字。")
+    return cut(value, limit)
 
 
 def meta():
@@ -209,16 +217,17 @@ def ask(data):
         records.append(
             {
                 "编号": eid,
-                "证据性质": cut(a.get("type"), 34),
+                "证据性质": model_text(a.get("type"), 34),
                 "摘要或用户材料": cut(a.get("text"), 290),
-                "口径": cut(a.get("sample"), 65),
+                "口径": model_text(a.get("sample"), 65),
             }
         )
-    context = {
-        cut(k, 28): cut(v, 180)
-        for k, v in list(ctx.items())[:17]
-        if isinstance(v, str) and v.strip()
-    }
+    fields = (
+        "产品", "设计对象", "人群假设", "场景假设", "任务假设", "初始问题假设",
+        "替代", "待对照的旧提案", "价格", "付费角色", "决策", "交付与收费方式",
+        "需要核实", "指定的创新方法", "优先采用的设计思路", "判断边界",
+    )
+    context = {k: text for k in fields if (text := model_text(ctx.get(k), 180))}
     if not context:
         fail("请写明需要判断的对象。")
     # Model generates hypotheses only. Deterministic verdicts and metrics remain in the browser.
@@ -548,7 +557,7 @@ def image_env(p):
     )
 
 
-def destination(url, base=False):
+def destination(url, base=False, *, resolve=True):
     try:
         u = parse.urlsplit(url)
         host = u.hostname or ""
@@ -573,6 +582,8 @@ def destination(url, base=False):
             )
         ):
             raise ValueError()
+        if not resolve:
+            return url
         for a in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM):
             ip = ipaddress.ip_address(a[4][0])
             if ip.version == 6 and ip.ipv4_mapped:
@@ -981,7 +992,7 @@ def art_call(data):
 
 def name_call(data):
     ctx = {
-        k: cut(data.get(k), 210)
+        k: model_text(data.get(k), 210)
         for k in [
             "品类",
             "设计对象",
@@ -1117,7 +1128,7 @@ TEXT_BASES = {
 }
 
 
-def service(scope, d):
+def service(scope, d, *, resolve=True):
     p = d.get("provider")
     if scope == "text":
         known, other = TEXT_BASES, ("custom1", "custom2", "custom3", "custom4")
@@ -1138,7 +1149,7 @@ def service(scope, d):
         or re.search("/(chat/completions|models|images/generations)/?$", base)
     ):
         fail("请填写服务的基础地址，保留版本号。")
-    return destination(base.rstrip("/"), True)
+    return destination(base.rstrip("/"), True, resolve=resolve)
 
 
 def account(scope, d, base):
@@ -1150,7 +1161,9 @@ def vault_call(d):
     scope = d.get("scope")
     if op not in ("save", "delete", "status"):
         fail("无效的密钥操作。")
-    base = service(scope, d)
+    # Lookup and removal identify an existing local account even after its
+    # provider goes offline. Outbound requests still validate public DNS.
+    base = service(scope, d, resolve=op == "save")
     if not isinstance(d.get("key", ""), str):
         fail("请输入有效的密钥。")
     return vault(account(scope, d, base), op, d.get("key", "").strip())
@@ -1228,7 +1241,8 @@ def parse_reply(out, props, key=""):
         for k, v in props.items()
     ):
         fail("模型回答不完整或引用无效，未写入。请换一个能遵循格式的模型。")
-    return result
+    # Ignore unsolicited fields, including citations when no evidence was sent.
+    return {k: result[k] for k in props}
 
 
 def structured(data, req):
@@ -1292,7 +1306,7 @@ def explore_call(d):
     ctx = d.get("ctx")
     if (
         not isinstance(ctx, dict)
-        or not cut(ctx.get("品类"))
+        or not model_text(ctx.get("品类"), 400)
         or not isinstance(pairs, list)
         or len(pairs) != 6
         or any(
@@ -1305,7 +1319,7 @@ def explore_call(d):
     ):
         fail("请重新选择品类和探索深度。")
     material = {
-        k: cut(ctx.get(k), 400)
+        k: model_text(ctx.get(k), 400)
         for k in (
             "品类", "设计对象", "用户", "时刻", "目标", "障碍", "现有替代", "已有设计",
             "用户观察", "销售渠道", "依据范围", "市场参照", "支持线索", "反证",
@@ -1355,6 +1369,19 @@ def explore_call(d):
     }
 
 
+def market_values(text):
+    # Compare complete quantities. A price of 199元 does not support 99元.
+    return {
+        (Decimal(number.replace(",", "")), unit.replace("％", "%") or symbol)
+        for symbol, number, unit in re.findall(
+            r"([¥￥$₩€])?\s*([+-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)\s*"
+            r"([%％]|万元|亿元|元|亿|万|美元|日元|韩元|欧元|港币|円|원|USD|JPY)?",
+            text,
+        )
+        if symbol or unit
+    }
+
+
 def extra_call(d, market):
     if market:
         fields = ["品类", "设计对象", "方案", "人群", "场景", "任务", "替代", "价格"]
@@ -1400,7 +1427,7 @@ def extra_call(d, market):
     if not isinstance(d.get("ctx"), dict):
         fail("请填写方案背景。")
     ctx = {
-        k: cut(d["ctx"].get(k), 1800 if k in ("市场参照", "其他观察") else 520)
+        k: model_text(d["ctx"].get(k), 1800 if k in ("市场参照", "其他观察") else 520)
         for k in fields
     }
     hint = subject_hint(ctx)
@@ -1441,7 +1468,7 @@ def extra_call(d, market):
     if market:
         for e in evidence_rows(d):
             eid = e["id"]
-            ctx[eid] = [cut(e.get("sample"), 130), cut(e.get("text"), 290)]
+            ctx[eid] = [model_text(e.get("sample"), 130), cut(e["text"], 290)]
             used.append(eid)
         if used:
             props = {"最相关材料编号": {"type": "string", "enum": used}, **props}
@@ -1475,26 +1502,22 @@ def extra_call(d, market):
     obj, engine = structured(d, req)
     texts = [cut(obj[k], 300) for k in labels]
     if changes:
-        steps = [cut(obj[f"落实{code}"], 160) for code in changes]
+        # The UI reads exactly one labelled line per layer, in request order.
+        steps = [" ".join(obj[f"落实{code}"].split())[:160] for code in changes]
         if len(set(steps)) != len(steps):
             fail("模型重复了同一改动，请换一个方向或模型。")
         texts[2] += "".join(f"\n{code} · {step}" for code, step in zip(changes, steps))
     if market:
-        original = " ".join(" ".join(ctx[eid]) for eid in used)
+        values = {eid: market_values(ctx[eid][0]) | market_values(ctx[eid][1]) for eid in used}
         for i, t in enumerate(texts):
-            cited = re.findall(r"E[1-9]\d*", t)
+            cited = re.findall(r"E\d+", t)
             if (
                 any(e not in used for e in cited)
                 or re.search(
                     "率.{0,6}(?:低|高|上升|下降|达到|超过|增加|减少|提升|降低|增长|下滑)|大多数|占比.{0,3}[高低]|(?:热销|供不应求|销量激增|广受欢迎|普遍认为)",
                     t,
                 )
-                or any(
-                    n not in original
-                    for n in re.findall(
-                        r"\d+(?:\.\d+)?\s*(?:[%％]|万元|元|亿|万|美元|日元)", t
-                    )
-                )
+                or market_values(t) - set().union(*(values[e] for e in cited or used))
             ):
                 texts[i] = (
                     "此项推测超出了摘录支持的范围，已隐藏。请补充同一时期、同一渠道的样本总数和实际选择记录。"
@@ -1582,6 +1605,8 @@ class Handler(BaseHTTPRequestHandler):
             ):
                 fail("请求内容太大或没有文件。")
             data = self.rfile.read(n)
+            if len(data) != n:
+                fail("请求内容不完整，未处理。")
             if doc:
                 self.output(read_doc(data, self.path.split("/")[-1]))
                 return

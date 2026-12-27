@@ -14,11 +14,13 @@ const supplyQuoteFields = {
   deposit: ['生产款预付（%）', 0, 100],
   balanceDays: ['交货后付尾款（天）', 0, 3650, 1],
 }
+// One part per million distinguishes one refund at the largest supported volume.
+const returnScale = 1000000
 const supplyPlanFields = {
   production: ['计划投产（件）', 1, 1000000, 1],
   sales: ['计划售出（件）', 0, 1000000, 1],
   price: ['每件售价（元）', 0.01],
-  returns: ['预计全退率（%）', 0, 100],
+  returns: ['预计全退率（%）', 0, 100, 100 / returnScale],
   fee: ['渠道扣点（%）', 0, 100],
   cac: ['每单获客支出（元）'],
   days: ['交货至售完计划量（天）', 0, 3650, 1],
@@ -80,12 +82,8 @@ const supplyString = (value, max) => typeof value === 'string' && !!value.trim()
 function supplyNumbers(obj, fields) {
   return Object.entries(fields).every(([k, [, low = 0, high = 9999999.99, step = 0.01]]) => {
     const n = obj?.[k]
-    return (
-      Number.isFinite(n) &&
-      n >= low &&
-      n <= high &&
-      (step === 1 ? Number.isInteger(n) : Math.round(n * 100) / 100 === n)
-    )
+    const scale = 1 / step
+    return Number.isFinite(n) && n >= low && n <= high && Math.round(n * scale) / scale === n
   })
 }
 function validSupplyQuote(q) {
@@ -143,7 +141,7 @@ function supplyCalc(q, s) {
   const produced = Math.max(q.moq, s.production)
   const good = Math.floor((produced * cents(q.yieldPct)) / 10000)
   const sold = Math.min(good, s.sales)
-  const returned = Math.ceil((sold * cents(s.returns)) / 10000)
+  const returned = Math.ceil((sold * Math.round(s.returns * (returnScale / 100))) / returnScale)
   const goods = produced * (cents(q.unit) + cents(q.processing))
   const advance = portion(goods, q.deposit)
   const upfront = cents(q.mold) + cents(q.testing) + advance
@@ -565,16 +563,16 @@ function supplyPresets(t, r) {
   const capacity = supplyCapacity(t.supply)
   const presets = []
   for (const group of salesGroups(scopedSales(r, t))) {
-    const { orders, retained, spend, buyers } = group.total
-    if (!group.total.valid || !orders || !buyers) continue
+    const { orders, retained, spend } = group.total
+    if (!group.total.valid || !orders) continue
     const price = group.rows[0].price
     presets.push({
       label: '试销 ' + group.period + ' · ¥' + price + ' · ' + orders + ' 单',
       values: {
         price,
         sales: orders,
-        returns: Math.floor(((orders - retained) * 10000) / orders) / 100,
-        cac: Math.round(spend / buyers) / 100,
+        returns: Math.floor(((orders - retained) * returnScale) / orders) / (returnScale / 100),
+        cac: averageCents(spend, orders) / 100,
       },
     })
   }
@@ -586,8 +584,8 @@ function supplyPresets(t, r) {
     values.fee = 0
   }
   if (Number(c.orders) > 0) values.sales = Number(c.orders)
-  if (Number(c.buyers) > 0 && c.spend !== '' && c.spend != null)
-    values.cac = Math.round((Number(c.spend) * 100) / Number(c.buyers)) / 100
+  if (values.sales && c.spend !== '' && c.spend != null)
+    values.cac = averageCents(saleCents(Number(c.spend)), values.sales) / 100
   if (c.cash !== '' && c.cash != null) values.budget = Number(c.cash)
   if (Object.keys(values).length)
     presets.push({
@@ -618,7 +616,7 @@ function supplyScenarioForm(data, old, preferred, copy) {
     <label>情境名称<input name="name" required maxlength="100" value="${safe(old ? old.name + (copy ? ' · 复核' : '') : '')}" placeholder="${capacity ? '如首月预留 100 份' : '如首批 1000 件'}"></label>
     <label>供应商报价<select name="quoteId">${quotes.map((q) => '<option value="' + safe(q.id) + '"' + (quote.id === q.id ? ' selected' : '') + '>' + safe(q.name) + (capacity ? ' · 最低预留 ' + q.moq + ' 份' : ' · 起订 ' + q.moq + ' 件') + '</option>').join('')}</select></label></div>
     <p class="rdNote" id="supplyTerms"></p>
-    ${presets.length ? '<div class="rdActions"><label>带入参考数据<select id="supplyPreset">' + presets.map((p, i) => '<option value="' + i + '">' + safe(p.label) + '</option>').join('') + '</select></label>' + supplyButton('preset', '填入参考值', '', 'outlined') + '</div><p class="rdNote">只替换参考来源中已有的数值。试销全退率截至小数点后两位，成本净实收不重复扣退和渠道费。请核对价格、支出和现金可用比例。不会改写原记录。</p>' : ''}
+    ${presets.length ? '<div class="rdActions"><label>带入参考数据<select id="supplyPreset">' + presets.map((p, i) => '<option value="' + i + '">' + safe(p.label) + '</option>').join('') + '</select></label>' + supplyButton('preset', '填入参考值', '', 'outlined') + '</div><p class="rdNote">只替换已有参考值，不改写原记录。试销全退率按百分比向下保留四位小数，退款单数向上取整。成本净实收不重复扣退和渠道费。获客支出按已交付单量分摊，每单四舍五入至分，合计可能有尾差。</p>' : ''}
     ${supplyInputs(supplyFields(supplyPlanFields, capacity), initial)}
     <label>数据来源与假设（选填）<input maxlength="400" name="source" value="${safe(old?.source)}" placeholder="订单依据或特殊合同条款"></label>
     <div id="supplyLive" aria-live="polite"></div>

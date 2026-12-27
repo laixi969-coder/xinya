@@ -67,33 +67,37 @@ function economics(f = {}) {
       return null
     }
   }
-  const money = (k) => (number(k) == null ? null : Math.round(number(k) * 100))
-  let got = money('revenue'),
+  const money = (k) => {
+    const value = number(k)
+    return value === null ? null : saleCents(value)
+  }
+  const got = money('revenue'),
     cost = money('variable'),
     fixed = money('fixed'),
     spend = money('spend'),
     qty = number('orders'),
     cap = number('capacity'),
-    buyers = number('buyers')
-  let contribution = got !== null && cost !== null ? got - cost : null
-  let breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
+    buyers = number('buyers'),
+    cash = money('cash'),
+    burn = money('burn')
+  const contribution = got !== null && cost !== null ? got - cost : null
+  const breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
   let surplus =
     qty !== null && contribution !== null && fixed !== null ? qty * contribution - fixed - (spend ?? 0) : null
   const overflow =
     surplus !== null && (!Number.isSafeInteger(qty * contribution) || !Number.isSafeInteger(surplus))
   if (overflow) surplus = null
-  let out = [],
-    moneyText = (n) => '¥' + (n / 100).toFixed(2)
-  if (contribution != null) out.push(['每单贡献', moneyText(contribution)])
-  if (spend !== null && buyers > 0) out.push(['每位新客获取成本', moneyText(spend / buyers)])
+  const out = []
+  if (contribution != null) out.push(['每单贡献', saleMoney(contribution)])
+  if (spend !== null && buyers > 0) out.push(['每位新客获取成本', saleMoney(averageCents(spend, buyers))])
   if (spend > 0 && buyers === 0) out.push(['获客成本', '无新增付费客户，无法计算'])
   if (contribution <= 0 && contribution != null) out.push(['回本单量', '当前贡献不足'])
   if (breakEven !== null)
     out.push([spend === null ? '固定费用回本量 · 未计获客' : '含本期获客的回本量', breakEven + ' 单'])
   if (surplus != null)
-    out.push([spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', moneyText(surplus)])
-  if (money('cash') !== null && money('burn') > 0)
-    out.push(['现金缓冲 · 假设消耗稳定', (money('cash') / money('burn')).toFixed(1) + ' 个月'])
+    out.push([spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', saleMoney(surplus)])
+  if (cash !== null && burn > 0)
+    out.push(['现金缓冲 · 假设消耗稳定', (cash / burn).toFixed(1) + ' 个月'])
   const issue = invalid
     ? '请检查金额与人数的格式。'
     : overflow

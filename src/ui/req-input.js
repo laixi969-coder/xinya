@@ -52,7 +52,7 @@ function setupR() {
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
       '</div>' +
-      '<div class="tools2"><button class="primary" type="submit">' +
+      '<p class="rdError" role="alert"></p><div class="tools2"><button class="primary" type="submit">' +
       '保存条件' +
       '</button>' +
       rbutton('cancel', '取消') +
@@ -63,10 +63,10 @@ function setupR() {
   for (const key of ['q', 'title', 'plan', 'task']) f.elements[key].readOnly = true
   f.onsubmit = (e) => {
     e.preventDefault()
+    const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
-      s[k] = f.elements[k].value.trim()
-    s.kind = $('rKind').value
-    storeR()
+      changes[k] = f.elements[k].value.trim()
+    if (!storeR(changes)) return (f.querySelector('.rdError').textContent = studyWarning)
     $('modal').close()
     openStudy()
   }
@@ -150,9 +150,10 @@ function recordForm(id = '', source) {
       $('eHint').textContent = '这条材料已收录，可直接编辑。'
       return
     }
-    if (existing) Object.assign(existing, add)
-    else entry(study, add)
-    storeR()
+    const draft = evidenceDraft(study)
+    if (existing) draft.ev[draft.ev.indexOf(existing)] = { ...existing, ...add }
+    else entry(draft, add)
+    if (!storeR(draft)) return ($('eHint').textContent = studyWarning)
     $('modal').close()
     renderR()
   }
@@ -384,13 +385,10 @@ async function doAI() {
       },
       150000,
     )
-    if (study === r && rev === study.rev) {
-      study.ai = { ...res, rev, axis: pivot.id }
-      storeR(false)
-      aiNew = true
-    } else if (study.uid === id) aiError = '分析期间材料已更新，请重新分析。'
+    storeAnalysis(r, rev, 'ai', { ...res, axis: pivot.id })
+    aiNew = true
   } catch (e) {
-    if (study.uid === id) aiError = tellError(e)
+    if (study?.uid === id) aiError = tellError(e)
   } finally {
     aiPending = null
     rReport()

@@ -11,7 +11,7 @@ function priorReference(q) {
   return r && norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
 }
 function inResearch() {
-  return view === 'lab' && study?.uid === temp.review && !!$('rDoc') && !$('req').hidden
+  return view === 'lab' && !!study && study.uid === temp.review && !!$('rDoc') && !$('req').hidden
 }
 function basisStatus(r, t = temp) {
   const market = r.ev.filter((e) => e.kind === 'market').length

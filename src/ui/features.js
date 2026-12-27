@@ -54,12 +54,10 @@ async function analyzeMarket() {
         sample: [e.via, e.when, e.limit].join(' ').slice(0, 130),
       })),
     })
-    if (study !== r || study.rev !== rev) throw Error('资料已更新，请重新分析。')
-    r.marketAI = { ...result, rev }
-    storeR(false)
+    storeAnalysis(r, rev, 'marketAI', result)
     marketWork = null
   } catch (e) {
-    marketWork = { id: r.uid, error: tellError(e) }
+    marketWork = study?.uid === r.uid ? { id: r.uid, error: tellError(e) } : null
   } finally {
     rReport()
   }

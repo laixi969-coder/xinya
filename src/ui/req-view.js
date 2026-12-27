@@ -129,6 +129,9 @@ const blankStudy = () => ({
   cursor: 1,
   rev: 0,
 })
+function evidenceDraft(r) {
+  return { ev: [...r.ev], cursor: r.cursor }
+}
 function entry(r, a) {
   const e = {
     id: 'E' + r.cursor++,
@@ -237,26 +240,41 @@ rBank = researchShelf.rows
 rStored = !researchShelf.damaged
 let studyWarning = ''
 function writeResearch(next) {
-  const result = researchShelf.save(next)
+  const result = researchShelf.save(next, study?.uid === temp.review ? temp.review : undefined)
   studyWarning = result.error || ''
   rStored = !studyWarning
   if (rStored) rBank = result.rows
   else toast(studyWarning)
   return rStored
 }
-function storeR(touch = true) {
-  if (touch) {
-    study.rev++
-    study.date = dayR()
-    aiError = ''
+// Commit a new revision only after its complete record has been saved.
+function storeR(changes = {}) {
+  const next = { ...study, ...changes, rev: study.rev + 1, date: dayR() }
+  // A removed or edited excerpt may have been quoted in either summary.
+  if (changes.ev && study.ev.some((e, i) => e !== next.ev[i])) {
+    delete next.ai
+    delete next.marketAI
   }
-  rBank = [study, ...rBank.filter((r) => r.uid !== study.uid)]
-  writeResearch(rBank)
+  if (next.ev.length > maxEvidence || next.cursor > maxEvidenceId + 1) {
+    studyWarning = next.ev.length > maxEvidence
+      ? '每份研究最多收录 ' + maxEvidence + ' 条材料，请减少选取或先整理旧记录。'
+      : '本份研究的证据编号不足，请减少选取或另建研究。'
+    toast(studyWarning)
+    return false
+  }
+  if (!writeResearch([next, ...rBank.filter((r) => r.uid !== study.uid)])) return false
+  study = next
+  aiError = ''
   if (inResearch()) drawPlan()
-  if ($('rSaved')) {
-    $('rSaved').textContent = rStored ? '已存本机' : '未保存，请备份'
-    $('rSaved').classList.toggle('warn', !rStored)
-  }
+  if ($('rSaved')) $('rSaved').textContent = '已存本机'
+  return true
+}
+function storeAnalysis(r, rev, key, result) {
+  if (study !== r || r.rev !== rev || !rBank.includes(r))
+    throw Error('资料已更新，请重新分析。')
+  // Parallel analyses use the same evidence revision. Keep paid results available on write failure.
+  r[key] = { ...result, rev }
+  if (!writeResearch(rBank) && $('rSaved')) $('rSaved').textContent = '未保存，请备份'
 }
 function selectStudy(r, save = false) {
   study = r
@@ -282,8 +300,7 @@ function openStudy() {
     '</div></div>' +
     '<div class="rdesk"><aside class="rleft"><div class="rnav" id="rNav"></div><div id="rContent"></div></aside><article id="rDoc"></article></div>'
   $('rStage').onchange = (e) => {
-    study.stage = e.target.value
-    storeR()
+    if (!storeR({ stage: e.target.value })) e.target.value = study.stage
     renderR()
   }
   rconnect()

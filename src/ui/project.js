@@ -45,18 +45,35 @@ function investmentLimit(t, r) {
   const team = t.team && teamStatus(t, r)
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
+  const comparison = mixLimit(t)
+  if (comparison) return ['design', t.comparison ? '先精简组合设计' : '先补组合对照', comparison]
+  const trial = trialLimit(t)
+  if (trial) return ['gates', '先复核实验结果', trial.detail]
   return null
+}
+function trialLimit(t) {
+  const cards = t.gates?.cards || []
+  if (cards.some((c) => c.result && c.result.outcome !== '达标'))
+    return { blocked: true, detail: '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。' }
+  const open = cards.filter((c) => !c.result).length
+  return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
+}
+function mixLimit(t) {
+  if (!t.layers) return ''
+  if (!t.comparison) return '请按相同标准对照旧做法、单一版和组合版，再评估扩大投入。'
+  return weakMix(t.comparison) ? compareResult(t.comparison) : ''
 }
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
   const limit = investmentLimit(t, r)
-  if (!limit || (limit[0] !== 'gates' && !j.items.every((x) => x.tag === '有支持'))) return j
+  if (!limit || (!gatePaused(limit[1]) && !j.items.every((x) => x.tag === '有支持'))) return j
   return {
     ...j,
     resource: limit[1],
     why: limit[2],
     gap: limit[2],
     what: {
+      design: '回到方案推演，核对组合中的改动并复测。',
       gates: '先在阶段决策中复核项目状态。',
       technology: '回到技术与工艺，按当前规格复测所选路线。',
       team: '核对交付内容，处理团队待复核的关键任务。',
@@ -69,7 +86,7 @@ function projectJudgement(r, t) {
 
 // G0–G7 report the current evidence independently of the team's chosen stage.
 function gateChecks(t, m, study) {
-  const r = scopedSales(study, t)
+  const r = scopedSales(study, t, m.t)
   const j = judge(r || { ev: [] })
   const landscape = landscapeStatus(t, study)
   const sample = latestSample(t)
@@ -99,7 +116,7 @@ function gateChecks(t, m, study) {
   const production = pilot && (!needsSupply || supply.done)
   const salesGroup = salesGroups(r).find((g) => g.aligned && g.repeatable && g.rows[0].sampleId)
   const dates = new Set(salesGroup?.rows.map((b) => b.date)).size
-  const usage = r?.ev?.filter((e) => e.kind === 'use' && e.text?.trim() && e.via?.trim()) || []
+  const usage = j.items[1].plus.filter((e) => e.kind === 'use')
   const business = row('sales', sales)
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
@@ -206,28 +223,20 @@ function gateChecks(t, m, study) {
   }
   for (let i = 0; i < rows.length; i++) checkTasks(i)
   const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
-  const weak = weakMix(t.comparison)
-  const experiments = t.gates?.cards || []
-  const openTrials = experiments.filter((c) => !c.result).length
-  const adverseTrial = experiments.some((c) => c.result && c.result.outcome !== '达标')
-  const ready = !missing && !weak && !openTrials && !adverseTrial
+  const comparison = mixLimit(t)
+  const trial = trialLimit(t)
+  const ready = !missing && !comparison && !trial
   const review = missing
     ? missing.label + ' · ' + missing.detail
-    : weak
-      ? compareResult(t.comparison)
-      : openTrials
-        ? '仍有 ' + openTrials + ' 项实验未记录结果。请随本次评审复核。'
-        : adverseTrial
-          ? '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。'
-          : '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+    : comparison || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
   rows.push(
     test(
-      missing?.target || (weak ? 'design' : ready ? 'review' : 'gates'),
+      missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
       ready,
       '可提交扩张评审',
       '仍需复核',
       review,
-      missing?.blocked || weak || adverseTrial,
+      missing?.blocked || weakMix(t.comparison) || trial?.blocked,
     ),
   )
   checkTasks(7)

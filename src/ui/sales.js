@@ -22,8 +22,28 @@ const saleOrigins = {
 }
 const saleSources = { source: '客源', channel: '渠道', proof: '凭据索引' }
 const saleKey = (s) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase()
+// Existing ledgers remain readable so the user can resolve ambiguous references.
+const saleReferenceKey = (s) => saleKey(s).replace(/[\p{Default_Ignorable_Code_Point}\p{Cc}]/gu, '')
+function saleReferenceIssue(rows) {
+  const proofs = new Set()
+  for (const b of rows) {
+    const proof = saleReferenceKey(b.proof)
+    if (!proof || !saleReferenceKey(b.source)) return '请填写可辨认的客源和凭据索引。'
+    if (proofs.has(proof)) return '凭据索引重复，请核对订单范围和不可见字符。'
+    proofs.add(proof)
+  }
+  return ''
+}
 const saleCents = (n) => Math.round(n * 100)
-const saleMoney = (cents) => '¥' + (cents / 100).toFixed(2)
+// Round nonnegative integer cents without a floating quotient crossing the half-cent boundary.
+function averageCents(total, count) {
+  const remainder = total % count
+  return (total - remainder) / count + Number(remainder * 2 >= count)
+}
+function saleMoney(cents) {
+  const digits = String(Math.abs(cents)).padStart(3, '0')
+  return '¥' + (cents < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+}
 
 function readBatches(rows = []) {
   if (!Array.isArray(rows) || rows.length > 1000) throw Error('每个方案最多记录 1000 个批次。')
@@ -143,11 +163,10 @@ function salesGroups(r) {
       start = dates[0],
       end = dates.at(-1)
     const period = start === end ? start : start + ' 至 ' + end
-    const independent = new Set(
-      rows
-        .filter((b) => b.independent && b.delivered > b.refunded)
-        .map((b) => b.date + '/' + saleKey(b.source)),
-    ).size
+    const delivered = rows.filter((b) => b.independent && b.delivered > b.refunded)
+    const independent = saleReferenceIssue(delivered)
+      ? 0
+      : new Set(delivered.map((b) => b.date + '/' + saleReferenceKey(b.source))).size
     const total = saleTotals(rows)
     const { orders, revenue, buyers, variable, spend, fixed } = total
     const ready =
@@ -155,11 +174,11 @@ function salesGroups(r) {
       orders > 0 &&
       orders <= 999999999 &&
       buyers <= 999999999 &&
-      Math.max(Math.round(variable / orders), fixed, spend) <= 99999999900
+      Math.max(averageCents(variable, orders), fixed, spend) <= 99999999900
     const cost = ready
       ? {
-          revenue: Math.round(revenue / orders) / 100,
-          variable: Math.round(variable / orders) / 100,
+          revenue: averageCents(revenue, orders) / 100,
+          variable: averageCents(variable, orders) / 100,
           spend: spend / 100,
           fixed: fixed / 100,
           orders,
@@ -197,7 +216,7 @@ function currentSaleSample(t) {
   const latest = latestSample(t)
   return latest && sampleVerdict(latest) === 'pass' ? latest : null
 }
-function scopedSales(r, t) {
+function scopedSales(r, t, type) {
   if (!r?.batches?.length) return r
   // A detached study (e.g. a research-only backup) has no sample to verify a binding against.
   if (!t?.spec) return { ...r, batches: r.batches.filter((b) => !b.sampleId) }
@@ -205,14 +224,31 @@ function scopedSales(r, t) {
   const batches = (r.batches || []).filter(
     (b) => sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date,
   )
-  return { ...r, batches }
+  if (!batches.length) return { ...r, batches }
+  // Keep provisional sales for costing. Only a deliverable version supports scaling.
+  // Older studies may not specify the product type, but still name the sample stage.
+  if (!type && typeof temp !== 'undefined' && temp === t && typeof brief !== 'undefined') type = brief?.t
+  if (!type && typeof projects !== 'undefined') type = projects.find((p) => p.temp === t)?.brief?.t
+  const subject = type || r.subject
+  const profile = deliveryProfiles[subject]
+  const stages = profile
+    ? [profile.pilot || profile.stage]
+    : subject
+      ? physicalStages
+      : [...physicalStages, ...Object.values(deliveryProfiles).map((p) => p.pilot || p.stage)]
+  const expected = profile?.pilot || profile?.stage || '功能样或相应交付版本'
+  const saleRestriction = stages.includes(sample.stage)
+    ? ''
+    : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
+  return { ...r, batches, saleRestriction }
 }
 
 function salesEvidence(r) {
-  const rows = r.batches || [],
-    groups = salesGroups(r)
+  const rows = r.batches || []
   const paid = rows.some((b) => b.delivered > b.refunded)
   const sold = rows.some((b) => b.paid > b.delivered)
+  if (r.saleRestriction) return { paid, sold, complete: false, summary: r.saleRestriction }
+  const groups = salesGroups(r)
   const complete = groups.some((g) => g.rows[0].sampleId && g.repeatable && g.aligned)
   const summary = !rows.length
     ? '请按独立批次补录试销，自报多批交付只作线索。'
@@ -221,7 +257,7 @@ function salesEvidence(r) {
       : !groups.length
         ? '只有特殊样本，需补正常价交付。'
         : !groups.some((g) => g.independent >= 2)
-          ? '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
+          ? saleReferenceIssue(rows) || '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
           : !groups.some((g) => g.repeatable)
             ? '请复核独立客源、未交付、全退或未获正结余的批次。'
             : !complete
@@ -425,6 +461,9 @@ function saleForm(b) {
     let batches
     try {
       batches = readBatches(b ? rows.map((x) => (x.id === b.id ? data : x)) : [...rows, data])
+      const key = saleReferenceKey(data.proof)
+      const issue = saleReferenceIssue(batches.filter((x) => saleReferenceKey(x.proof) === key))
+      if (issue) throw Error(issue)
     } catch (error) {
       form.querySelector('.rdError').textContent = error.message
       return
@@ -445,16 +484,8 @@ function saleDraft(r, group) {
   }
 }
 function saveSales(changes, message) {
-  const r = ensureStudy()
-  if (!r) return
-  if (study !== r) selectStudy(r)
-  const previous = { ...r }
-  Object.assign(r, changes)
-  storeR()
-  if (!rStored) {
-    for (const key of Object.keys(changes)) if (!(key in previous)) delete r[key]
-    Object.assign(r, previous)
-    drawPlan()
+  if (!ensureStudy()) return
+  if (!storeR(changes)) {
     const alert = $('mcontent').querySelector('.rdError')
     if (alert) alert.textContent = studyWarning
     return

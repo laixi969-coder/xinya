@@ -11,9 +11,7 @@ function saveCosts(form) {
     (study.book || '') !== book.trim() ||
     !!study.actual !== !!actual
   if (!changed) return
-  Object.assign(study, { cost: values, period: period.trim(), book: book.trim(), actual: !!actual })
-  storeR()
-  rReport()
+  if (storeR({ cost: values, period: period.trim(), book: book.trim(), actual: !!actual })) rReport()
 }
 
 document.addEventListener('submit', (e) => {
@@ -34,8 +32,7 @@ document.addEventListener('change', (e) => {
     { use, excerpt } = target.dataset
   if (target.form?.id === 'rNumbers') saveCosts(target.form)
   if (target.id === 'rPivot') {
-    study.pivot = target.value
-    storeR()
+    if (!storeR({ pivot: target.value })) return renderR()
     rReport()
     $('rPivot').focus({ preventScroll: true })
   }
@@ -45,8 +42,11 @@ document.addEventListener('change', (e) => {
       toast('最多勾选 15 条，请先取消一条')
       return
     }
-    study.ev.find((e) => e.id === use).include = target.checked
-    storeR()
+    const ev = study.ev.map((a) => a.id === use ? { ...a, include: target.checked } : a)
+    if (!storeR({ ev })) {
+      target.checked = !target.checked
+      return
+    }
     rReport()
   }
   if (excerpt !== undefined) {
@@ -104,8 +104,10 @@ document.addEventListener('click', (e) => {
       button.dataset.r = 'del'
       break
     case 'del':
-      study.ev = study.ev.filter((a) => a.id !== key)
-      storeR()
+      if (!storeR({ ev: study.ev.filter((a) => a.id !== key) })) {
+        $('eHint').textContent = studyWarning
+        return
+      }
       $('modal').close()
       renderR()
       break
@@ -136,8 +138,9 @@ document.addEventListener('click', (e) => {
     case 'take': {
       const lead = asLead(webPool[+key])
       if (duplicate(lead)) return
-      entry(study, lead)
-      storeR()
+      const draft = evidenceDraft(study)
+      entry(draft, lead)
+      if (!storeR(draft)) return
       button.textContent = '已收录'
       document.querySelector('[data-r=tab][data-rkey=records]').textContent = '证据 ' + study.ev.length
       rReport()
@@ -181,6 +184,8 @@ document.addEventListener('click', (e) => {
         $('historyMsg').textContent = studyWarning
         break
       }
+      // Invalidate pending analyses and searches even if another plan is open.
+      if (study?.uid === key) selectStudy(null)
       if (temp.review === key) {
         delete temp.review
         closeResearch()

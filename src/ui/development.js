@@ -19,7 +19,7 @@ function developmentSections(m) {
 }
 function developmentState(t, m) {
   const study = linkName(t)
-  const r = scopedSales(study, t)
+  const r = scopedSales(study, t, m.t)
   const j = judge(r || { ev: [], user: m.user, scene: m.scene, alt: m.old, title: m.name })
   const need = j.items[0]
   const checks = {
@@ -44,7 +44,7 @@ function developmentState(t, m) {
   // Category work is optional. A stronger name cannot offset a failed sample or a losing order.
   function next() {
     const limit = investmentLimit(t, study)
-    if (limit?.[0] === 'gates') return limit
+    if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
