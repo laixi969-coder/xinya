@@ -101,16 +101,23 @@ function innovationUI() {
 }
 async function generateIdea() {
   if (ideaWork) return
-  if (temp.layers && currentNeed().stage === 'pause') return toast('请先核对需求依据')
+  if (temp.layers && mixBlocked(currentNeed())) return toast('请先核对需求与组合对照')
   const ctx = ideaData(),
     id = ideaKey()
   ideaWork = id
   renderIdea()
   try {
-    const layers = temp.layers?.map(id => ({ id, action: layerAction(brief, id) }))
+    const layers = temp.layers?.map((id) => ({ id, action: layerAction(brief, id, temp.moves) }))
     const result = await textRun('idea', '/innovate', { ctx, layers })
     if (ideaKey() !== id) return
-    if (temp.layers) result.texts[3] = mixTrial(temp.base, brief, [choice, ...temp.layers])
+    if (temp.layers) {
+      result.texts[3] = mixTrial(temp.base, brief, [choice, ...temp.layers])
+      // The local bridge appends one labelled line per additional method.
+      // Carry the actual model proposals into tests, not the generic suggestions.
+      const lines = result.texts[2].split('\n').slice(-temp.layers.length)
+      if (temp.layers.every((code, i) => lines[i]?.startsWith(code + ' · ') && lines[i].slice(6).trim()))
+        result.moves = Object.fromEntries(temp.layers.map((code, i) => [code, lines[i].slice(6).trim()]))
+    }
     ideaResult = { ...result, id }
   } catch (e) {
     ideaResult = { error: tellError(e), id }
@@ -127,13 +134,21 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'jumpMarket') $('marketRead')?.scrollIntoView({ block: 'center' })
   if (e.target.id === 'runIdea') generateIdea()
   if (e.target.id === 'useIdea' && ideaResult?.id === ideaKey()) {
-    if (temp.layers && currentNeed().stage === 'pause') return toast('请先核对需求依据')
+    if (temp.layers && mixBlocked(currentNeed())) return toast('请先核对需求与组合对照')
     const [name, opp, plan, trial] = ideaResult.texts,
       goal = model(brief, choice, temp).goal
     savePlan()
     if (!storageOK) return
     temp = {
-      ...(temp.layers ? { layers: temp.layers, base: temp.base, screening: currentNeed().label } : {}),
+      ...(temp.layers
+        ? {
+            layers: temp.layers,
+            moves: ideaResult.moves || temp.moves,
+            gap: temp.gap,
+            base: temp.base,
+            screening: currentNeed().label,
+          }
+        : {}),
       name,
       opp,
       plan,

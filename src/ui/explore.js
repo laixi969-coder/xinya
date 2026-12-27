@@ -1,7 +1,13 @@
 let explorer
 const depths = ['稳健 · 2 项', '突破 · 3–4 项', '开创 · 跨行业 5 项']
 function resetExplorer() {
-  explorer = { mode: temp.layers ? 'mix' : 'single', ids: [choice, ...(temp.layers || [])], depth: 0 }
+  explorer = {
+    mode: temp.layers ? 'mix' : 'single',
+    ids: [choice, ...(temp.layers || [])],
+    depth: 0,
+    gap: temp.gap || '',
+    moves: { ...temp.moves },
+  }
 }
 function mixButton(action, label, value = '', cls = 'linkbtn', attrs = '') {
   return `<button type="button" class="${cls}" data-mix="${action}" data-value="${safe(value)}" ${attrs}>${label}</button>`
@@ -13,7 +19,8 @@ function draftTags() {
   return explorer.ids
     .map((id, i) => {
       const a = byid.get(id)
-      return `<span class="mixTag">${mixButton('replace', (i ? '' : '主 · ') + a.tag, i, '', 'title="替换方向"')}
+      if (!i) return `<span class="mixTag mixBase">单一版 · ${a.tag}</span>`
+      return `<span class="mixTag">${mixButton('replace', a.tag, i, '', 'title="替换方向"')}
     ${mixButton('remove', '×', i, '', `aria-label="移除 ${a.tag}"`)}</span>`
     })
     .join('')
@@ -48,12 +55,22 @@ function suggested(check) {
       })
       .join('')}</div>`
 }
+function mixBlocked(check) {
+  return check.stage === 'pause' || weakMix(temp.comparison)
+}
+function draftChanged() {
+  return explorer.ids.join() !== [choice, ...(temp.layers || [])].join()
+}
 function renderExplorer() {
   if (!$('explorer')) return
   const { mode, ids } = explorer
   const check = currentNeed()
-  const blocked = check.stage === 'pause'
-  const changed = ids.join() !== [choice, ...(temp.layers || [])].join()
+  const blocked = mixBlocked(check)
+  const changed = draftChanged()
+  const reviewing = temp.layers && !changed
+  document.querySelectorAll('.mixReview [data-mix]').forEach((el) => {
+    el.disabled = !reviewing
+  })
   const clash = ids.some((id) =>
     ids.some(
       (other) =>
@@ -62,25 +79,81 @@ function renderExplorer() {
         ['CD', 'BC'].includes([id[2], other[2]].sort().join('')),
     ),
   )
+  const additions =
+    changed && ids.length > 1 && !blocked
+      ? `
+    <div class="mixDraft">
+      <label>单一版还有什么问题？<input maxlength="160" id="mixGap" value="${safe(explorer.gap)}" placeholder="选填 · 写下仍未解决的具体困难"></label>
+      <details><summary>调整新增设计 · ${ids.length - 1} 项</summary>
+        ${ids
+          .slice(1)
+          .map(
+            (id) => `<label>${id}　${byid.get(id).tag}
+        <input data-move="${id}" maxlength="300" value="${safe(layerAction(brief, id, explorer.moves))}"></label>`,
+          )
+          .join('')}
+      </details>
+    </div>`
+      : ''
   const manual = `<div class="mixLine">${draftTags()}
     ${ids.length < maxMethods ? mixButton('add', '＋ 添加方向') : ''}
-    ${mixButton('apply', '组合推演 · ' + ids.length, '', 'primary', !changed || !validSet(ids) || blocked ? 'disabled' : '')}</div>
+    ${changed ? mixButton('reset', '取消更改') : ''}
+    ${mixButton('apply', (check.stage === 'probe' ? '推演假设 · ' : '组合推演 · ') + ids.length, '', 'primary', !changed || !validSet(ids) || blocked ? 'disabled' : '')}</div>
+    ${additions}
     ${clash ? '<small>同一维度既有删减又有增加，请分开验证操作负担。</small>' : ''}`
-  $('explorer').innerHTML = `<div class="mixLine"><div class="mixSwitch">
-    ${[
-      ['single', '单一创新'],
-      ['mix', '组合创新'],
-      ['auto', 'AI 自由探索'],
-    ]
-      .map(([k, v]) => mixButton('mode', v, k, '', `aria-pressed="${mode === k}"`))
-      .join('')}</div>
-    <span class="needState">${safe(check.label)}</span>${mode === 'single' ? '' : rbutton('fromPlan', '核对依据', 'linkbtn')}</div>
-    ${
-      mode === 'single'
-        ? ''
-        : `<div class="needHint">${safe(check.why)}</div>` +
-          (mode === 'mix' ? manual : blocked ? '' : suggested(check))
-    }`
+  const step =
+    check.stage === 'pause' || inResearch()
+      ? 1
+      : mode === 'auto' || (mode === 'mix' && (!temp.layers || changed))
+        ? 3
+        : temp.comparison
+          ? 5
+          : temp.layers
+            ? 4
+            : !explorer.viewSingle && check.stage === 'probe' && !active
+              ? 1
+              : 2
+  const steps = [
+    ['need', '真需求判断'],
+    ['mode', '单一创新', 'single'],
+    ['mode', '组合创新', 'mix'],
+    ['compare', '再次验证', '', !reviewing],
+    ['trim', '精简设计', '', !reviewing || !temp.comparison],
+  ]
+  const hint =
+    changed && temp.layers && !blocked
+      ? '新组合尚未推演，取消更改可复核原方案。'
+      : weakMix(temp.comparison) && check.stage !== 'pause'
+        ? '组合未胜出，先精简设计。'
+        : check.why
+  $('explorer').innerHTML = `<div role="group" class="mixSteps" aria-label="推演流程">
+    ${steps
+      .map(([action, label, value, disabled], i) =>
+        mixButton(
+          action,
+          `<span>${i + 1}</span>${label}`,
+          value,
+          '',
+          disabled ? 'disabled' : step === i + 1 ? 'aria-current="step"' : '',
+        ),
+      )
+      .join('')}
+    </div>
+    <div class="mixLine"><span class="needState">${safe(check.label)}</span>
+      <span class="needHint">${safe(hint)}</span>
+      ${mixButton('mode', 'AI 自由探索', 'auto', 'linkbtn', `aria-pressed="${mode === 'auto'}" ${blocked ? 'disabled' : ''}`)}
+    </div>
+    ${mode === 'mix' ? manual : mode === 'auto' && !blocked ? suggested(check) : ''}`
+  if ($('mixGap')) {
+    $('mixGap').oninput = (e) => {
+      explorer.gap = e.target.value
+    }
+    document.querySelectorAll('[data-move]').forEach((input) => {
+      input.oninput = () => {
+        explorer.moves[input.dataset.move] = input.value.trim()
+      }
+    })
+  }
   document
     .querySelectorAll('.choices .pick')
     .forEach((el) =>
@@ -122,7 +195,7 @@ function chooseLayer(index) {
 async function rankSets() {
   const state = explorer,
     check = currentNeed()
-  if (state.busy || check.stage === 'pause') return
+  if (state.busy || mixBlocked(check)) return
   const pairs = candidatePairs(brief, choice, state.depth, check)
   const key = mixContext()
   state.busy = true
@@ -161,82 +234,235 @@ async function rankSets() {
 function applyMix() {
   const ids = explorer.ids.slice()
   const check = currentNeed()
-  if (!validSet(ids) || check.stage === 'pause' || ids.join() === [choice, ...(temp.layers || [])].join())
-    return
-  const main = ids[0]
-  const control = main === choice ? temp.base || model(brief, main, temp) : model(brief, main)
-  const { name, plan, goal, old, scene } = control
-  const base = { name, plan, goal, old, scene }
-  const result = combineDesign(brief, ids, base)
+  if (ids[0] !== choice || !validSet(ids) || mixBlocked(check) || !draftChanged()) return
+  // Save the exact control first, including any manual edits.
+  savePlan()
+  if (!storageOK) return
+  const { name, plan, goal, old, scene, trial, opp } = model(brief, choice, temp)
+  const base = temp.base || { name, plan, goal, old, scene, trial, opp, uid: active }
+  const layers = ids.slice(1)
+  const moves = Object.fromEntries(layers.map((id) => [id, layerAction(brief, id, explorer.moves)]))
+  const result = combineDesign(brief, ids, base, moves)
   // Preserve custom or model-authored designs when extending an existing combination.
-  if (temp.layers && main === choice && temp.layers.every((id, i) => ids[i + 1] === id)) {
+  if (
+    temp.layers &&
+    temp.layers.every((id, i) => ids[i + 1] === id && moves[id] === layerAction(brief, id, temp.moves))
+  ) {
     const extra = ids.slice(1 + temp.layers.length)
-    result.plan = temp.plan + '\n' + extra.map((id) => layerAction(brief, id)).join('。') + '。'
+    result.plan = temp.plan + '\n' + extra.map((id) => moves[id]).join('。') + '。'
     result.goal = temp.goal
   }
   if (check.stage === 'cost' || check.stage === 'repair') result.trial = check.why + ' ' + result.trial
-  if (active || temp.review || temp.brandPack || temp.experiment || temp.name) {
-    savePlan()
-    if (!storageOK) return
-  }
-  const reference = priorReference(brief.q)
-  temp = { ...result, ...reference, base, layers: ids.slice(1), screening: check.label }
-  choice = main
+  startVersion({ ...result, base, layers, moves, gap: explorer.gap.trim(), screening: check.label })
+}
+function startVersion(draft) {
+  temp = { ...draft, ...priorReference(brief.q) }
   active = ''
   demo = false
-  renderLab()
+  labStart()
+  savePlan()
   $('explorer').scrollIntoView({ block: 'start' })
+}
+function savedControl() {
+  const base = temp.base
+  return projects.find((z) => {
+    if (z.temp.layers || z.choice !== choice || z.brief.q !== brief.q) return false
+    if (base.uid ? z.uid !== base.uid : !temp.originStudy || z.temp.review !== temp.originStudy) return false
+    const m = model(z.brief, z.choice, z.temp)
+    return ['name', 'plan', 'goal', 'scene', 'old'].every((k) => m[k] === base[k])
+  })
+}
+function returnToSingle() {
+  const match = savedControl()
+  if (match) {
+    ;({ brief, choice, temp, uid: active } = structuredClone(match))
+    demo = false
+    labStart()
+  } else {
+    const { name, plan, goal, trial, opp } = temp.base
+    startVersion({ name, plan, goal, trial, opp })
+  }
+  $('explorer').scrollIntoView({ block: 'start' })
+}
+function reviewLines(t) {
+  if (!t.comparison) return []
+  const { stage } = needCheck(linkName(t), t.comparison)
+  return layerReview(t.layers, t.comparison, stage).map(
+    ({ id, without, label }) =>
+      id +
+      ' ' +
+      byid.get(id).tag +
+      ' · ' +
+      (without == null ? '' : '撤去后 ' + without + ' 人达标 · ') +
+      label,
+  )
 }
 function mixReview() {
   if (!temp.layers) return ''
-  const own = linkName(temp)
-  const check = needCheck(own, temp.comparison)
+  const check = needCheck(linkName(temp), temp.comparison)
   const summary = compareResult(temp.comparison)
   const controls = temp.layers
     .map((id) => {
       const a = byid.get(id)
-      return (
-        '<p><b>' +
-        a.tag +
-        '</b>　' +
-        safe(layerAction(brief, id)) +
-        '。观察' +
-        safe(needs[intent(a)].metric) +
-        '。</p>'
-      )
+      return `<p><b>${a.tag}</b>　${safe(layerAction(brief, id, temp.moves))}。观察${safe(needs[intent(a)].metric)}。</p>`
     })
     .join('')
   return `<section class="mixReview"><div class="mixLine"><b>组合复核</b>
     <span>${safe(check.label)}</span>${mixButton('compare', summary ? '修改对照' : '录入对照')}</div>
     <small>${safe(check.why)}</small>
     ${summary && check.why !== summary ? '<p>' + safe(summary) + '</p>' : ''}
+    ${reviewLines(temp)
+      .map((line) => '<p>' + safe(line) + '</p>')
+      .join('')}
+    ${temp.retention ? '<p>上次取舍　' + safe(temp.retention) + '</p>' : ''}
     <details><summary>单一版与逐项对照 · ${safe(temp.base.name)}</summary><p>${safe(temp.base.plan)}</p>${controls}</details>
-    ${rbutton('fromPlan', '验证这个组合', 'linkbtn')}</section>`
+    <div class="mixLine">${rbutton('fromPlan', '验证这个组合', 'linkbtn')}
+    ${summary ? mixButton('trim', '精简设计', '', 'primary') : ''}</div></section>`
 }
 function compareForm() {
+  if (!temp.layers || draftChanged()) return
   const prev = temp.comparison
+  const extra =
+    temp.layers.length < 2
+      ? ''
+      : `<p>逐项撤去后达标人数 · 选填</p>
+    <small>每次只撤去一项，其余不变。未测试请留空。</small>
+    <div class="fields">${temp.layers
+      .map(
+        (id, i) =>
+          `<label>${id} · ${safe(layerAction(brief, id, temp.moves))}
+      <input name="without" type="number" min="0" step="1" placeholder="未测试" value="${prev?.without?.[i] ?? ''}"></label>`,
+      )
+      .join('')}</div>`
   modal(
-    '组合对照',
+    '再次验证需求',
     `<form id="mixForm" class="editor"><p>同一批人轮换三种方案，按同一标准记录达标人数。</p>
+    ${temp.gap ? '<p>待核对 · ' + safe(temp.gap) + '</p>' : ''}
+    <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
     <div class="fields">${['参与人数', '旧做法达标', '单一版达标', '组合版达标']
       .map(
         (v, i) =>
           `<label>${v}<input name="count" type="number" min="${i ? 0 : 1}" step="1" required value="${prev?.counts[i] ?? ''}"></label>`,
       )
       .join('')}</div>
-    <label>达标标准与记录来源<textarea name="source" required maxlength="200">${safe(prev?.source)}</textarea></label>
+    <label>达标标准与记录来源<textarea name="source" required maxlength="200">${safe(prev?.source)}</textarea></label>${extra}
     <small role="alert" id="mixError"></small><button class="primary">保存对照</button></form>`,
   )
+  // A new cohort or criterion invalidates earlier leave-one-out counts.
+  if (prev?.without) {
+    const clear = () => {
+      for (const field of $('mixForm').querySelectorAll('[name=without]')) field.value = ''
+      $('mixError').textContent = '请按新样本和标准重新填写逐项结果。'
+    }
+    $('mixForm').querySelector('[name=count]').oninput = clear
+    $('mixForm').elements.source.oninput = clear
+  }
   $('mixForm').onsubmit = (e) => {
     e.preventDefault()
     const form = new FormData(e.target)
     const data = { counts: form.getAll('count').map(Number), source: form.get('source').trim() }
-    if (!compareResult(data))
+    const without = form.getAll('without').map((v) => (v === '' ? null : Number(v)))
+    if (without.length) data.without = without
+    if (!compareResult(data, temp.layers.length))
       return ($('mixError').textContent = '请核对记录来源和人数，达标人数不能超过参与人数。')
+    if (JSON.stringify(prev) !== JSON.stringify(data)) delete temp.retention
     temp.comparison = data
     if (!temp.verdict || temp.verdict === '尚未实测') temp.verdict = '正在验证'
     $('modal').close()
     savePlan()
+    document.querySelector('.mixReview').scrollIntoView({ block: 'center' })
+  }
+}
+function trimForm() {
+  const { base, layers, comparison } = temp
+  if (!comparison || draftChanged()) return
+  if (!storageOK || !rStored) return toast('请先备份未保存的记录')
+  const check = needCheck(linkName(temp), comparison)
+  const pause = currentNeed().stage === 'pause'
+  const rows = layerReview(layers, comparison, check.stage)
+  const lines = reviewLines(temp)
+  const fallback = comparison.counts[2] >= comparison.counts[3] && rows.every((row) => row.without == null)
+  modal(
+    '精简设计',
+    `<form class="editor" id="trimForm">
+    <p>${safe(compareResult(comparison))}</p>
+    <small>${safe(comparison.source)}</small>
+    <p>${safe(pause ? currentNeed().label : check.label)} · ${pause ? '仅可退回单一版。' : '勾选要剔除的改动。'}</p>
+    ${fallback && !pause ? '<small>组合未超过单一版，建议先退回单一版。尚无逐项结果。</small>' : ''}
+    ${rows
+      .map(
+        ({ id, drop }, i) =>
+          `<label class="trimRow"><input type="checkbox" name="drop" value="${id}" ${drop || fallback || pause ? 'checked' : ''} ${pause ? 'disabled' : ''}>
+        <span>${safe(layerAction(brief, id, temp.moves))}<small>${safe(lines[i])}</small></span></label>`,
+      )
+      .join('')}
+    <div id="trimPreview"></div>
+    <label>取舍理由 · 选填<textarea name="reason" maxlength="200" rows="2" placeholder="如增加成本，未改善体验"></textarea></label>
+    <button id="trimSubmit" class="primary"></button></form>`,
+  )
+  const form = $('trimForm')
+  const removed = () => Array.from(form.querySelectorAll(':checked'), (x) => x.value)
+  function preview() {
+    const drop = removed()
+    const kept = layers.filter((id) => !drop.includes(id))
+    const button = $('trimSubmit')
+    if (!drop.length) {
+      $('trimPreview').textContent = '暂留全部改动，换组复测。'
+      button.textContent = '记录暂留'
+      return
+    }
+    button.textContent = kept.length ? '另存精简版' : '另存单一版'
+    const plan = kept.length ? combineDesign(brief, [choice, ...kept], base, temp.moves).plan : base.plan
+    $('trimPreview').innerHTML = kept.length
+      ? `<label>精简方案 · 核对保留的设计<textarea required name="plan" rows="4">${safe(plan)}</textarea></label>`
+      : `<p>恢复单一版 · ${safe(base.name)}</p><small>${safe(base.plan)}</small>`
+  }
+  preview()
+  form.onchange = (e) => {
+    if (e.target.name === 'drop') preview()
+  }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const drop = removed()
+    const reason = form.elements.reason.value.trim()
+    const kept = layers.filter((id) => !drop.includes(id))
+    if (kept.length && currentNeed().stage === 'pause') return
+    if (!drop.length) {
+      temp.retention = '暂留全部改动，待复测' + (reason ? ' · ' + reason : '')
+      $('modal').close()
+      return savePlan()
+    }
+    const original = !kept.length && savedControl()
+    const { name, plan, goal, opp, trial } = original ? model(original.brief, choice, original.temp) : base
+    const draft = kept.length
+      ? {
+          ...combineDesign(brief, [choice, ...kept], base, temp.moves),
+          base,
+          layers: kept,
+          moves: Object.fromEntries(kept.map((id) => [id, layerAction(brief, id, temp.moves)])),
+          gap: temp.gap,
+          screening: currentNeed().label,
+          plan: form.elements.plan.value.trim(),
+        }
+      : { name, plan, goal, opp, trial }
+    if (!draft.plan) {
+      form.elements.plan.value = ''
+      return form.elements.plan.reportValidity()
+    }
+    draft.iteration =
+      '由「' +
+      temp.name +
+      '」剔除 ' +
+      methodLine(drop.map((id) => byid.get(id))) +
+      '。' +
+      compareResult(comparison) +
+      (reason ? ' 取舍理由 · ' + reason : '')
+    // Keep a trace even if the source is subsequently edited or removed.
+    draft.refinementNotes = lines.join('。')
+    draft.refinedFrom = active
+    if (original) brief = structuredClone(original.brief)
+    $('modal').close()
+    startVersion(draft)
   }
 }
 document.addEventListener('click', (e) => {
@@ -245,14 +471,21 @@ document.addEventListener('click', (e) => {
   const { mix, value } = el.dataset
   const ids = explorer.ids
   switch (mix) {
+    case 'reset':
+      resetExplorer()
+      break
+    case 'need':
+      return jumpStudy()
+    case 'trim':
+      return trimForm()
     case 'mode':
-      if (value === 'single' && temp.layers) {
-        if (!active) {
-          savePlan()
-          if (!storageOK) return
-        }
-        return pickLab(choice)
+      if (value === 'single' && temp.layers) return returnToSingle()
+      if (inResearch()) closeResearch()
+      if (value === 'single') {
+        explorer.viewSingle = true
+        explorer.ids = [choice]
       }
+      if (value === 'auto') explorer.ids = [choice, ...(temp.layers || [])]
       explorer.mode = value
       break
     case 'add':

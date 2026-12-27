@@ -16,7 +16,7 @@ function methodsOf(c, t) {
 function methodLine(methods) {
   return methods.map((a) => a.id + ' ' + a.tag).join(' ＋ ')
 }
-function compareResult(data) {
+function compareResult(data, layerCount) {
   if (
     !data ||
     !Array.isArray(data.counts) ||
@@ -28,6 +28,14 @@ function compareResult(data) {
     return ''
   const [total, old, single, mix] = data.counts
   if (!total || !data.counts.every((n) => Number.isSafeInteger(n) && n >= 0 && n <= total)) return ''
+  if (
+    data.without !== undefined &&
+    (!Array.isArray(data.without) ||
+      (layerCount !== undefined && data.without.length !== layerCount) ||
+      data.without.length < 2 ||
+      !data.without.every((n) => n === null || (Number.isSafeInteger(n) && n >= 0 && n <= total)))
+  )
+    return ''
   return (
     '同组 ' +
     total +
@@ -51,7 +59,7 @@ function needCheck(r, comparison) {
   const risk =
     !j.noncommercial &&
     (business.tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over || j.cost.conflict)
-  const weak = comparison && comparison.counts[3] <= Math.max(...comparison.counts.slice(1, 3))
+  const weak = weakMix(comparison)
   const stage =
     problem.tag === '有反证'
       ? 'pause'
@@ -72,6 +80,21 @@ function needCheck(r, comparison) {
   const why = stage === 'pause' ? problem.why : risk ? business.why : weak ? compareResult(comparison) : j.gap
   return { stage, label, why, j }
 }
+function weakMix(data) {
+  return !!data && data.counts[3] <= Math.max(data.counts[1], data.counts[2])
+}
+// A group win can't be attributed to every addition. For a single addition
+// the original single version is already its leave-one-out control.
+function layerReview(layers, data, stage) {
+  const [, , single, mix] = data.counts
+  return layers.map((id, i) => {
+    const without = layers.length === 1 ? single : data.without?.[i]
+    if (without == null) return { id, label: '待单测' }
+    if (without >= mix) return { id, without, label: '建议剔除', drop: true }
+    const label = stage === 'test' && !weakMix(data) ? '暂留复测' : '待复核'
+    return { id, without, label }
+  })
+}
 function currentNeed() {
   const own = linkName(temp)
   const prior = priorStudy(temp)
@@ -79,8 +102,13 @@ function currentNeed() {
   if (r && (norm(r.q) !== norm(brief.q) || (!own && temp.originRev != null && temp.originRev !== r.rev)))
     return { stage: 'pause', label: '依据已变化', why: '请核对当前品类与需求记录。' }
   const check = needCheck(r, temp.comparison)
-  if (!r && check.stage === 'probe')
-    check.why = '在「' + brief.vals[1] + '」，用户上次怎样解决？用「' + brief.vals[4] + '」付出了什么代价？'
+  // Opening an empty study on a derived plan must not hide a negative finding.
+  if (own && prior && check.j.items[0].tag === '待验证' && needCheck(prior).stage === 'pause')
+    return { stage: 'pause', label: '前版有反证，暂停叠加', why: '请在本版补充同一场景的行为记录。' }
+  if (!r && check.stage === 'probe') {
+    const { scene, old } = model(brief, choice, temp)
+    check.why = '在「' + scene + '」，用户上次用「' + old + '」付出了什么代价？'
+  }
   if (!own && prior) check.label = '前版 · ' + check.label
   return check
 }
@@ -106,25 +134,21 @@ function candidatePairs(b, main, depth, check) {
         : check.stage === 'probe'
           ? ['01A', '02C']
           : []
-  const anchors = unique(
-    check.stage === 'probe' ? [main, ...priority, ...preferred] : [...priority, main, ...preferred],
-  )
+  const anchors = unique([...priority, ...preferred])
   const seen = new Set()
   const pairs = angles.map(([angle, pool, metric], i) => {
     const target = pool.split(' ')
     const options = []
-    for (const id of target) {
-      const head = anchors.find(
-        (x) =>
-          x !== id &&
-          byid.get(x).r !== byid.get(id).r &&
-          (depth !== 2 || byid.get(x).sector !== byid.get(id).sector),
-      )
-      if (!head) continue
-      const ids = [head, id]
+    const control = byid.get(main)
+    // Keep the chosen single design fixed, even for cross-industry suggestions.
+    const fallback = full.filter((a) => target.some((id) => byid.get(id).r === a.r))
+    for (const id of unique([...target, ...fallback.map((a) => a.id), ...full.map((a) => a.id)])) {
+      const candidate = byid.get(id)
+      if (control.r === candidate.r || (depth === 2 && control.sector === candidate.sector)) continue
+      const ids = [main, id]
       const count = depth === 0 ? 2 : depth === 1 ? 3 + (i % 2) : 5
       const other = angles[(i + 3) % angles.length][1].split(' ')
-      const extras = unique([...preferred, ...other, ...anchors, ...full.map((a) => a.id)])
+      const extras = unique([...anchors, ...other, ...full.map((a) => a.id)])
       // Cross-industry transfer requires different real source industries and a delivery lever.
       for (const x of extras) {
         if (ids.length === count) break
@@ -144,11 +168,7 @@ function candidatePairs(b, main, depth, check) {
     }
     return options
   })
-  const rank = (x) =>
-    unique([...priority, ...preferred]).reduce(
-      (s, id, i) => s + (x.ids.slice(1).includes(id) ? 10 - i : 0),
-      0,
-    )
+  const rank = (x) => anchors.reduce((s, id, i) => s + (x.ids.slice(1).includes(id) ? 10 - i : 0), 0)
   for (const pair of pairs) pair.sort((a, b) => rank(b) - rank(a))
   return pairs.sort((a, b) => rank(b[0]) - rank(a[0]))
 }
@@ -171,16 +191,17 @@ const layerMoves = [
   '先以小批量试单，按实际领取量补货|通用部分统一生产，最后一步现场完成|保留通用部分，下次只交付差异部分|接单确认后再完成规格分配|缺货时优先由最近库存点直送|收到可撤回的预订后再备货',
   '把选择建议单独定价|用后交回服务点集中维护|按公开规格交给第三方执行|由合作方接手最后一次交付|低频环节按单委托，记录返工成本|购买前明示失败后的换回条件',
 ].map((row) => row.split('|'))
-function layerAction(b, id) {
+function layerAction(b, id, moves) {
+  if (moves?.[id]) return moves[id]
   const a = byid.get(id)
   const fields = { 景: b.vals[1], 选: b.vals[6], 点: b.vals[8], 旧: b.vals[4] }
   return layerMoves[a.r][a.c].replace(/\{(.)\}/g, (_, k) => fields[k])
 }
-function combineDesign(b, ids, base) {
+function combineDesign(b, ids, base, moves) {
   const main = design(b, ids[0])
   const last = design({ ...b, custom: true }, ids.at(-1))
   const name = base.name + ' · ' + last.title.slice(b.q.length + 3)
-  const additions = ids.slice(1).map((id) => layerAction(b, id))
+  const additions = ids.slice(1).map((id) => layerAction(b, id, moves))
   const plan = base.plan + '\n' + additions.join('。') + '。'
   const opp =
     '在「' +

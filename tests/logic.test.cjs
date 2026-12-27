@@ -9,7 +9,7 @@ const body = ['engine', 'notes', 'experiment', 'req-core', 'req-files', 'combine
   .join('\n')
 const lib = vm.runInNewContext(
   body +
-    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult})',
+    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview})',
   {
     kit,
     unique: (xs) => [...new Set(xs)],
@@ -182,6 +182,7 @@ test('组合从矩阵取材，每种品类与深度都能给出六组不同候�
         assert.equal(pair.length, 2)
         for (const { ids } of pair) {
           assert.ok(lib.validSet(ids))
+          assert.equal(ids[0], main)
           assert.ok([[2], [3, 4], [5]][depth].includes(ids.length))
           if (depth === 2)
             assert.equal(new Set(ids.map((id) => cases.items.find((x) => x.id === id).sector)).size, 5)
@@ -206,4 +207,18 @@ test('组合判断区分问题、选择和成本，三组对照只提供本组�
   assert.match(result(8, 7, 6, 7), /未超过旧做法/)
   assert.match(result(8, 3, 7, 7), /未超过单一版/)
   assert.match(result(8, 5, 6, 7), /换组复测/)
+})
+
+test('逐项对照区分未测、零人、无改善和有改善，整组胜出也不能证明各项有效', () => {
+  const data = { counts: [12, 4, 6, 9], source: '同批轮换', without: [null, 0, 9, 10] }
+  const review = (stage) =>
+    Array.from(lib.layerReview(['09D', '11E', '08C', '09C'], data, stage), (x) => x.label)
+  assert.deepEqual(review('test'), ['待单测', '暂留复测', '建议剔除', '建议剔除'])
+  for (const stage of ['pause', 'cost', 'repair', 'probe']) assert.equal(review(stage)[1], '待复核')
+  for (const without of [null, [], [1, 2], [1, 2, 3, -1], [1, 2, 3, '0'], [1, 2, 3, 13], [1, 2, 3, 2.2]])
+    assert.equal(lib.compareResult({ ...data, without }, 4), '')
+  const old = { counts: [10, 3, 6, 6], source: '旧版' }
+  assert.ok(lib.compareResult(old, 2))
+  assert.equal(lib.layerReview(['09D', '11E'], old, 'test')[0].label, '待单测')
+  assert.equal(lib.layerReview(['09D'], old, 'test')[0].drop, true)
 })

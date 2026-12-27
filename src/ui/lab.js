@@ -76,7 +76,16 @@ const projectShelf = recordStore(labKey, (z) => {
       (!Array.isArray(z.temp.layers) ||
         !validSet([z.choice, ...z.temp.layers]) ||
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
-    (z.temp.comparison != null && (!z.temp.layers || !compareResult(z.temp.comparison))) ||
+    (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
+    (z.temp.moves != null &&
+      (!z.temp.layers ||
+        typeof z.temp.moves !== 'object' ||
+        !z.temp.layers.every((id) => typeof z.temp.moves[id] === 'string' && z.temp.moves[id].trim()))) ||
+    (z.temp.comparison != null &&
+      (!z.temp.layers || !compareResult(z.temp.comparison, z.temp.layers.length))) ||
+    (z.temp.retention != null && (!z.temp.comparison || typeof z.temp.retention !== 'string')) ||
+    (z.temp.refinedFrom != null &&
+      (typeof z.temp.refinedFrom !== 'string' || !/^\w+$/.test(z.temp.refinedFrom))) ||
     !Number.isInteger(b.focus) ||
     b.focus < -1 ||
     b.focus >= needs.length ||
@@ -296,7 +305,7 @@ function model(b, c, ed = {}) {
     user,
     scene,
     job,
-    pain,
+    pain: ed.gap || pain,
     old,
     part,
     option,
@@ -342,7 +351,6 @@ function drawPlan() {
   const result = $('plan')
   if (!result) return
   $('basis').innerHTML = basisBar()
-  renderExplorer()
   const selected = document.querySelector('.choices [data-id="' + choice + '"] b')
   if (selected && !temp.layers) selected.textContent = name
   result.innerHTML = `<div class="ptop"><span>${methodLine(m.methods)}　/　${n.label}</span><small>待验证概念</small></div>
@@ -371,6 +379,7 @@ function drawPlan() {
  <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
  <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}</div>`
+  renderExplorer()
 }
 function pickLab(id) {
   if (!byid.has(id)) return
@@ -507,6 +516,13 @@ function contrast() {
   const lines = [
     ['创新方向', (m) => methodLine(m.methods)],
     ['组合对照', (m, i) => compareResult(pair[i].temp.comparison) || '—'],
+    [
+      '设计取舍',
+      (m, i) => {
+        const t = pair[i].temp
+        return [...reviewLines(t), t.retention, t.iteration].filter(Boolean).join(' / ') || '—'
+      },
+    ],
     ['面向人群', 'user'],
     ['触发场景', 'scene'],
     ['需求假设', 'why'],
@@ -569,8 +585,11 @@ function exportPlans(items) {
         '# ' + m.name,
         b.q + ' · ' + methodLine(m.methods) + ' · ' + n.label,
         t.layers ? '组合前　' + t.screening + '\n\n单一版　' + t.base.name + ' · ' + t.base.plan : '',
+        t.gap ? '单一版待解决　' + t.gap : '',
         t.layers ? '组合复核　' + needCheck(linkName(t), t.comparison).label : '',
         t.comparison ? compareResult(t.comparison) + '　' + t.comparison.source : '',
+        ...reviewLines(t),
+        t.retention ? '上次取舍　' + t.retention : '',
         '## 需求与证据',
         '用户与场景　' + m.user + '，' + m.scene,
         '目标　' + m.goal,
@@ -598,6 +617,7 @@ function exportPlans(items) {
           : []),
         t?.brandPack ? packText(t.brandPack) : '',
         t.iteration || '',
+        t.refinementNotes ? '精简前逐项结果　' + t.refinementNotes : '',
         linkName(t)
           ? reportText(linkName(t))
           : priorStudy(t)
@@ -732,6 +752,7 @@ document.addEventListener('click', (e) => {
       if (explorer.mode === 'mix') {
         $('modal').close()
         const ids = explorer.ids
+        if (id === choice) return toast('请先在单一创新中切换主方向')
         if (ids.includes(id)) ids.splice(ids.indexOf(id), 1)
         else if (ids.length < maxMethods) ids.push(id)
         else return toast('最多选择 6 个方向')
@@ -766,6 +787,7 @@ document.addEventListener('click', (e) => {
         delete temp.review
         delete temp.experiment
         delete temp.comparison
+        delete temp.retention
         active = ''
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'

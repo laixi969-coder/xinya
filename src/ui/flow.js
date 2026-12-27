@@ -41,7 +41,11 @@ function planLink() {
     e
       ? `<p><b>${name}</b>　${rbutton('showEvidence', e.id, 'cite', e.id)} ${safe(e.text.slice(0, 110))}</p>`
       : ''
-  return `<section class="basisNote">${temp.iteration ? '<p>' + safe(temp.iteration) + '</p>' : ''}${origin}
+  const source = projects.find((z) => z.uid === temp.refinedFrom)
+  return `<section class="basisNote">
+ ${temp.iteration ? '<p>' + safe(temp.iteration) + '</p>' : ''}
+ ${temp.refinementNotes ? '<details><summary>取舍依据</summary><p>' + safe(temp.refinementNotes) + '</p></details>' : ''}
+ ${source ? labButton('load', '查看精简前方案', 'linkbtn', source.uid) : ''}${origin}
  ${
    r
      ? `<b>${safe(j.resource)}</b> · ${safe(j.gap)}
@@ -63,13 +67,14 @@ function jumpStudy(tab = 'records') {
   } else if (study !== r) selectStudy(r)
   rTab = tab
   openStudy()
+  renderExplorer()
   $('req').scrollIntoView({ block: 'start' })
 }
 function closeResearch() {
   $('req').hidden = true
   $('req').replaceChildren()
   drawPlan()
-  $('plan').scrollIntoView({ block: 'start' })
+  $('explorer').scrollIntoView({ block: 'start' })
 }
 function resumeStudy(r) {
   if (!r) return
@@ -161,20 +166,6 @@ function iterate(ai = false) {
       aiDraft: true,
       ideaModel: a.model,
     })
-  if (temp.layers && currentNeed().stage !== 'pause') {
-    const ids = unique([id, ...temp.layers])
-    if (ids.length < 2 && choice !== id) ids.push(choice)
-    const { name, plan, goal, old, scene } = model(d, id)
-    const base = { name, plan, goal, old, scene }
-    if (ai) Object.assign(base, { name: edit.name, plan: edit.plan, goal: edit.goal })
-    const result = combineDesign(d, ids, base)
-    Object.assign(edit, result, {
-      layers: ids.slice(1),
-      base,
-      screening: currentNeed().label,
-      trial: j.what + ' ' + result.trial + ' ' + j.halt,
-    })
-  }
   if (!rStored) return toast(studyWarning || '请先备份未保存的依据')
   savePlan()
   if (!storageOK) return
