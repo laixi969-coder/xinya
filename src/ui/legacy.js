@@ -215,7 +215,15 @@ async function reviewLegacy() {
         for (const key of [plansKey, studiesKey]) {
           const old = new Map(after[key].rows)
           const kept = local[key].rows?.filter(([id, hash]) => old.has(id) && old.get(id) !== hash)
-          if (kept?.length) accepted[key] = { ...after[key], kept }
+          accepted[key] = { ...after[key] }
+          if (kept?.length) accepted[key].kept = kept
+          // Expire earlier backup choices for the studies just reviewed, even
+          // if the old tab later returns to an identical snapshot.
+          if (key === studiesKey) {
+            const prior = new Map(before[key].rows)
+            const ids = [...new Set([...prior.keys(), ...old.keys()])].filter((id) => old.get(id) !== prior.get(id))
+            if (ids.length) bumpGenerations(accepted[key], ids)
+          }
         }
       }
       await writeData(dataKeys, (latest, marker) => {
@@ -226,6 +234,7 @@ async function reviewLegacy() {
           throw new StaleReview('核对期间数据又有变化，请关闭窗口后重新核对。')
         return merge ? result.writes : new Map()
       }, () => accepted)
+      if (!merge) researchShelf.acceptKeep(before[studiesKey], accepted[studiesKey])
       checkLegacy()
       const message = merge ? (restoring ? '已恢复历史版本。' : '已合并。') + '请先保留本页未保存的内容，再刷新查看。'
         : '已保留新版，旧版原件未更改。'

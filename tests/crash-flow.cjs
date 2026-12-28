@@ -72,7 +72,7 @@ async function runChrome(profile, task) {
 
 // Stop JS after enqueuing the marker or between the first and second document writes.
 // The transaction is left active. Recovery must come from the real browser restart.
-function pauseWrite(mergeStep) {
+function pauseWrite(step) {
   const put = IDBObjectStore.prototype.put
   const keys = []
   let documents = 0
@@ -82,9 +82,10 @@ function pauseWrite(mergeStep) {
       if (++documents === 2) debugger
     }
     const request = put.call(this, value, key)
-    if (mergeStep && this.name === 'migration') {
+    if (step === 'restore' && this.name === 'documents') debugger
+    if (step && this.name === 'migration') {
       keys.push(key)
-      if (mergeStep === 'marker') debugger
+      if (step === 'marker') debugger
     }
     return request
   }
@@ -265,6 +266,58 @@ test('确认合并时 Chrome 连续中断，迁移标记与方案、研究一起
     await p.waitForSelector('#rDoc')
     assert.equal(await p.innerText('#rname'), '旧页试饮')
     assert.equal(await p.isVisible('#legacyChanges'), false)
+    assert.deepEqual(await browserStorage(p), saved)
+  })
+})
+
+test('逐条恢复写入标记、写入研究后强制退出，重启只保留完整提交，重试不重复', async (t) => {
+  const start = privateProfile(t)
+  const [base] = JSON.parse(legacy[studies])
+  const original = [base, { ...base, uid: 'study2', title: '原始记录' }]
+  const records = original.map((row) => ({ ...row, title: '恢复' + row.title }))
+  const file = {
+    name: '备份.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'pinlei-req-1', records })),
+  }
+  async function load(p) {
+    await openApp(p)
+    await p.click('#basis [data-r=history]')
+    await p.setInputFiles('#restoreFile', file)
+    await p.locator('#historyMsg').filter({ hasText: '跳过 2 份' }).waitFor()
+  }
+  let before, committed
+  await start(async (p) => {
+    await setLegacy(p, { ...legacy, [studies]: JSON.stringify(original) })
+    await openApp(p)
+    before = await browserStorage(p)
+  })
+  for (const step of ['marker', 'restore', 'success']) {
+    await start(async (p, crash) => {
+      assert.deepEqual(await browserStorage(p), before)
+      await load(p)
+      const boxes = p.locator('#backupChoices input')
+      assert.equal(await boxes.count(), 2)
+      for (const box of await boxes.all()) await box.check()
+      const confirm = () => p.click('#backupRestore')
+      if (step !== 'success') {
+        await p.evaluate(pauseWrite, step)
+        await interrupt(p, crash, confirm, step === 'marker' ? ['legacy'] : [studies, 'legacy'])
+        return
+      }
+      await confirm()
+      await p.locator('#historyMsg').filter({ hasText: '已恢复 2 份' }).waitFor()
+      committed = await browserStorage(p)
+      await crash()
+    })
+  }
+  await start(async (p) => {
+    const saved = await browserStorage(p)
+    assert.deepEqual(saved, committed)
+    assert.deepEqual(saved.local, before.local)
+    assert.equal(saved.documents[ideas], before.documents[ideas])
+    assert.deepEqual(JSON.parse(saved.documents[studies]).map((r) => r.title), records.map((r) => r.title))
+    await load(p)
+    assert.equal(await p.locator('#backupChoices').count(), 0)
     assert.deepEqual(await browserStorage(p), saved)
   })
 })

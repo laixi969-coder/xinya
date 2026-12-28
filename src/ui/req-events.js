@@ -171,7 +171,7 @@ document.addEventListener('click', async (e) => {
       break
     case 'backup':
       downloadR(
-        JSON.stringify({ format: 'pinlei-req-1', records: rBank.map(withDraftAnalyses) }),
+        JSON.stringify({ format: 'pinlei-req-1', records: (historySnapshot || rBank).map(withDraftAnalyses) }),
         '真需求研究-' + dayR() + '.json',
         'application/json',
       )

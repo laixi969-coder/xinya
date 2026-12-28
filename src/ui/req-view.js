@@ -239,6 +239,9 @@ const researchShelf = recordStore(RKEY, readStudy)
 rBank = researchShelf.rows
 rStored = !researchShelf.damaged
 let studyWarning = ''
+// The dialog can export the committed snapshot while an out-of-date editor
+// keeps its original baseline and unsaved drafts.
+let historySnapshot
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
@@ -273,6 +276,7 @@ async function saveWorkspace({ plans, research, backup, linked = temp.review, re
     toast(result.error)
     return false
   }
+  historySnapshot = backup?.needsRefresh ? result.rows[0] : null
   if (backup) {
     if (!backup.needsRefresh) rBank = result.rows[0]
     return true

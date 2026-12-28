@@ -1,7 +1,12 @@
 // Keep the last lifecycle change per uid, not a copy of the record.
 // Reusing an id must never make an earlier edit or delete valid again.
-function advanceRecords(entry, ids, deleting = false) {
+function bumpGenerations(entry, ids) {
   const generations = new Map(entry.generations)
+  for (const id of ids) generations.set(id, (generations.get(id) || 0) + 1)
+  entry.generations = [...generations]
+}
+function advanceRecords(entry, ids, deleting = false) {
+  bumpGenerations(entry, ids)
   const removed = new Set(entry.removed)
   if (entry.kept) {
     const changed = new Set(ids)
@@ -9,11 +14,9 @@ function advanceRecords(entry, ids, deleting = false) {
     if (!entry.kept.length) delete entry.kept
   }
   for (const id of ids) {
-    generations.set(id, (generations.get(id) || 0) + 1)
     if (deleting) removed.add(id)
     else removed.delete(id)
   }
-  entry.generations = [...generations]
   if (removed.size) entry.removed = [...removed]
   else delete entry.removed
 }
@@ -28,7 +31,7 @@ function stageBackup(backup, entry, versions, stored, normalized) {
       if (versions.get(row.uid) !== generation ||
           JSON.stringify(stored.get(row.uid)) !== JSON.stringify(saved)) {
         backup.stale = true
-        throw Error('核对后记录已有变化，请重新导入备份并核对。')
+        throw Error('核对后记录或保留决定已有变化，请重新核对。')
       }
       incoming.set(row.uid, row)
     }
@@ -41,8 +44,13 @@ function stageBackup(backup, entry, versions, stored, normalized) {
           backup.conflicts.push({ saved: stored.get(row.uid), row, generation })
         continue
       }
+      // Rechecking an expired selection never authorizes an insertion.
+      if (backup.recheck) {
+        backup.deleted++
+        continue
+      }
       if (generation !== backup.seen.get(row.uid))
-        throw Error('读取备份期间另一页面已删除记录，请重新选择文件。')
+        throw Error('读取备份期间另一页面已删除或核对记录。如需补回，请重新选择文件。')
       incoming.set(row.uid, row)
     }
     backup.added = incoming.size
@@ -103,7 +111,7 @@ function recordStore(key, parse) {
         const currentVersions = new Map(entry.generations)
         const check = (id) => {
           if (currentVersions.get(id) !== seen.get(id))
-            throw Error('另一页面已删除或恢复此记录，请先保留输入并刷新。')
+            throw Error('另一页面已删除、恢复或核对此记录，请先保留输入并刷新。')
         }
         if (editing) {
           if (backup) backup.needsRefresh = currentVersions.get(editing) !== seen.get(editing)
@@ -176,7 +184,17 @@ function recordStore(key, parse) {
       },
     }
   }
-  return { rows, edit, damaged }
+  function acceptKeep(before, after) {
+    // This tab made the decision. Advance only versions it actually knew,
+    // leaving any earlier deletion or restore invisible to a stale form.
+    const prior = new Map(before.generations)
+    const next = new Map(generations)
+    for (const [id, version] of after.generations || []) {
+      if (generations.get(id) === prior.get(id)) next.set(id, version)
+    }
+    generations = next
+  }
+  return { rows, edit, damaged, acceptKeep }
 }
 
 async function saveRecords(edits, validate) {
