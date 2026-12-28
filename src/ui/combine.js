@@ -1,4 +1,4 @@
-// A saved combination is an ordered set: choice is the control, layers are additions.
+// Choice identifies the control. Layers are the actions to test, either added to it or in an independent offer.
 // Draft selections and AI recommendations live only in the current editor.
 const maxMethods = 6
 function validSet(ids) {
@@ -11,7 +11,7 @@ function validSet(ids) {
   )
 }
 function methodsOf(c, t) {
-  return [c, ...(t.layers || [])].map((id) => byid.get(id))
+  return (t.alternative ? t.layers : [c, ...(t.layers || [])]).map((id) => byid.get(id))
 }
 function methodTag(b, a) {
   const dimension = experienceTracks[b.t]?.rows[a.r]
@@ -20,6 +20,143 @@ function methodTag(b, a) {
 }
 function methodLine(methods, b) {
   return methods.map((a) => a.id + ' ' + methodTag(b, a)).join(' ＋ ')
+}
+// Keep the original three-way comparison independent from investment advice.
+// Unmeasured controls are absent. Zero means the control was measured and nobody qualified.
+function validAlternative(t) {
+  // The single design is a competing offer. Removing both actions does not recreate it.
+  const pair = t.comparison?.pair
+  if (t.alternative === undefined)
+    return t.commercial === undefined && !(t.layers?.length === 2 && pair?.neither !== undefined)
+  return t.alternative === true && Array.isArray(t.layers) && t.layers.length >= 2 &&
+    t.layers.every(id => typeof t.moves?.[id] === 'string' && t.moves[id].trim()) &&
+    (pair === undefined || (Number.isSafeInteger(pair?.neither) && pair.neither >= 0 &&
+      pair.neither <= t.comparison.counts?.[0]))
+}
+function validContribution(data, size) {
+  const [total, , , full] = data.counts
+  if (data.secondary !== undefined &&
+      (typeof data.secondary !== 'string' || !data.secondary.trim() || data.secondary.length > 300)) return false
+  const pair = data.pair
+  if (pair !== undefined) {
+    if (!pair || pair.confirmed !== true || Array.isArray(pair)) return false
+    const count = n => Number.isSafeInteger(n) && n >= 0 && n <= total
+    if (size === 1) {
+      if (!count(pair.onlyB) || Object.keys(pair).length !== 2) return false
+    } else {
+      const { a, b } = pair
+      const measuredBase = size > 2 || Object.hasOwn(pair, 'neither')
+      if (![a,b].every(i => Number.isInteger(i) && i >= 0 && i < size && count(data.without?.[i])) ||
+          a === b || Object.keys(pair).length !== (measuredBase ? 4 : 3) ||
+          (measuredBase && !count(pair.neither))) return false
+    }
+  }
+  const money = data.finance
+  if (money === undefined) return true
+  if (!money || Array.isArray(money) || Object.keys(money).length !== 2 ||
+      ![money.unit, money.extra].every(v => Number.isSafeInteger(v) && v >= 0 && v <= 99999999900)) return false
+  const gain = (full - bestControl(data).value) * money.unit
+  return Number.isSafeInteger(gain) && Number.isSafeInteger(gain - money.extra)
+}
+function bestControl(data, layers = []) {
+  const [, old, single] = data.counts
+  const controls = [{ label: '旧做法', value: old }, { label: '单一版', value: single }]
+  data.without?.forEach((value, i) => {
+    if (value != null) controls.push({ label: '撤去 ' + layers[i], value })
+  })
+  const p = data.pair
+  if (p?.onlyB != null) controls.push({ label: '旧做法只加 ' + layers[0], value: p.onlyB })
+  if (p?.neither != null) controls.push({ label: `同时撤去 ${layers[p.a]}、${layers[p.b]}`, value: p.neither })
+  const value = Math.max(...controls.map(c => c.value))
+  return { value, label: controls.filter(c => c.value === value).map(c => c.label).join('、') }
+}
+function pointChange(diff, total) {
+  if (!diff) return '0 个百分点'
+  const n = Math.abs(Number(diff) / total * 100)
+  return (diff > 0 ? '+' : '−') + (n < 0.01 ? '不足 0.01' : n.toFixed(2)) + ' 个百分点'
+}
+function pairComparison(data, layers, alternative = false) {
+  // Each removal leaves the OTHER factor in place. Only a two-action extension
+  // can reuse the original single design as its zero-action baseline.
+  const p = data.pair
+  if (!p || ((alternative || layers.length > 2) && p.neither == null)) return null
+  const [n, old, single, both] = data.counts
+  const solo = layers.length === 1
+  const base = solo ? old : p.neither ?? single
+  const a = solo ? single : data.without[p.b]
+  const b = solo ? p.onlyB : data.without[p.a]
+  const interaction = BigInt(both - a) - BigInt(b - base)
+  const names = solo ? 'A 单一版相对旧做法的改动，B ' + layers[0] : 'A ' + layers[p.a] + '，B ' + layers[p.b]
+  const direction = interaction > 0n
+    ? both > Math.max(a,b,base) && (!alternative || both > bestControl(data).value)
+      ? '组合领先且交互为正，可将互补列为复测假设。'
+      : '交互为正，但组合未胜过最佳已测对照。先看哪项只抵消了损失。'
+    : interaction < 0n
+      ? '有 A 时 B 的增量较小。先排查达标率上限和重复满足，再查实际替代或冲突。'
+      : '本次两个增量相同，仍需复测差距，不能认定两项彼此独立。'
+  const lines = [
+    `四组对照 · ${names}。其余条件固定，每种 ${n} 人。`,
+    `基线 ${base}，只加 A ${a}，只加 B ${b}，两项都加 ${both}。`,
+    `无 A 时加 B ${pointChange(b-base,n)}，有 A 时加 B ${pointChange(both-a,n)}。交互差 ${pointChange(interaction,n)}。`,
+    `${direction}${data.independent ? '独立组需核对客群差异' : '同组轮换需核对顺序和个人变化'}，仅描述样本，不能确定前置、互补、替代或因果。`,
+  ]
+  return { base, a, b, both, interaction, lines }
+}
+function contribution(t) {
+  const { comparison: data, layers } = t
+  if (!data || !layers) return null
+  const [n,,, full] = data.counts
+  const labels = layers.map(id => {
+    const move = t.moves?.[id]
+    return move ? id + '（' + move.slice(0, 32) + (move.length > 32 ? '…' : '') + '）' : id
+  })
+  const best = bestControl(data, labels)
+  const delta = full - best.value
+  const line = `完整版 ${full}/${n}，最佳已测对照「${best.label}」${best.value}/${n}，${delta === 0 ? '持平' : (delta > 0 ? '多 ' : '少 ') + Math.abs(delta) + ' 人达标'}。`
+  const pair = pairComparison(data, labels, t.alternative)
+  const rows = [line]
+  if (t.alternative) rows.push('单一版是独立对照。整套结果只能比较方案，不能归因到某个动作。')
+  const untested = layers.filter((id,i) => layers.length > 1 && data.without?.[i] == null)
+  if (untested.length) rows.push('尚未单测　' + untested.join('、') + '。留空不计作零。')
+  if (pair) rows.push(...pair.lines)
+  else if (layers.length === 1) rows.push('只测到在单一版上追加的效果。确认旧做法可作基线后，可补测只加新增项的版本。')
+  else if (layers.length === 2 && !t.alternative) {
+    if (untested.length) rows.push('补齐两次单独撤去的结果再比较增量。')
+    else {
+      // Arithmetic can be previewed without claiming comparability on the user's behalf.
+      const preview = pairComparison({ ...data, pair: { a: 0, b: 1 } }, labels)
+      rows.push('四组试算 · 可比性待确认。A ' + labels[0] + '，B ' + labels[1] + '。' + preview.lines[2] +
+        '请先核对客群、价格和观察窗，试算不用于判断关系。')
+    }
+  }
+  else rows.push('要研究两项的交互，需保持其余项不变，补测同时撤去这两项。')
+  if (data.secondary) rows.push('其他指标与限制　' + data.secondary)
+  const cost = data.finance
+  const net = cost && delta * cost.unit - cost.extra
+  const estimate = cost ? `按每次达标贡献 ${saleMoney(cost.unit)}、本组额外投入 ${saleMoney(cost.extra)}，相对最佳已测对照预计新增结余 ${saleMoney(net)}。仅作试算。` : ''
+  if (cost) rows.push(estimate)
+  const weak = weakMix(data)
+  let title = '', detail = ''
+  if (weak) {
+    title = '先精简组合设计'
+    detail = compareResult(data) + ' ' + line
+  } else if (delta < 0) {
+    title = '先复测更优的简化版'
+    detail = line + '追加投入前先按同一标准复测，核对成本和其他指标。'
+  } else if (net !== undefined && net <= 0) {
+    title = '先核对组合新增成本'
+    detail = line + estimate
+  } else if (t.alternative && !delta) {
+    title = '先复测持平的简化版'
+    detail = line + '核实其他收益和新增成本后再取舍。'
+  } else if (t.alternative && untested.length) {
+    title = '先验证尚未单测的动作'
+    detail = '未单测 ' + untested.join('、') + '。逐项撤去，记录达标变化和增量成本。'
+  }
+  const note = delta === 0 ? '持平不能证明等效。核实其他收益和新增成本后再取舍。' :
+    delta > 0 ? '换组复测，并核算新增投入。' : '优先复测简化版，核实其他收益。'
+  rows.push(note)
+  return { best, delta, pair, net, rows, title, detail, note }
 }
 function compareResult(data, layerCount) {
   if (
@@ -42,6 +179,7 @@ function compareResult(data, layerCount) {
       !data.without.every((n) => n === null || (Number.isSafeInteger(n) && n >= 0 && n <= total)))
   )
     return ''
+  if (!validContribution(data, layerCount ?? data.without?.length ?? 1)) return ''
   return (
     (data.independent ? '独立分组，每组 ' : '同组 ') +
     total +
@@ -56,7 +194,9 @@ function compareResult(data, layerCount) {
       ? '未超过旧做法，先复核问题。'
       : mix <= single
         ? '未超过单一版，优先删减。'
-        : '本组有改善，换组复测并核算增量成本。')
+        : mix <= bestControl(data).value
+          ? '已超过旧做法和单一版，请核对简化版。'
+          : '本组有改善，换组复测并核算增量成本。')
   )
 }
 function needCheck(r, comparison) {
@@ -96,7 +236,8 @@ function layerReview(layers, data, stage) {
   return layers.map((id, i) => {
     const without = layers.length === 1 ? single : data.without?.[i]
     if (without == null) return { id, label: '待单测' }
-    if (without >= mix) return { id, without, label: '建议剔除', drop: true }
+    if (without > mix) return { id, without, label: '建议剔除', drop: true }
+    if (without === mix) return { id, without, label: '持平待复测' }
     const label = stage === 'test' && !weakMix(data) ? '暂留复测' : '待复核'
     return { id, without, label }
   })
@@ -114,6 +255,12 @@ function currentNeed() {
   if (!r && check.stage === 'probe') {
     const { scene, old } = model(brief, choice, temp)
     check.why = '在「' + scene + '」，用户上次用「' + old + '」付出了什么代价？'
+  }
+  const d = autoDemand(temp, own, prior)
+  const s = d.state
+  if (s && !['pause', 'cost'].includes(check.stage)) {
+    check.relation = s.x
+    if (check.stage !== 'repair') check.why = s.action + '。' + check.why
   }
   if (!own && prior) check.label = '前版 · ' + check.label
   return check
@@ -1146,7 +1293,14 @@ function candidatePairs(b, main, depth, check) {
         : check.stage === 'probe' && choices === angles
           ? ['01A', '02C']
           : []
-  const anchors = unique([...priority, ...preferred])
+  const x = check.relation
+  const signal = x && [x.a, x.b, x.guard, x.metric].join(' ')
+  const directed = signal ? choose({ ...b, custom: true, focus: -1, signal }) : null
+  const linked = signal ? [
+    ...full.filter(a => new RegExp('(?:^|[^0-9A-Za-z])' + a.id + '(?![0-9A-Za-z])', 'i').test(signal)).map(a => a.id),
+    ...(directed.inferred >= 0 ? directed.ids.slice(0,2) : []),
+  ] : []
+  const anchors = unique([...priority, ...linked, ...preferred])
   const seen = new Set()
   const pairs = choices.map(([angle, pool, metric], i) => {
     const target = pool.split(' ')
@@ -1180,14 +1334,14 @@ function candidatePairs(b, main, depth, check) {
     }
     return options
   })
-  const rank = (x) => anchors.reduce((s, id, i) => s + (x.ids.slice(1).includes(id) ? 10 - i : 0), 0)
+  const rank = (x) => anchors.reduce((s, id, i) => s + (x.ids.slice(1).includes(id) ? Math.max(1, 10 - i) : 0), 0)
   for (const pair of pairs) pair.sort((a, b) => rank(b) - rank(a))
   return pairs.sort((a, b) => rank(b[0]) - rank(a[0]))
 }
 // Each matrix cell contributes a change to the same prototype, not a second standalone brief.
 const layerMoves = [
   '以曾在这一步放弃的人为首批试用者，按失败动作改入口|让从未用过的人按熟悉习惯完成第一次操作|首次使用免设置，直接进入默认方案|两人共用时分别保留自己的选择|把选择和实际使用分开，允许他人代选|送礼者只选预算，由收礼人确定规格',
-  '只在{景}开放即用版|出发前选好，到场后凭短码接续|取消现场自备工具的要求，提供免准备入口|中途暂停后换地点仍可接着用|在{点}提供一次顺路体验|在{点}保留随取随还的备用版',
+  '只在{景}开放即用版|出发前选好，到场后凭短码接续|在「{景}」试用免准备版，记录省下的步骤和新增成本|中途暂停后换地点仍可接着用|在{点}提供一次顺路体验|在{点}保留随取随还的备用版',
   '只优化最容易出错的一步，其余沿用旧版|用完直接进入收尾，复位后给出确认|把准备环节交给供应端预先完成|将第二项任务接到同一动作上，允许跳过|把操作交给服务方，用户只验收结果|在开始前检查最容易缺失的条件',
   '默认隐藏使用状态，只有本人能看到反馈|给外观增加可替换的个人标志|用标记确认偏好，免去当面说明|预留一个接收者可单独打开的留言位|仅在完成时向指定对象发送一次确认|将使用痕迹变成可自己保留的进度标记',
   '用一个动作标记当时的选择|结束时带走一份可复用记录|默认只露出主操作，其他选项收起|用同一入口切换常用和备用功能|增加三个可比较的选择示例|允许一键暂停并恢复上次进度',
@@ -1199,7 +1353,7 @@ const layerMoves = [
   '同一功能提供两种触感或反馈强度|让用户直接看见使用进度|取消声音提示，以可见标记代替|完成时同时给出触觉和视觉反馈|用刻度或颜色提示剩余状态|用熟悉的日常物件提示操作方式',
   '用具体使用时刻命名并设独立陈列|把偶发体验拆成日常可重复的一次用量|只保留一个可当场验证的承诺|沿用熟悉外形，正面标明新用途|与{旧}比较每次完成任务的代价|以省去的步骤命名并在现场演示',
   '仅在常规供应结束后试开补给窗口|在新渠道提供一次试用规格|把领取点移到{点}|先完整试用一次，再决定是否购买|先选后取，交接只核对取用码|下次到访即可换新或补充',
-  '提供一次短期使用价，明确归还条件|按一个使用周期提供试用包|拆出低首付的最小规格并标明总价|按交付结果打包报价|按实际完成次数收费|让直接受益的一方承担费用',
+  '提供一次短期使用价，明确归还条件|按一个使用周期提供试用包|按最小可用量报价，同时标清完整使用周期的总价|按交付结果打包报价|按实际完成次数收费|让直接受益的一方承担费用',
   '先以小批量试单，按实际领取量补货|通用部分统一生产，最后一步现场完成|保留通用部分，下次只交付差异部分|接单确认后再完成规格分配|缺货时优先由最近库存点直送|收到可撤回的预订后再备货',
   '把选择建议单独定价|用后交回服务点集中维护|按公开规格交给第三方执行|由合作方接手最后一次交付|低频环节按单委托，记录返工成本|购买前明示失败后的换回条件',
 ].map((row) => row.split('|'))

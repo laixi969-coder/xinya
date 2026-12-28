@@ -3,11 +3,14 @@ const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const fs = require('node:fs')
 const lib = vm.runInNewContext(
-  fs.readFileSync('src/ui/spec.js', 'utf8') +
+  fs.readFileSync('src/ui/relations.js', 'utf8') + '\n' +
+    fs.readFileSync('src/ui/automatic.js', 'utf8') + '\n' +
+    fs.readFileSync('src/ui/spec.js', 'utf8') +
     '\n;({specStatus, sampleStatus, validSpecData, specText, specDraft, specCost, samplePanel})',
   {
     document: { addEventListener() {} },
     safe: String,
+    observedEvidence: (e) => !!(e.text && e.via),
     judge: (r) => ({ support: r.ev[0], against: r.ev[1] }),
     reqTypes: { paid: '已交付', reject: '弃用' },
   },

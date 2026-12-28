@@ -88,6 +88,12 @@ function recordForm(id = '', source) {
       ri('when', item.when, '标明发生或查阅时间', 0, '日期或观察窗口') +
       '</div>' +
       ri('limit', item.limit, '样本、分母、价格、所在市场及局限', 2, '样本与局限') +
+      `<details class="choiceEvent" ${item.event ? 'open' : ''}>
+        <summary>还原一次选择 · 角色、阶段和当时的备选（选填）</summary>
+        <div class="fields"><label>谁做选择<input name="actor" maxlength="100" value="${safe(item.event?.actor)}" placeholder="如使用团队或采购"></label>
+        <label>发生在哪一步<select name="step">${option([['','选择阶段'], ...Object.entries(decisionSteps)], item.event?.step)}</select></label></div>
+        <label>当时看得见、买得到的选项及取舍<textarea name="options" maxlength="300" rows="2" placeholder="也可以延后、沿用旧办法或放弃。请注明价格、可得性和实际结果。">${safe(item.event?.options)}</textarea></label>
+        <small>清空三项可取消标注。这些字段仅用于本地研究和导出。</small></details>` +
       ri('url', item.url, 'https://…', 0, '原文链接（选填）') +
       '<label class="checkR"><input type="checkbox" name="include" ' +
       ((existing ? item.include : study.ev.filter((a) => a.include).length < 15) ? 'checked' : '') +
@@ -125,7 +131,16 @@ function recordForm(id = '', source) {
   f.elements.url.maxLength = 2400
   f.onsubmit = async (e) => {
     e.preventDefault()
-    const raw = Object.fromEntries(new FormData(f))
+    const { actor, step, options, ...raw } = Object.fromEntries(new FormData(f))
+    if (actor.trim() || step || options.trim()) {
+      try {
+        raw.event = readDecisionEvent({ actor, step, options })
+      } catch {
+        f.querySelector('.choiceEvent').open = true
+        $('eHint').textContent = '请填齐角色、阶段和备选项，或将三项一起清空。'
+        return
+      }
+    }
     for (const k of ['via', 'text', 'limit', 'when', 'url']) {
       raw[k] = raw[k].trim()
       if (f.elements[k].required && !raw[k]) {
@@ -151,8 +166,14 @@ function recordForm(id = '', source) {
       return
     }
     const draft = evidenceDraft(study)
-    if (existing) draft.ev[draft.ev.indexOf(existing)] = { ...existing, ...add }
-    else entry(draft, add)
+    if (existing) {
+      const edited = { ...existing, ...add }
+      if (!add.event) delete edited.event
+      const changed = ['kind', 'text', 'via', 'when', 'limit', 'url', 'bias', 'event']
+        .some(key => JSON.stringify(existing[key]) !== JSON.stringify(edited[key]))
+      if (changed) edited.edit = (existing.edit || 0) + 1
+      draft.ev[draft.ev.indexOf(existing)] = edited
+    } else entry(draft, add)
     if (!(await storeR(draft))) return ($('eHint').textContent = studyWarning)
     $('modal').close()
     renderR()

@@ -762,3 +762,52 @@
 #rContent .guideR:empty {
   display: none;
 }
+
+/* Keep the original evidence alongside the team's interpretation. */
+.rnav button {
+  font-size: 13px;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.relationItem {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.relationItem h3 {
+  margin: 5px 0;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.relationItem b {
+  color: var(--accent);
+}
+.relationItem b.risk {
+  color: #a7391f;
+}
+.relationItem p,
+.relationSources .rdActions button {
+  margin-top: 7px;
+}
+.relationHelp,
+.choiceEvent,
+.relationSources {
+  background: var(--light);
+  padding: 12px 14px;
+  border-radius: 5px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+.choiceEvent summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+#relationRefs > div {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#relationRefs button {
+  margin-right: 12px;
+}

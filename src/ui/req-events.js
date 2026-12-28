@@ -103,6 +103,19 @@ document.addEventListener('click', async (e) => {
     case 'add':
       recordForm()
       break
+    case 'fromEvent': {
+      const seed = study.ev.find(e => e.id === key && e.event)
+      if (seed) relationForm('', seed, inferredRelations(study).find(x => x.refs[0].id === key))
+      break
+    }
+    case 'reviewInference': {
+      const suggestion = inferredRelations(study).find(x => x.id === key)
+      if (suggestion) relationForm('', null, suggestion)
+      break
+    }
+    case 'relation':
+      relationForm(key)
+      break
     case 'evEdit':
       recordForm(key)
       break

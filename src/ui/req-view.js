@@ -252,7 +252,7 @@ let historySnapshot
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
-async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, proofOnly, publish }) {
+async function saveWorkspace({ plans, research, backup, linked = temp.review, priorId, removing, auto = false, proofOnly, publish }) {
   // Recording a direct observation or autosaving a study only depends on
   // the other side remaining linked. Joint edits still guard both versions.
   const planId = active
@@ -262,7 +262,7 @@ async function saveWorkspace({ plans, research, backup, linked = temp.review, re
   const edits = backup
     ? [researchShelf.edit(rBank, linked, { write: false, backup })]
     : [projectShelf.edit(plans || projects, planId, { write: !!plans, changesOnly: !!removing || (checkLink && !plans) }),
-       researchShelf.edit(research || rBank, linked, { write: !!research, changesOnly: !!removing || (checkLink && !research) })]
+       researchShelf.edit(research || rBank, linked, { dependency: priorId, write: !!research, changesOnly: !!removing || (checkLink && !research) })]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
     if (backup) return
@@ -408,12 +408,13 @@ function renderR() {
   $('rname').textContent = study.title || study.q || '未命名'
   $('rNav').innerHTML = Object.entries({
     records: '证据 ' + study.ev.length,
+    relations: '需求关系',
     market: '市场检索',
     cost: '成本测算',
   })
     .map(([id, n]) => rbutton('tab', n, id === rTab ? 'on' : '', id))
     .join('')
-  $('rContent').innerHTML = rTab === 'records' ? rRecords() : rTab === 'market' ? rMarket() : rCosts()
+  $('rContent').innerHTML = rTab === 'records' ? rRecords() : rTab === 'relations' ? relationPanel(study) : rTab === 'market' ? rMarket() : rCosts()
   rReport()
 }
 function rRecords() {
@@ -462,6 +463,8 @@ function rRecords() {
               ' ' +
               rlink(e.url, '原文') +
               '</small>' +
+              (e.event ? '<small>' + safe(decisionLine(e)) + '</small>' +
+                rbutton('fromEvent', '从这次选择判断关系 →', 'linkbtn', e.id) : '') +
               (e.limit ? '<small>' + safe(e.limit) + '</small>' : '') +
               '</section>',
           )
@@ -470,9 +473,9 @@ function rRecords() {
       : '<div class="rBlank"><p>暂无记录</p>' + rbutton('tab', '查找竞品 →', 'linkbtn', 'market') + '</div>')
   )
 }
-function rCite(list) {
+function rCite(list, limit = 8) {
   return unique(list.map((e) => e.id))
-    .slice(0, 8)
+    .slice(0, limit)
     .map((id) => rbutton('cite', id, 'cite', id))
     .join(' ')
 }
@@ -492,6 +495,7 @@ function rReport() {
   drawPlan()
   const r = study,
     j = projectJudgement(r, temp),
+    demand = autoDemand(temp,r),
     v = r.stage === 'check',
     quick = r.stage === 'quick',
     cost = j.cost,
@@ -541,6 +545,12 @@ function rReport() {
     '<div class="rdActions"><button type="button" class="linkbtn" data-rd="sales">试销台账 · ' +
     (r.batches?.length || 0) +
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
+    (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
+      (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
+      (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :
+        rbutton('tab', '查看关系与反例 →', 'linkbtn', 'relations'))) : '') +
+    (temp.comparison ? '<details class="rLayers"><summary>查看组合贡献与对照</summary>' +
+      contributionPanel(temp, false) + '</details>' : '') +
     fullDetail +
     (sessionNonce ? pivotUI(r) : '') +
     '<div id="rai" aria-live="polite">' +

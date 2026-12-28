@@ -1,4 +1,4 @@
-// Upgrade actual v1 through v6 databases in Chrome. The fixture tab represents an older
+// Upgrade actual v1 through v7 databases in Chrome. The fixture tab represents an older
 // page on the same origin, with its own connection and localStorage writes.
 const { chromium } = require('playwright-core')
 const { test, before, after } = require('node:test')
@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const browserStorage = require('./browser-storage.cjs')
-const currentVersion = 7
+const currentVersion = 8
 const file = 'dist/新芽 xinya.html'
 const url = 'http://127.0.0.1:17361/'
 const html = fs.readFileSync(file, 'utf8')
@@ -117,7 +117,7 @@ async function recover(page, old) {
   await verifySave(page, old)
 }
 
-for (const version of [2, 3, 4, 5, 6]) test('升级 v' + version + ' 后旧连接不能提交或重开，未核对的修改仍可合并且保留新版独有方案', async (t) => {
+for (const version of [2, 3, 4, 5, 6, 7]) test('升级 v' + version + ' 后旧连接不能提交或重开，未核对的修改仍可合并且保留新版独有方案', async (t) => {
   const [base] = JSON.parse(current[ideas])
   const extra = { ...base, uid: 'v2plan', temp: { name: '新版独有方案' } }
   const documents = { [ideas]: JSON.stringify([base, extra]) }
@@ -152,7 +152,7 @@ for (const version of [2, 3, 4, 5, 6]) test('升级 v' + version + ' 后旧连�
       resolve()
     }
   }), { marker, version })
-  if (version === 6) {
+  if (version >= 6) {
     const interrupted = await open(() => {
       const open = IDBFactory.prototype.open
       IDBFactory.prototype.open = function (...args) {

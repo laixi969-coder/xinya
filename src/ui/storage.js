@@ -102,17 +102,21 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function edit(next, editing, { write = true, backup, changesOnly } = {}) {
+  function edit(next, editing, { write = true, backup, changesOnly, dependency } = {}) {
     // Capture the baseline before queuing. A delete followed by a restore
     // can bring back byte-identical JSON while invalidating an open form.
     const base = snapshot, original = source, seen = generations
     return {
       key,
       prepare(raw, entry) {
-        if (damaged && !write && !editing && !backup) return { rows: next }
+        if (damaged && !write && !editing && !dependency && !backup) return { rows: next }
         if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
         const currentVersions = new Map(entry.generations)
         const sameVersion = (id) => currentVersions.get(id) === seen.get(id)
+        // An empty current study can still depend on a predecessor. Guard both
+        // generations, including removal and restoration of identical content.
+        if (dependency && !sameVersion(dependency))
+          throw Error('另一页面已更改前版研究，请保留输入，刷新后复核。')
         const staleEditor = editing && !sameVersion(editing)
         if (raw === original && !write && !backup && !staleEditor) return { rows: next }
         const mine = index(next), changed = new Set(), removed = []
@@ -133,6 +137,7 @@ function recordStore(key, parse) {
         const prior = current ? index(current) : base
         const guarded = new Set(changed), alreadySaved = new Set()
         if (editing && !changesOnly) guarded.add(editing)
+        if (dependency) guarded.add(dependency)
         const previous = current && byUid(JSON.parse(original ?? '[]'))
         const local = current && byUid(next)
         for (const id of guarded) {

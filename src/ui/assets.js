@@ -225,12 +225,13 @@ function assetRecords(t, r) {
       true,
     )
   }
-  if (t.comparison && weakMix(t.comparison))
+  const mix = t.comparison && contribution(t)
+  if (mix?.title)
     add(
       'experiment',
       'mix',
-      '组合版未优于对照',
-      compareResult(t.comparison),
+      mix.title,
+      [compareResult(t.comparison), ...mix.rows],
       t.comparison.source,
       '精简设计、对照',
       true,

@@ -18,6 +18,8 @@ const body = [
   'technology',
   'team',
   'req-core',
+  'relations',
+  'automatic',
   'req-files',
   'combine',
 ]
@@ -25,7 +27,7 @@ const body = [
   .join('\n')
 const lib = vm.runInNewContext(
   body +
-    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview, salesStatus, salesReport, saleDraft, salesGroups, scopedSales, validStart, opportunityRoutes, gateChecks, projectGroups, projectJudgement, projectBranch})',
+    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview, salesStatus, salesReport, saleDraft, salesGroups, scopedSales, validStart, opportunityRoutes, gateChecks, projectGroups, projectJudgement, projectBranch, relationState, relationSummary, contribution, specDraft, autoDemand, nextExperiment, relationFeedback})',
   {
     kit,
     document: { addEventListener() {} },
@@ -416,14 +418,16 @@ test('逐项对照区分未测、零人、无改善和有改善，整组胜出�
   const data = { counts: [12, 4, 6, 9], source: '同批轮换', without: [null, 0, 9, 10] }
   const review = (stage) =>
     Array.from(lib.layerReview(['09D', '11E', '08C', '09C'], data, stage), (x) => x.label)
-  assert.deepEqual(review('test'), ['待单测', '暂留复测', '建议剔除', '建议剔除'])
+  assert.deepEqual(review('test'), ['待单测', '暂留复测', '持平待复测', '建议剔除'])
   for (const stage of ['pause', 'cost', 'repair', 'probe']) assert.equal(review(stage)[1], '待复核')
   for (const without of [null, [], [1, 2], [1, 2, 3, -1], [1, 2, 3, '0'], [1, 2, 3, 13], [1, 2, 3, 2.2]])
     assert.equal(lib.compareResult({ ...data, without }, 4), '')
   const old = { counts: [10, 3, 6, 6], source: '旧版' }
   assert.ok(lib.compareResult(old, 2))
   assert.equal(lib.layerReview(['09D', '11E'], old, 'test')[0].label, '待单测')
-  assert.equal(lib.layerReview(['09D'], old, 'test')[0].drop, true)
+  const [tie] = lib.layerReview(['09D'], old, 'test')
+  assert.equal(tie.label, '持平待复测')
+  assert.ok(!tie.drop)
 })
 
 test('四类创新起点的每条假设均可按指定方法推演，补充条件保留且不冒充证据', () => {
@@ -797,4 +801,257 @@ test('试销退款后每单净实收不足半分时不应进位', () => {
   const [group] = lib.salesGroups(r)
   // 8999997848910000 cents = 99998865000 * 90001 + 45000, less than half a cent left.
   assert.equal(group.cost.revenue, 999988650)
+})
+
+const relation = {
+  id: 'test-relation',
+  kind: 'complement',
+  level: 'design',
+  step: 'use',
+  actor: '早餐顾客',
+  scene: '中断后恢复进食',
+  a: '挂仓',
+  b: '蓝线',
+  metric: '独立完成加料人数',
+  guard: '最后三口的口感',
+  alternative: '顾客已有提示',
+  test: '没有额外改善就优先复测简化版',
+  refs: [{ id: 'E1', side: 'for', edit: 0 }],
+}
+const observation = {
+  ...cycle,
+  kind: 'use',
+  text: '主动打开第二仓',
+  event: { actor: '早餐顾客', step: 'use', options: '可以不加料或一次用完' },
+}
+test('关系按一次选择保存，五类假设和未定项都不能制造行为或改变 G1', () => {
+  for (const kind of ['open', 'before', 'parallel', 'complement', 'substitute', 'conflict']) {
+    const r = lib.readStudy({ ...record, ev: [], relations: [{ ...relation, kind, refs: [] }] })
+    assert.equal(lib.gateChecks({}, {}, r)[1].done, false)
+    assert.deepEqual(tags(r), ['待验证', '待验证', '待验证'])
+    assert.match(lib.relationSummary(r), /待补依据/)
+  }
+  const r = lib.readStudy({ ...record, ev: [observation], relations: [relation] })
+  assert.equal(JSON.stringify(lib.readStudy(JSON.parse(JSON.stringify(r)))), JSON.stringify(r))
+  assert.match(lib.relationSummary(r), /有行为线索，待验证/)
+  assert.equal(r.ev[0].event.options, observation.event.options)
+  assert.match(lib.gateChecks({}, {}, r)[1].detail, /挂仓.*蓝线/)
+  const draft = () => lib.specDraft({ d: { mock: '演示' } }, r)
+  assert.match(draft().reference, /互补假设.*E1.*最后三口/)
+  r.ev[0].include = false
+  assert.match(lib.relationSummary(r), /有行为线索/)
+  r.ev[0].edit = 1
+  assert.match(lib.relationSummary(r), /依据已变/)
+  assert.doesNotMatch(draft().reference, /互补假设/)
+  r.ev = []
+  assert.match(lib.relationSummary(lib.readStudy(r)), /依据已变/)
+})
+test('角色阶段、口头意向、反例独立呈现，不能通过备份插入无效引用', () => {
+  const review = (item, e = observation) => lib.readStudy({ ...record, ev: [e], relations: [item] })
+  assert.match(lib.relationSummary(review(relation, { ...observation, kind: 'voice' })), /仅有线索/)
+  assert.match(lib.relationSummary(review({ ...relation, step: 'buy' })), /角色或阶段不同/)
+  const against = review({ ...relation, refs: [{ id: 'E1', edit: 0, side: 'against' }] })
+  assert.match(lib.relationSummary(against), /有反例/)
+  assert.equal(tags(against)[1], '有支持')
+  for (const delta of [
+    { kind: '__proto__' },
+    { level: 'fake' },
+    { step: 'bad' },
+    { metric: ' ' },
+    { kind: 'conflict', guard: '' },
+    { a: ' 蓝 线' },
+    { refs: null },
+    { refs: [...relation.refs, ...relation.refs] },
+    { refs: [{ ...relation.refs[0], edit: -1 }] },
+    { refs: [{ ...relation.refs[0], edit: 1 }] },
+    { refs: [{ ...relation.refs[0], id: 'E2' }] },
+    { id: 'bad"attr' },
+  ])
+    assert.throws(() => review({ ...relation, ...delta }))
+  for (const delta of [{ edit: -1 }, { event: null }, { event: { ...observation.event, step: 'fake' } }])
+    assert.throws(() => review(relation, { ...observation, ...delta }))
+  assert.throws(() => lib.readStudy({ ...record, relations: [relation, relation] }))
+})
+
+const confirmedPair = { confirmed: true, a: 0, b: 1 }
+test('单一版固定时正确反转撤除顺序，正交互仍可能没有额外收益', () => {
+  const comparison = { counts: [12, 4, 7, 10], without: [10, 6], source: '模拟' }
+  const t = { layers: ['09D', '11E'], comparison }
+  assert.equal(lib.contribution(t).pair, null)
+  comparison.pair = confirmedPair
+  const result = lib.contribution(t)
+  assert.deepEqual([result.pair.base, result.pair.a, result.pair.b, result.pair.both], [7, 6, 10, 10])
+  assert.match(result.rows.join(' '), /持平.*交互差 \+8.33 个百分点.*抵消/)
+  assert.equal(result.delta, 0)
+  comparison.pair = { confirmed: true, a: 1, b: 0 }
+  assert.equal(lib.contribution(t).pair.interaction, result.pair.interaction)
+  comparison.without[0] = 0
+  assert.equal(lib.contribution(t).pair.a, 0)
+  delete comparison.pair
+  comparison.without[0] = null
+  assert.match(lib.contribution(t).rows.join(' '), /尚未单测.*09D/)
+})
+test('相同三组人数，补测单独新增项后可改变最优方案与结余，试算不改实账', () => {
+  const { t, s, study } = pilotFixture()
+  s.budget = 120
+  const original = JSON.stringify(study)
+  t.layers = ['06C']
+  for (const [onlyB, interaction, cents, decision] of [
+    [10, 16, 800, '有条件扩大一批'],
+    [26, 0, 600, '有条件扩大一批'],
+    [32, -6, 0, '先核对组合新增成本'],
+    [40, -14, -800, '先核对组合新增成本'],
+    [48, -22, -1600, '先复测更优的简化版'],
+  ]) {
+    t.comparison = {
+      counts: [100, 8, 24, 42],
+      source: '独立四组',
+      independent: true,
+      pair: { confirmed: true, onlyB },
+      finance: { unit: 100, extra: 1000 },
+    }
+    assert.ok(lib.compareResult(t.comparison, 1))
+    const c = lib.contribution(t)
+    assert.equal(c.pair.interaction, BigInt(interaction))
+    assert.equal(c.net, cents)
+    assert.equal(lib.projectJudgement(study, t).resource, decision)
+    assert.equal(lib.gateChecks(t, {}, study)[7].done, cents > 0)
+  }
+  assert.equal(JSON.stringify(study), original)
+})
+test('两项同撤必须保持其他设计不变，缺格、未确认、越界和错误金额拒绝保存', () => {
+  const pair = { ...confirmedPair, b: 2, neither: 5 }
+  const data = { counts: [12, 4, 7, 10], without: [9, null, 8], pair, source: '恒定另一项' }
+  assert.ok(lib.compareResult(data, 3))
+  const result = lib.contribution({ layers: ['03A', '04D', '09B'], comparison: data })
+  assert.equal(result.pair.base, 5)
+  assert.equal(result.pair.interaction, -2n)
+  for (const p of [
+    null,
+    confirmedPair,
+    { ...pair, confirmed: false },
+    { ...pair, a: 2 },
+    { ...pair, a: 1 },
+    { ...pair, a: -1 },
+    { ...pair, neither: 13 },
+    { ...pair, b: '2' },
+  ])
+    assert.equal(lib.compareResult({ ...data, pair: p }, 3), '')
+  for (const finance of [{}, { unit: -1, extra: 0 }, { unit: 0.1, extra: 0 }, { unit: 100, extra: null }])
+    assert.equal(lib.compareResult({ ...data, finance }, 3), '')
+  assert.equal(
+    lib.compareResult(
+      { counts: [999999999, 0, 0, 999999999], source: '演示', finance: { unit: 99999999900, extra: 1 } },
+      1,
+    ),
+    '',
+  )
+})
+test('盈利项目遇到更优简化版，G7 与投入建议同时改判，暂留记录不绕过复测', () => {
+  const { t, s, study } = pilotFixture()
+  s.budget = 120
+  t.layers = ['09D', '11E']
+  t.moves = { '09D': '第二仓挂到杯沿', '11E': '半杯蓝线' }
+  t.comparison = { counts: [12, 4, 7, 10], source: '模拟早餐', without: [11, 6] }
+  t.retention = '暂留全部改动'
+  const check = () => lib.gateChecks(t, {}, study)
+  assert.equal(check()[4].done, true)
+  assert.equal(check()[7].done, false)
+  assert.equal(check()[7].blocked, true)
+  assert.match(check()[7].detail, /撤去 09D.*挂到杯沿.*11\/12/)
+  assert.equal(lib.projectJudgement(study, t).resource, '先复测更优的简化版')
+  t.comparison.without[0] = 10
+  assert.equal(check()[7].done, true)
+  assert.match(check()[7].detail, /持平不能证明等效/)
+  t.comparison.without[0] = null
+  assert.match(check()[7].detail, /尚未单测/)
+})
+
+test('新研究沿用同品类前版假设，不继承行为结论，修订、跨类和失效的指定关系撤回', () => {
+  const prior = { uid: 'prior', q: '酸奶', subject: 'food', rev: 4, ev: [observation], relations: [relation] }
+  const own = { uid: 'newer', q: '酸奶', subject: 'food', rev: 1, ev: [] }
+  const t = {
+    originStudy: 'prior',
+    originRev: 4,
+    layers: ['09D', '11E'],
+    moves: { '09D': '杯沿挂仓', '11E': '半杯蓝线' },
+  }
+  const d = lib.autoDemand(t, own, prior)
+  assert.equal(d.fromPrior, true)
+  assert.equal(d.state.x.id, relation.id)
+  assert.deepEqual(tags(own), ['待验证', '待验证', '待验证'])
+  for (const [one, two] of [
+    [own, { ...prior, rev: 5 }],
+    [{ ...own, subject: 'app' }, prior],
+    [{ ...own, q: '咖啡' }, prior],
+  ]) {
+    const unlinked = lib.autoDemand(t, one, two)
+    assert.equal(unlinked.state, null)
+    assert.match(unlinked.warning, /暂停引用/)
+    assert.doesNotMatch(unlinked.gap, /互补/)
+  }
+  const invalid = lib.autoDemand({ ...t, relationChoice: { uid: 'prior', id: 'removed' } }, own, prior)
+  assert.match(invalid.warning, /重新核对/)
+  assert.equal(invalid.state, null)
+})
+
+test('实际改动决定匹配对象，重名、角色不同及同分候选不做强行归因', () => {
+  const r = {
+    uid: 'topic',
+    ev: [observation],
+    relations: [relation, { ...relation, id: 'second', a: '挂仓', b: '文字' }],
+  }
+  const t = { layers: ['08C', '11E', '09D'], moves: { '08C': '防水', '11E': '半杯蓝线', '09D': '杯沿挂仓' } }
+  assert.deepEqual(Array.from(lib.autoDemand(t, r).pair), [2, 1])
+  t.moves['08C'] = '文字'
+  const tie = lib.autoDemand(t, r)
+  assert.equal(tie.state, null)
+  assert.match(tie.warning, /多条/)
+  const assigned = lib.autoDemand({ ...t, relationChoice: { id: 'second', uid: r.uid } }, r)
+  assert.deepEqual(Array.from(assigned.pair), [2, 0])
+  t.moves['08C'] = '另一个蓝线'
+  assert.equal(lib.autoDemand(t, r).pair, null)
+  assert.equal(lib.autoDemand(t, { ...r, relations: [{ ...relation, actor: '采购员' }] }).state, null)
+})
+
+test('四组已齐先给预览，确认后才将结果反馈给匹配的互补假设，换对照不误用', () => {
+  const r = { ev: [observation], relations: [relation] }
+  const comparison = { counts: [12, 4, 7, 10], without: [10, 6], source: '现场模拟' }
+  const t = { layers: ['09D', '11E'], moves: { '09D': '挂仓', '11E': '蓝线' }, comparison }
+  const d = lib.autoDemand(t, r)
+  assert.match(lib.contribution(t).rows.join(' '), /待确认.*交互差 \+8.33/)
+  assert.match(lib.relationFeedback(t, d), /先核对四组/)
+  assert.equal(comparison.pair, undefined)
+  comparison.pair = confirmedPair
+  assert.match(lib.relationFeedback(t, d), /未胜过/)
+  comparison.without[0] = 11
+  assert.match(lib.relationFeedback(t, d), /未支持正向互补/)
+  assert.match(lib.gateChecks(t, {}, r)[7].detail, /未支持正向互补/)
+  comparison.without[0] = 9
+  assert.match(lib.relationFeedback(t, d), /支持继续复测/)
+  t.layers.push('08C')
+  comparison.without.push(7)
+  comparison.pair = { ...confirmedPair, b: 2, neither: 5 }
+  assert.match(lib.relationFeedback(t, d), /另一对改动/)
+  assert.match(lib.nextExperiment(t, {}, d).method, /另一对改动/)
+})
+
+test('普通旧做法生成去向实验，关系改变推演排序，撤回关系后恢复原顺序', () => {
+  const r = {
+    title: '分仓酸奶',
+    alt: '自己带坚果',
+    ev: [{ ...observation, kind: 'old', text: '每次另带坚果' }],
+  }
+  const d = lib.autoDemand({}, r)
+  assert.equal(d.state, null)
+  const plan = lib.nextExperiment({}, {}, d)
+  assert.match(plan.hypothesis, /分仓酸奶.*自己带坚果/)
+  assert.match(plan.method, /E1.*放弃/)
+  const b = { ...lib.identify('酸奶'), focus: -1 }
+  const candidates = (x) => lib.candidatePairs(b, '07D', 0, { stage: 'test', relation: x })
+  const initial = candidates()
+  const id = initial.at(-1)[1].ids[1]
+  const ordered = candidates({ ...relation, a: id + ' 挂仓' })
+  assert.equal(ordered[0][0].ids[1], id)
+  assert.deepEqual(candidates(), initial)
 })

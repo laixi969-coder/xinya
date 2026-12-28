@@ -7,8 +7,11 @@ function priorStudy(t) {
   return rBank.find((r) => r.uid === t?.originStudy)
 }
 function priorReference(q) {
-  const r = linkName(temp) || priorStudy(temp)
-  return r && norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
+  const own = linkName(temp)
+  const prior = priorStudy(temp)
+  const r = own && (own.ev.length || own.relations?.length || own.batches?.length || !prior) ? own : prior
+  if (!r || (r === prior && temp.originRev !== r.rev) || (r.subject && r.subject !== brief.t)) return {}
+  return norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
 }
 function inResearch() {
   return view === 'lab' && !!study && study.uid === temp.review && !!$('rDoc') && !$('req').hidden

@@ -42,7 +42,7 @@ function investmentLimit(t, r) {
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
   const comparison = mixLimit(t)
-  if (comparison) return ['design', t.comparison ? '先精简组合设计' : '先补组合对照', comparison]
+  if (comparison) return ['design', comparison.title, comparison.detail]
   const trial = trialLimit(t)
   if (trial) return ['gates', '先复核实验结果', trial.detail]
   return null
@@ -55,9 +55,10 @@ function trialLimit(t) {
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
 function mixLimit(t) {
-  if (!t.layers) return ''
-  if (!t.comparison) return '请按相同标准对照旧做法、单一版和组合版，再评估扩大投入。'
-  return weakMix(t.comparison) ? compareResult(t.comparison) : ''
+  if (!t.layers) return null
+  if (!t.comparison) return { title: '先补组合对照', detail: '请按相同标准对照旧做法、单一版和组合版，再评估扩大投入。' }
+  const result = contribution(t)
+  return result.title ? result : null
 }
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
@@ -144,6 +145,10 @@ function gateChecks(t, m, study) {
         j.items[1].tag === '有反证',
       )
     : business
+  if (t.commercial && !j.noncommercial) {
+    // The forecast explains what to check. Only the separate ledger can satisfy G4.
+    commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' + routeExperiment(t.commercial).threshold
+  }
   const launch = j.noncommercial
     ? test(
         'research',
@@ -165,9 +170,10 @@ function gateChecks(t, m, study) {
           : sales.detail,
         sales.blocked,
       )
+  const linked = autoDemand(t, r)
   const rows = [
     opportunity,
-    test('research', demand.tag === '有支持', demand.tag, demand.tag, demand.why, demand.tag === '有反证'),
+    test('research', demand.tag === '有支持', demand.tag, demand.tag, demand.why + (linked.states.length || linked.warning || linked.old ? ' ' + demandReading(linked) : ''), demand.tag === '有反证'),
     row('spec', specStatus(t)),
     test(
       'sample',
@@ -224,15 +230,16 @@ function gateChecks(t, m, study) {
   const ready = !missing && !comparison && !trial
   const review = missing
     ? missing.label + ' · ' + missing.detail
-    : comparison || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
   rows.push(
     test(
       missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
       ready,
       '可提交扩张评审',
       '仍需复核',
-      review,
-      missing?.blocked || weakMix(t.comparison) || trial?.blocked,
+      [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
+        missing && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
+      missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
     ),
   )
   checkTasks(7)
@@ -286,8 +293,9 @@ function dashboardEntry(z, today) {
       [...pending, ...tasks].some((c) => c.deadline < today))
   const issue = Object.values(checks).find((x) => x.blocked || x.stale)
   const failed = cards.find((c) => c.result?.outcome === '未达标')
-  const risk = issue || weakMix(t.comparison) || failed
-  const warning = issue?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
+  const mix = t.comparison && mixLimit(t)
+  const risk = issue || mix || failed
+  const warning = issue?.detail || mix?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
   const subject = s.name || m.name
   const search = norm(
     [

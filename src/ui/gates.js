@@ -196,6 +196,7 @@ function gatesPanel(t, m, r) {
     current = checks[s.stage]
   const { cards = [], history = [] } = t.gates || {}
   const { risk, warning } = gateSnapshot(checks, s.stage, cards)
+  const automatic = !paused && suggestedExperiment(t,m,r)
   const stageLinks = checks
     .map(
       (c, i) => `<li><button type="button" data-rd="${safe(c.target)}"
@@ -239,6 +240,10 @@ function gatesPanel(t, m, r) {
     <div class="rdSection" id="gateExperiments"><div class="rdHead"><div><h4>实验卡 · ${cards.length}</h4>
       <p>先约定指标和通过条件，再分开记录实测与来源。</p></div>
       ${!paused ? gateButton('plan', '＋ 制定实验') : ''}</div>
+      ${automatic ? `<div class="relationGuide"><b>自动关联 · ${gateStage(automatic.stage)} · 草稿</b>
+        <p>${safe(automatic.hypothesis)}</p><p>${safe(automatic.method)}</p>
+        <p>观察　${safe(automatic.metric)}</p>
+        ${gateButton('autoPlan', '采用实验草稿', 'outlined')}</div>` : ''}
       ${cards.length ? '<div class="rdList">' + cardList + '</div>' : ''}</div>
     <div class="rdSection"><h4>决策历史 · ${history.length}</h4>
       ${log || '<p class="rdNote">记录第一项决策时，会同时留下当时的依据与风险。</p>'}</div>`
@@ -358,7 +363,7 @@ function gateDecisionForm(op, g, s, m, r) {
   form.onchange = preview
   preview()
 }
-function gatePlanForm(g, stage) {
+function gatePlanForm(g, stage, draft = {}) {
   gateForm(
     '制定实验',
     `
@@ -369,11 +374,11 @@ function gatePlanForm(g, stage) {
       gateNames.map((_, i) => gateStage(i)),
       stage,
     )}
-    ${gateArea('hypothesis', '要验证的假设', '谁会在什么情境下改变原来的做法？')}
-    ${gateArea('method', '测试方法', '招募范围、对照版本与条件')}
+    ${gateArea('hypothesis', '要验证的假设', '谁会在什么情境下改变原来的做法？', draft.hypothesis)}
+    ${gateArea('method', '测试方法', '招募范围、对照版本与条件', draft.method)}
     <div class="fields">
-    ${gateArea('metric', '观察指标', '定义分母、单位和观察周期')}
-    ${gateArea('threshold', '通过条件', '什么结果支持继续，什么结果应停止？')}</div>
+    ${gateArea('metric', '观察指标', '定义分母、单位和观察周期', draft.metric)}
+    ${gateArea('threshold', '通过条件', '什么结果支持继续，什么结果应停止？', draft.threshold)}</div>
     ${gateAssignment(g)}`,
     '保存实验计划',
     (v) => ({ ...g, cards: [...g.cards, { ...v, stage: Number(v.stage), date: dayR() }] }),
@@ -416,8 +421,23 @@ if (typeof document !== 'undefined')
     }
     const paused = gatePaused(s.decision)
     if (op === 'project') return gateProjectForm(g)
-    if (paused && op !== 'resume') return
+    if (paused && op !== 'resume') return toast('请先恢复项目再制定实验')
     if (op === 'result') return gateResultForm(g, Number(b.dataset.index))
+    if (op === 'autoPlan' || (op === 'contribution' && temp.comparison)) {
+      const draft = op === 'autoPlan' ? suggestedExperiment(temp,m,r) : nextExperiment(temp,m,autoDemand(temp,r))
+      if (!draft) return
+      switchDevelopment('gates')
+      return gatePlanForm(g, draft.stage, draft)
+    }
+    if (op === 'relation') {
+      const x = r?.relations?.find(x => x.id === b.dataset.index)
+      if (!x) return
+      const row = relationState(r, x)
+      if (row.stale) return toast('先核对引用再制定实验')
+      const draft = relationExperiment(row)
+      switchDevelopment('gates')
+      return gatePlanForm(g, draft.stage, draft)
+    }
     if (op === 'plan') return gatePlanForm(g, s.stage)
     if (op === 'decide' || (op === 'resume' && paused) || (op === 'back' && s.stage > 0))
       gateDecisionForm(op, g, s, m, r)

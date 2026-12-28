@@ -129,6 +129,9 @@ function changePreview({ key, title, saved, row, historic, retained }) {
   if (!saved) return '新增' + safe(title)
   const labels = key === plansKey ? new Map(edits) : new Map(Object.entries(reqFields))
   labels.set('ev', '研究材料')
+  labels.set('relations', '需求关系')
+  labels.set('comparison', '组合贡献验证')
+  labels.set('commercial', '商业方案与经营假设')
   labels.set('review', '关联研究')
   const fields = []
   function compare(a, b) {

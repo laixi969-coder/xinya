@@ -87,8 +87,11 @@ const sampleStages = [
     reference: '需求依据与反证',
   }
 
-function specDraft(m, r) {
+function specDraft(m, r, t = {}) {
   const j = r && judge({ ...r, batches: [] })
+  const d = autoDemand(t, r)
+  const hypotheses = d.usable
+  const test = nextExperiment(t, m, d)
   const reference = [j?.support, j?.against]
     .filter(Boolean)
     .map((e) => [e.id, reqTypes[e.kind], e.via, e.when].filter(Boolean).join(' · '))
@@ -104,8 +107,17 @@ function specDraft(m, r) {
     delivery: m.d.mock,
     owner: '',
     deadline: r?.deadline || '',
-    reference,
-    items: [{ promise: r?.task || m.goal, metric: m.metric, target: '', method: m.trial }],
+    reference: [
+      reference,
+      hypotheses.length && (d.fromPrior ? '前版参考 · 需重新验证' : '需求假设 · 保存时记录，验收前请复核'),
+      ...hypotheses.map(s => [s.x.inferred && '从证据推测', s.title, s.status, s.refs, s.x.metric, s.x.guard].filter(Boolean).join(' · ')),
+    ].filter(Boolean).join('\n').slice(0,4000),
+    items: [{
+      promise: r?.task || m.goal,
+      metric: d.metric ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
+      target: '',
+      method: test ? [m.trial, '关联验证　' + test.method, test.threshold].filter(Boolean).join(' ').slice(0,4000) : m.trial,
+    }],
     bom: [],
   }
 }
@@ -331,7 +343,7 @@ function specButton(op, label, cls = 'outlined', id = '') {
   return `<button type="button" data-spec="${op}" data-sid="${safe(id)}" class="${cls}">${label}</button>`
 }
 function specPanel(t, m, r) {
-  const s = t.spec || specDraft(m, r)
+  const s = t.spec || specDraft(m, r, t)
   return `<div class="rdHead"><div><h3>产品定义 · 研发任务书${t.spec ? ' V' + s.revision : '草稿'}</h3>
     <p>${safe(s.title)} · ${safe(s.user)}，${safe(s.scene)}</p></div>
     <div class="rdActions">${specButton('edit', t.spec ? '编辑任务书' : '制定验收标准', 'primary')}
@@ -445,7 +457,7 @@ function technicalSheet(s, route, saved) {
 }
 function editSpecForm(route) {
   const profile = deliveryProfile(brief)
-  const current = temp.spec || specDraft(model(brief, choice, temp), linkName(temp))
+  const current = temp.spec || specDraft(model(brief, choice, temp), linkName(temp), temp)
   const s = route ? technicalSheet(current, route, !!temp.spec) : current
   if (!s) return toast('合并后会超出任务书容量。请先精简设计范围、约束或验收项。')
   modal(

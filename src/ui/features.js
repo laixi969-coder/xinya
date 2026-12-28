@@ -143,9 +143,11 @@ document.addEventListener('click', async (e) => {
     temp = {
       ...(temp.layers
         ? {
+            ...(temp.alternative && { alternative: true }),
             layers: temp.layers,
             moves: ideaResult.moves || temp.moves,
             gap: temp.gap,
+            ...(temp.gapEdited && { gapEdited: true }),
             base: temp.base,
             screening: currentNeed().label,
           }

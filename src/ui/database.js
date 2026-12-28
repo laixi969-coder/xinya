@@ -52,7 +52,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 7)
+    const open = indexedDB.open('xinya', 8)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -62,7 +62,7 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // v6 can detach a newly linked plan through an old removal prompt.
+      // Earlier readers drop relation fields and ignore stronger controls.
       // Retire those writers without rewriting any data or pending reviews.
       if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()

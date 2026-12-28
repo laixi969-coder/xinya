@@ -13,7 +13,7 @@ OUT = ROOT / "dist"
 PAGE = "新芽 xinya.html"
 LAUNCHER = "启动新芽.command"
 STYLES = [
-    "app", "lab", "req", "studio", "layout", "explore", "development", "spec",
+    "app", "lab", "req", "studio", "layout", "explore", "commercial", "development", "spec",
     "sales", "landscape", "supply", "gates", "project", "technology", "team", "assets", "exchange", "art-reference",
 ]
 SCRIPTS = [
@@ -22,6 +22,9 @@ SCRIPTS = [
     "notes",
     "experiment",
     "combine",
+    "economics",
+    "routes",
+    "commercial",
     "opportunity",
     "spec",
     "category",
@@ -38,6 +41,8 @@ SCRIPTS = [
     "lab",
     "analog",
     "req-core",
+    "relations",
+    "automatic",
     "req-files",
     "req-input",
     "req-view",

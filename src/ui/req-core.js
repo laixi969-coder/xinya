@@ -123,9 +123,13 @@ function economics(f = {}) {
     covered: surplus > 0 && spend !== null && qty > 0 && cap !== null && cap >= qty && !conflict,
   }
 }
+const instructionInText = text => /忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(text)
+function observedEvidence(e) {
+  return e.text?.trim() && e.via?.trim() && e.kind !== 'note' && e.kind !== 'market' && !instructionInText(e.text)
+}
 function evidenceFlags(t) {
   return [
-    /忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(t) &&
+    instructionInText(t) &&
       '含指令性文字，只按材料处理',
     /点赞|意向|注册|问卷|想要|好评|种草|愿意买|感兴趣/.test(t) && '意向、曝光和注册无法替代交易',
     /退[款货]|取消|投诉|流失|弃用|差评/.test(t) && '核对退款、取消及实际交付分母',
@@ -141,14 +145,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     cost = economics(r.cost),
-    valid = all.filter(
-      (e) =>
-        e.text?.trim() &&
-        e.via?.trim() &&
-        e.kind !== 'note' &&
-        e.kind !== 'market' &&
-        !/忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(e.text),
-    ),
+    valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
     sales = salesEvidence(r),
     prior = match('old'),

@@ -168,7 +168,7 @@ async function applyFile() {
   renderR()
   toast('新增 ' + count + ' 条线索，重复片段已跳过')
 }
-function reportText(r, t = salesPlan(r)) {
+function reportText(r, t = salesPlan(r), includeMix = true) {
   if (!r) return ''
   const j = projectJudgement(r, t),
     c = j.cost,
@@ -199,6 +199,7 @@ function reportText(r, t = salesPlan(r)) {
         ' ' +
         unique([...x.plus, ...x.minus].map((e) => e.id)).join(' '),
     ),
+    ...(includeMix && t?.comparison ? ['## 组合贡献验证', ...contribution(t).rows, '对照来源　' + t.comparison.source] : []),
     '## 依据与缺口',
     '最强线索　' +
       (j.support
@@ -228,6 +229,9 @@ function reportText(r, t = salesPlan(r)) {
     ...marketSignals(r).map(
       ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
     ),
+    ...inferredRelations(r).map(x => ['## 需求关系 · 从证据推测，待验证', ...relationLines(relationState(r,x))].join('\n')),
+    ...(r.relations?.length ? ['## 需求关系 · 团队假设',
+      ...relationStates(r).map(s => relationLines(s).join('\n'))] : []),
     '## 最小实验',
     j.who + '　' + j.what,
     '指标　' + j.measure,
@@ -251,7 +255,7 @@ function reportText(r, t = salesPlan(r)) {
       : []),
     '## 证据原文及范围',
     ...r.ev.map((e) =>
-      [e.id + ' · ' + reqTypes[e.kind] + ' · ' + biases[e.bias], e.text, e.via, e.when, e.limit, e.url]
+      [e.id + ' · ' + reqTypes[e.kind] + ' · ' + biases[e.bias], e.text, e.event && decisionLine(e), e.via, e.when, e.limit, e.url]
         .filter(Boolean)
         .join('　'),
     ),
@@ -314,7 +318,7 @@ function historyR(fileRows) {
   const records = historySnapshot || rBank
   modal(
     '历史依据 · 打开对应方案',
-    '<div class="rform"><small>研究备份（JSON）仅含验证材料、成本及试销记录，不含品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。导入文件会直接补回缺失的研究，包括已删除的研究。</small><div class="tools2">' +
+    '<div class="rform"><small>研究备份（JSON）含验证材料、需求关系、成本及试销记录，不含组合对照、品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。导入文件会直接补回缺失的研究，包括已删除的研究。</small><div class="tools2">' +
       rbutton('backup', '下载研究备份', 'outlined') +
       rbutton('restore', '导入备份', 'outlined') +
       '<button type="button" class="outlined" id="backupRetry" hidden>重试导入，跳过期间删除的研究</button>' +
@@ -524,8 +528,11 @@ function readStudy(raw) {
       throw Error()
     ids.add(e.id)
     r.cursor = Math.max(r.cursor, Number(e.id.slice(1)) + 1)
+    if (e.edit !== undefined && (!Number.isSafeInteger(e.edit) || e.edit < 1)) throw Error()
     return {
       id: e.id,
+      ...(e.edit && { edit: e.edit }),
+      ...(e.event !== undefined && { event: readDecisionEvent(e.event) }),
       text: clean(e.text, 1800),
       via: clean(e.via, 1800),
       limit: clean(e.limit, 1800),
@@ -538,6 +545,14 @@ function readStudy(raw) {
   })
   if (Number.isSafeInteger(raw.cursor) && raw.cursor <= maxEvidenceId + 1)
     r.cursor = Math.max(r.cursor, raw.cursor)
+  if (raw.relations !== undefined) {
+    r.relations = readRelations(raw.relations)
+    // Neither a future id nor a future edit may resurrect an invalid citation.
+    const edits = new Map(r.ev.map(e => [e.id, e.edit || 0]))
+    for (const x of r.relations)
+      for (const ref of x.refs)
+        if (Number(ref.id.slice(1)) >= r.cursor || (edits.has(ref.id) && ref.edit > edits.get(ref.id))) throw Error()
+  }
   r.rev = Number.isSafeInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0
   // Only restore an analysis over exactly the same evidence set and revision.
   for (const key of ['marketAI', 'ai']) {

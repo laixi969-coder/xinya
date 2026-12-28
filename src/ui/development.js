@@ -58,7 +58,8 @@ function developmentState(t, m) {
     )
       return limit
     if (!research.done) return ['research', '先核实用户付出的代价', j.what]
-    if (weakMix(t.comparison)) return ['design', '先精简组合设计', compareResult(t.comparison)]
+    const mix = t.comparison && mixLimit(t)
+    if (mix) return ['design', mix.title, mix.detail]
     if (!spec.done) return ['spec', '把承诺写成验收标准', spec.detail]
     if (!sample.done)
       return [
@@ -154,6 +155,8 @@ function renderDevelopment(m) {
     },
     review: () => `<div class="rdHead"><div><h3>${safe(title)}</h3><p>${safe(reason)}</p></div>
       ${rdButton(target, '去' + names[target] + ' →', 'primary')}</div>
+      ${temp.comparison ? contributionPanel(temp) : ''}
+      ${linkedDemandPanel(temp, r)}
       <div class="rdList">${Object.entries(checks)
         .map(
           ([key, x]) =>

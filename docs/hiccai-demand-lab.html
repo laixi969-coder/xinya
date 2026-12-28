@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新芽研究手记 · 哪个改动值得留？</title>
+<style>
+:root{--ink:#172139;--blue:#2351ce;--light:#e9efff;--soft:#57647c;--rule:#ccd5e2;--pale:#eef1f6;--rust:#a44020;--song:"Songti SC","STSong","Noto Serif CJK SC",SimSun,serif;color:var(--ink);background:#fcfcfa;font:16px/1.72 "PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}
+body{max-width:1216px;margin:auto;padding:0 clamp(18px,5vw,64px) 32px}
+header,nav,.controls,.line,footer,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{height:82px;border-bottom:2px solid var(--ink)}
+.brand{font-size:21px;font-weight:700;letter-spacing:-.04em}
+.brand span{font:600 14px/1.2 "PingFang SC",sans-serif;letter-spacing:.08em;border-left:1px solid var(--rule);padding-left:14px}
+small,footer,figcaption,.note{color:var(--soft);font-size:14px}
+button,input,summary{accent-color:var(--blue);cursor:pointer;touch-action:manipulation;font:inherit;color:inherit}
+button{background:none;border:0;padding:0;min-height:44px}
+:focus-visible{outline:3px solid #d07a4d;outline-offset:4px}
+button:hover,summary:hover,a{color:var(--blue)}
+nav{justify-content:flex-start;gap:clamp(24px,4vw,56px);border-bottom:1px solid var(--rule);color:var(--soft)}
+nav button{padding:14px 0 12px;border-bottom:3px solid transparent;margin-bottom:-1px;font-weight:550}
+nav button[aria-pressed=true]{color:var(--blue);border-color:currentColor}
+nav b{font-family:Georgia,serif;font-weight:400;margin-right:8px}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:var(--song);font-weight:900;line-height:1.32;text-wrap:balance}
+h1{font-size:clamp(31px,4vw,54px);margin:clamp(26px,4vw,48px) 0 12px;letter-spacing:-.04em}
+.intro{font-size:clamp(15px,1.45vw,18px);max-width:960px;color:#414f66}
+.spread{display:grid;gap:26px;margin:32px 0 24px}
+figure{min-width:0}
+.line{font-size:14px;font-weight:600;border-bottom:1px solid var(--rule);padding-bottom:10px}
+.line span:last-child{font-weight:400;color:var(--soft)}
+#plot{display:grid;gap:16px;margin:22px 0}
+.row{display:grid;align-items:center;grid-template-columns:124px 1fr 54px;gap:14px;font-size:15px}
+.row strong{text-align:right;font:600 19px/1.3 "Avenir Next","PingFang SC",sans-serif}
+.row.active,.line output{color:var(--blue);font-weight:650}
+.track{display:flex;height:20px;gap:3px}
+.track i{flex:1;background:#e4e9f0}
+.track .hit,.bar i{background:var(--ink)}
+.active .hit,.active .bar i{background:var(--blue)}
+.bar{display:block;background:#e4e9f0}
+.bar i{height:100%;display:block;transform-origin:left;transform:scaleX(var(--value))}
+figcaption{margin-bottom:22px}
+.field{background:var(--pale);padding:16px 20px}
+.field .line{border:0;padding:0;font-size:15px}
+input{display:block;width:100%;margin:3px 0;height:34px}
+.controls{justify-content:flex-start;flex-wrap:wrap;gap:6px 20px}
+.controls button{color:var(--blue);font-size:14px;min-height:36px;text-decoration:underline;text-decoration-color:#a3b6ee;text-underline-offset:4px}
+.controls button[aria-pressed=true]{color:var(--ink);font-weight:700;text-decoration:none}
+aside{border-top:3px solid var(--blue);padding-top:14px}
+.kicker{font-size:14px;font-weight:650;color:var(--blue);letter-spacing:.11em}
+h2{font-size:clamp(25px,2.5vw,32px);margin:12px 0}
+#reason{margin-bottom:22px}
+dl{margin:0 0 18px}
+dl div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:10px 0;border-top:1px solid var(--rule)}
+dt{font-size:14px}
+dd{margin:0;text-align:right;font-weight:650;color:var(--blue)}
+dd.loss{color:var(--rust)}
+details,footer{border-top:1px solid var(--rule);padding-top:14px}
+summary{font-size:15px;font-weight:600}
+details p{font-size:15px;margin:12px 0 6px;max-width:90ch}
+footer{margin-top:24px;font-size:13px;flex-wrap:wrap}
+footer button{min-height:32px;text-decoration:underline;text-underline-offset:4px}
+@media(min-width:870px){.spread{grid-template-columns:1.44fr 1fr;gap:clamp(40px,6vw,90px)}}
+@media(max-width:620px){
+ header{height:62px}.brand{font-size:18px;gap:7px}.brand span{display:none}small{font-size:12px}
+ nav{justify-content:space-between;gap:6px;font-size:14px}nav b{margin-right:4px}
+ .row{grid-template-columns:100px 1fr 44px;gap:8px;font-size:13px}.row strong{font-size:16px}.track{gap:2px;height:17px}
+ .spread{margin-top:22px}#plot{gap:11px;margin:16px 0}.line,.note,figcaption{font-size:13px}
+ .field{padding:12px 14px}.field .line,.controls button{font-size:14px}.controls{gap:6px 15px}
+}
+@media(max-width:360px){nav b{display:none}.row{grid-template-columns:94px 1fr 42px}}
+@media print{body{padding:0}button,nav,.controls,input{display:none}.spread{grid-template-columns:1.3fr 1fr}*{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><svg aria-hidden="true" viewBox="0 0 42 42" width="30" height="30"><path d="M0 0h12v12H0zm15 0h12v12H15zM0 15h12v12H0zm30 0h12v12H30zM15 30h12v12H15zm15 0h12v12H30z" fill="currentColor"/><path fill="#2351ce" d="M15 15h12v12H15zm15-15h12v12H30zM0 30h12v12H0z"/></svg>新芽 xinya<span>需求研究手记</span></div>
+  <small>模拟数据 · 离线演示</small>
+</header>
+<nav aria-label="选择案例">
+  <button data-case="0"><b>01</b>组合取舍</button>
+  <button data-case="1"><b>02</b>单项对照</button>
+  <button data-case="2"><b>03</b>复购机会</button>
+</nav>
+<main>
+  <h1 id="title"></h1>
+  <p class="intro" id="intro"></p>
+  <div class="spread">
+    <figure>
+      <div class="line"><span id="measure"></span><span id="cohort"></span></div>
+      <div id="plot"></div>
+      <figcaption id="caption"></figcaption>
+      <div class="field">
+        <label class="line" for="slider"><span id="change"></span><output id="value" for="slider"></output></label>
+        <input type="range" id="slider" step="1">
+        <div class="controls" id="presets"></div>
+      </div>
+    </figure>
+    <aside aria-live="polite" aria-atomic="true">
+      <p class="kicker">下一步建议</p>
+      <h2 id="action"></h2>
+      <p id="reason"></p>
+      <dl id="metrics"></dl>
+      <p class="note" id="caution"></p>
+    </aside>
+  </div>
+  <details><summary id="more"></summary><p id="formula"></p><p id="limits"></p></details>
+</main>
+<footer>
+  <span>基于新芽 da99f2b 与 <a href="https://github.com/laixi969-coder/hiccai-demand/tree/6b23d7992af876dc54159134324f4accfea1ee17">hiccai-demand</a> 的研究演示，操作不会写入项目。</span>
+  <button id="reset">复原本例</button>
+</footer>
+<noscript>请在启用 JavaScript 的浏览器中打开本地文件。</noscript>
+<script>
+'use strict'
+const $ = id => document.getElementById(id)
+const signed = n => (n>0?'+':'') + Number(n.toFixed(2))
+const pp = (n,d=100) => signed(100*n/d) + ' 个百分点'
+const examples = [
+  {
+    title:'酸奶杯赢了，挂仓值得留吗？',
+    intro:'酸奶杯已有两格脆料和文字提示。为了让顾客中断后记得加料，团队把第二仓挂到杯沿（A），再加一条半杯蓝线（B）。',
+    measure:'无需提醒就能完成加料',cohort:'同组轮换 · 每次 12 人',
+    caption:'每格代表 1 人次。这里只测自主加料，最后三口是否更脆还需盲评。',
+    change:'撤去挂仓，只留蓝线', min:0, max:12, start:10, presets:[[10,'与完整版持平'],[11,'反超完整版'],[8,'低于完整版']],
+    more:'为什么交互差为正，仍可能该去掉挂仓？',
+    limits:'模拟数字改编自新芽酸奶测试。四种设计都保留单一版的原提示。轮换可能带来学习或顺序影响，汇总人数也看不出谁改变了行为。应另换一组或平衡体验顺序，记录每人的结果。',
+    evaluate(b){
+      const delta=10-Math.max(7,6,b), contrast=10-6-b+7
+      return {
+        rows:[['旧做法',4],['单一版',7],['只加挂仓 A',6],['只加蓝线 B',b,true],['挂仓与蓝线',10]],
+        action:b===10?'先复测只新增蓝线的版本。':b>10?'优先复测去掉挂仓的版本。':'保留完整版做下一轮对照。',
+        reason:b>=10?'完整版有 10 人达标，撤去挂仓后'+(b===10?'仍为 10 人。':'有 '+b+' 人达标。')+'先核对挂仓能否减少洒漏，再决定是否承担额外装配成本。':'完整版比最好的简化版本多 '+delta+' 人达标。先复测这个差距，同时记录挂仓装配时间和洒漏次数。',
+        stats:[['无蓝线时加挂仓','-1 人',-1],['有蓝线时加挂仓',signed(10-b)+' 人',10-b],['交互差',pp(contrast,12)]],
+        caution:'新芽当前会提示'+(b>=10?'剔除挂仓。若其他评审条件已满足，逐项撤去的结果仍未参与扩量判断。':'整体有改善。能否增加投入还要核对成本、交付和其他评审条件。'),
+        formula:'没有蓝线时，加挂仓让达标人数从 7 变为 6，少 1 人。有蓝线时，从 '+b+' 变为 10，变化为 '+signed(10-b)+' 人。两次变化之差除以 12，得到 '+pp(contrast,12)+'。从有损变为持平也会得到正值。'
+      }
+    }
+  },
+  {
+    title:'零食超市，两项改造都要做吗？',
+    intro:'把快选与慢逛分成两条动线（A），再按购物场景分区（B）。假设可以分别实施，价格、曝光和库存一致。新芽原有三组人数固定，试着补上只做分区的一组。',
+    measure:'按清单买齐并完成付款',cohort:'独立分组 · 每组 100 人',
+    caption:'蓝色一行是额外对照。每次只改变这一组的模拟结果，观察建议如何变化。',
+    change:'只做分区的达标人数',min:0,max:100,start:10,presets:[[10,'10 人'],[26,'26 人'],[40,'40 人'],[48,'48 人']],
+    more:'如何区分组合增益、交互差与新增结余？',
+    limits:'数字取自四组脚本示例及自拟变体。这里假定每笔订单贡献相同，两个单改版成本相同。真实门店还需核对毛利、实施成本、客流结构和自家商品之间的转移。按门店分配时需考虑店内相关性。',
+    evaluate(b){
+      const delta=42-Math.max(24,b), net=delta-10, best=b===24?'两种单改版':b>24?'分区版':'双动线版'
+      return {
+        rows:[['原布局',8],['只做双动线 A',24],['只做分区 B',b,true],['两项都做',42]],
+        action:net>0?'优先复测两项一起做。':net===0?'刚好抵掉投入，先复测分区。':'先复测'+best+'。',
+        reason:'单改中'+best+(b===24?'并列。':'领先。')+'假设每笔贡献 1 元，组合每百人比单改多花 10 元。'+(net>0?'扣掉这笔钱，组合仍多 '+net+' 元。':net===0?'多赚的贡献刚好抵掉新增成本。':'按这组数字，组合少留 '+(-net)+' 元。'),
+        stats:[['组合比最佳单改版',pp(delta),delta],['交互差',pp(42-24-b+8)],['每百人新增结余',signed(net)+' 元',net]],
+        caution:'三组数据始终是 8、24、42。只看这三组，无法判断分区单独实施的效果。若两项不能拆开，保留未知。',
+        formula:'有双动线时加分区，选择率提高 18 个百分点。原布局加分区，变化为 '+pp(b-8)+'。前者减去后者得到交互差。投入决策另算，组合比最佳单改版多出的订单贡献减去额外投入，得到 '+signed(net)+' 元。'
+      }
+    }
+  },
+  {
+    title:'复购都是 20%，先补货还是改产品？',
+    intro:'100 位首购未退的顾客都到了补货期。假设全员回访成功，都有再次需要，其中 20 人复购。试着改变再次需要时能买到的人数。',
+    measure:'到期首购者的实际选择',cohort:'同一批 100 人',
+    caption:'后三行互斥，合计 100 人。这里只让缺货影响购买机会，真实回访需另列失访和未再需要。',
+    change:'再次需要时能买到', min:20,max:100,start:25,presets:[[25,'25 人有货'],[80,'80 人有货'],[100,'全部有货']],
+    more:'为什么要同时保留两个分母？',
+    limits:'只用有机会者作分母会漏掉缺货损失。评估不同版本对总体复购的影响时，还要回到最初分配的全部人群。低频耐用品应按实际更换周期观察。',
+    evaluate(n){
+      const stock=100-n, other=n-20
+      return {
+        rows:[['有机会购买',n,true],['再次购买',20],['有货但没买',other],['缺货',stock]],
+        action:stock>other?'先核对断货时段和补货。':stock===other?'分别核查缺货和改选。':'先回访有货却没买的人。',
+        reason:stock>other?'有 '+stock+' 人再次需要时买不到。优先查缺货记录，再观察恢复供应后的选择。':'有 '+other+' 人能买到却没有再买。先查实际改选了什么、价格和使用经历，保留延后购买的可能。',
+        stats:[['全部到期者复购','20 / 100 = 20%'],['有机会者复购','20 / '+n+(20000%n===0?' = ':' ≈ ')+Number((2000/n).toFixed(1))+'%']],
+        caution:'这是按人数安排排查顺序的演示。不同问题的挽回成本和可恢复销量未知，不能据此断言改产品或补货的收益。',
+        formula:'总体比例保留了渠道损失。有机会者比例描述在明确再次需要、能够购买且结果可核对的人中，多少人回来。缺货的 '+stock+' 人即使有货也未必会购买。'
+      }
+    }
+  }
+]
+let selected = 0
+function render(){
+  const e=examples[selected], n=Number($('slider').value), state=e.evaluate(n)
+  $('value').textContent=n+' 人'
+  $('slider').setAttribute('aria-valuetext',n+' 人')
+  $('presets').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',Number(b.value)===n))
+  for(const key of ['action','reason','formula','caution']) $(key).textContent=state[key]
+  $('plot').innerHTML=state.rows.map(([name,value,active])=>{
+    const bar=selected===0?Array.from({length:12},(_,i)=>'<i class="'+(i<value?'hit':'')+'"></i>').join(''):'<i style="--value:'+value/e.max+'"></i>'
+    return '<div class="row'+(active?' active':'')+'"><span>'+name+'</span><div aria-hidden="true" class="track'+(selected===0?'':' bar')+'">'+bar+'</div><strong>'+value+' 人</strong></div>'
+  }).join('')
+  $('metrics').innerHTML=state.stats.map(([label,value,change])=>'<div><dt>'+label+'</dt><dd class="'+(change<0?'loss':'')+'">'+value+'</dd></div>').join('')
+}
+function show(index){
+  selected=index
+  const e=examples[index]
+  document.querySelectorAll('[data-case]').forEach(b=>b.setAttribute('aria-pressed',Number(b.dataset.case)===index))
+  document.querySelector('details').open=false
+  for(const key of ['title','intro','measure','cohort','caption','change','more','limits']) $(key).textContent=e[key]
+  Object.assign($('slider'),{min:e.min,max:e.max,value:e.start})
+  $('presets').replaceChildren(...e.presets.map(([n,label])=>{
+    const b=document.createElement('button')
+    b.value=n
+    b.textContent=label
+    b.onclick=()=>{$('slider').value=n;render()}
+    return b
+  }))
+  render()
+}
+document.querySelectorAll('[data-case]').forEach(b=>b.onclick=()=>show(Number(b.dataset.case)))
+$('slider').oninput=render
+$('reset').onclick=()=>show(selected)
+show(0)
+</script>
+</body>
+</html>

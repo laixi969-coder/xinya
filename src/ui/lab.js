@@ -83,12 +83,19 @@ function readPlan(z) {
         !validSet([z.choice, ...z.temp.layers]) ||
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
     (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
+    (z.temp.gapEdited !== undefined && z.temp.gapEdited !== true) ||
+    (z.temp.relationChoice !== undefined &&
+      (!z.temp.layers || typeof z.temp.relationChoice?.uid !== 'string' ||
+        !/^[\w-]+$/.test(z.temp.relationChoice.uid) || typeof z.temp.relationChoice.id !== 'string' ||
+        !/^[\w-]{5,64}$/.test(z.temp.relationChoice.id))) ||
     (z.temp.moves != null &&
       (!z.temp.layers ||
         typeof z.temp.moves !== 'object' ||
         !z.temp.layers.every((id) => typeof z.temp.moves[id] === 'string' && z.temp.moves[id].trim()))) ||
     (z.temp.comparison != null &&
       (!z.temp.layers || !compareResult(z.temp.comparison, z.temp.layers.length))) ||
+    !validAlternative(z.temp) ||
+    (z.temp.commercial !== undefined && !validCommercial(z.temp, z.choice)) ||
     (z.temp.retention != null && (!z.temp.comparison || typeof z.temp.retention !== 'string')) ||
     (z.temp.refinedFrom != null &&
       (typeof z.temp.refinedFrom !== 'string' || !/^\w+$/.test(z.temp.refinedFrom))) ||
@@ -386,6 +393,17 @@ function model(b, c, ed = {}) {
     : prioritise
       ? n.doit + '。'
       : '先保留能改善「' + metric + '」的部分，其他改动等试用后再决定。'
+  if (ed.commercial) {
+    const route = selectedRoute(ed)
+    user = route.customer
+    scene = ed.commercial.context.scene
+    old = ed.commercial.context.old
+    pain = ed.commercial.context.pain
+    channel = route.channel
+    d = { ...d, mock: route.delivery }
+    why = '观察「' + user + '」是否愿意为「' + goal + '」改变现有做法。'
+    guide = '优先排查' + route.risk + '。'
+  }
   const methods = methodsOf(c, ed)
   if (methods.includes(ref)) {
     ref = null
@@ -472,7 +490,7 @@ function drawPlan() {
  ${phase(
    3,
    '验证方案',
-   `<p>${safe(trial)}</p><p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
+   `<p>${safe(trial)}</p>${validationStep(temp, m, linkName(temp))}<p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
  <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
  <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}<button type="button" class="primary" data-rd="spec">制定研发任务书 →</button></div>`
@@ -538,8 +556,8 @@ function editPlan() {
             '</textarea></label>',
         )
         .join('') +
-      (temp.spec || temp.review || temp.category || hasProjectWork(temp)
-        ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。技术记录、验收、交易、任务和决策留在原版本。</p>'
+      (temp.commercial || temp.spec || temp.review || temp.category || hasProjectWork(temp)
+        ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。经营试算、技术记录、验收、交易、任务和决策留在原版本。</p>'
         : '') +
       '<label>当前判断　<select id="verdict">' +
       option(
@@ -619,6 +637,7 @@ function contrast() {
     ms = pair.map((z) => model(z.brief, z.choice, z.temp))
   const lines = [
     ['创新方向', (m, i) => methodLine(m.methods, pair[i].brief)],
+    ['经营假设', (m, i) => pair[i].temp.commercial ? routeSummary(pair[i].temp.commercial) : '—'],
     ['组合对照', (m, i) => compareResult(pair[i].temp.comparison) || '—'],
     [
       '设计取舍',
@@ -695,8 +714,11 @@ function exportPlans(items) {
         b.q + ' · ' + types[b.t][0] + ' · ' + methodLine(m.methods, b) + ' · ' + n.label,
         t.layers ? '组合前　' + t.screening + '\n\n单一版　' + t.base.name + ' · ' + t.base.plan : '',
         t.gap ? '单一版待解决　' + t.gap : '',
+        t.commercial ? commercialReport(t) : '',
+        automaticText(t, m, linkName(t)),
         t.layers ? '组合复核　' + needCheck(scopedSales(linkName(t), t), t.comparison).label : '',
         t.comparison ? compareResult(t.comparison) + '　' + t.comparison.source : '',
+        t.comparison ? '## 组合贡献验证' : '',
         ...reviewLines(t, b),
         t.retention ? '上次取舍　' + t.retention : '',
         startText(b),
@@ -738,9 +760,11 @@ function exportPlans(items) {
         t.iteration || '',
         t.refinementNotes ? '精简前逐项结果　' + t.refinementNotes : '',
         linkName(t)
-          ? reportText(linkName(t), t)
+          ? reportText(linkName(t), t, false)
           : priorStudy(t)
-            ? '## 前版参考，需重新验证\n' + reportText(priorStudy(t))
+            ? t.originRev === priorStudy(t).rev
+              ? '## 前版参考，需重新验证\n' + reportText(priorStudy(t))
+              : '前版依据已变化，暂停引用。'
             : '',
         '## 可追溯的参考案例',
         ...m.methods.map(src),
@@ -914,6 +938,12 @@ document.addEventListener('click', async (e) => {
       temp = { ...temp, ...Object.fromEntries(edits.map(([k]) => [k, $('edit-' + k).value.trim()])) }
       const changed =
         ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k]) || (temp.category && old.opp !== temp.opp)
+      const detached = temp.alternative && (temp.plan !== old.plan || temp.goal !== old.goal)
+      if (changed && gatePaused(gateSummary(temp).decision)) {
+        temp = before.temp
+        $('mcontent').querySelector('.rdError').textContent = '当前版本已暂停，恢复后再修改设计。仍可单独保存验证记录。'
+        return
+      }
       if (changed && temp.brandPack) {
         temp.artId = crypto.randomUUID()
         if (temp.brandPack.label === old.name.slice(0, 28))
@@ -921,7 +951,8 @@ document.addEventListener('click', async (e) => {
       }
       if (
         changed &&
-        (temp.spec ||
+        (temp.alternative ||
+          temp.spec ||
           hasProjectWork(temp) ||
           temp.category ||
           temp.review ||
@@ -931,6 +962,12 @@ document.addEventListener('click', async (e) => {
           old.verdict !== '尚未实测')
       ) {
         if (temp.review) Object.assign(temp, priorReference(brief.q))
+        if (detached) {
+          if (temp.trial === old.trial) temp.trial = '按修改后的目标重新定义验收条件，另取样本核对实际选择与交付成本。'
+          if (temp.opp === old.opp) temp.opp = '新设计的目标顾客、替代对象和渠道待核对。'
+          for (const key of ['commercial','alternative','base','layers','moves','gap','gapEdited','relationChoice','screening'])
+            delete temp[key]
+        }
         delete temp.spec
         delete temp.samples
         delete temp.category
@@ -951,7 +988,10 @@ document.addEventListener('click', async (e) => {
       } else temp.verdict = $('verdict').value
       const proofOnly = temp.proof !== old.proof && temp.verdict === old.verdict &&
         edits.every(([key]) => key === 'proof' || old[key] === temp[key])
-      if (await savePlan({ proofOnly })) $('modal').close()
+      if (await savePlan({ proofOnly })) {
+        if (detached) renderLab()
+        $('modal').close()
+      }
       else {
         ;({ temp, active } = before)
         drawPlan()

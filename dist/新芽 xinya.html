@@ -3144,6 +3144,55 @@ html[data-saving=action] button, html[data-saving=action] a { pointer-events: no
   display: none;
 }
 
+/* Keep the original evidence alongside the team's interpretation. */
+.rnav button {
+  font-size: 13px;
+  flex: 1 1 auto;
+  white-space: nowrap;
+}
+.relationItem {
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.relationItem h3 {
+  margin: 5px 0;
+  line-height: 1.55;
+  font-size: 16px;
+}
+.relationItem b {
+  color: var(--accent);
+}
+.relationItem b.risk {
+  color: #a7391f;
+}
+.relationItem p,
+.relationSources .rdActions button {
+  margin-top: 7px;
+}
+.relationHelp,
+.choiceEvent,
+.relationSources {
+  background: var(--light);
+  padding: 12px 14px;
+  border-radius: 5px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+.choiceEvent summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+#relationRefs > div {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+#relationRefs button {
+  margin-right: 12px;
+}
+
 @media (min-width: 901px) and (max-width: 1170px) {
   .head {
     gap: 18px;
@@ -4247,6 +4296,158 @@ html[data-saving=action] button, html[data-saving=action] a { pointer-events: no
 .mixDraft details label {
   margin: 6px 0;
 }
+
+.mixContribution, .relationGuide, .mixMore {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  border-radius: 5px;
+  line-height: 1.75;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.mixContribution, .mixMore, .mixDraft .relationGuide {
+  margin: 12px 0;
+}
+.mixContribution > b:first-child, .mixMore summary, .relationGuide b {
+  color: var(--accent);
+  font-weight: 650;
+}
+.mixMore summary {
+  cursor: pointer;
+}
+.mixMore p, .mixMore h4, .mixContribution p + p {
+  margin-top: 6px;
+}
+.mixMore select, .mixMore input:not([type=checkbox]), #useRelation {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 5px;
+  padding: 8px;
+  border: 1px solid #bbc8df;
+  border-radius: 4px;
+  color: var(--ink);
+  background: var(--paper);
+  font-weight: 400;
+}
+.mixContribution .risk {
+  color: #a7391f;
+}
+.mixBars {
+  margin: 10px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mixBars div {
+  display: grid;
+  grid-template-columns: 6em minmax(20px,1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.mixBars strong {
+  grid-column: 3;
+  min-width: 4.5em;
+  text-align: right;
+}
+.mixBars progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #7788a6;
+}
+.mixBars :nth-child(3) progress {
+  accent-color: var(--primary);
+}
+
+.business, .bizCards, .bizCards article, .bizGrid {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.business, .businessReview {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.bizHead, .bizType, .bizFigure, .bizResource, .bizPeriod {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bizHead, .bizPeriod {flex-wrap:wrap}
+.bizHead h3 {font-size:18px}
+.bizHead span, .bizEdit summary span, .bizPeriod span {color:var(--sub)}
+.bizCards {grid-template-columns:repeat(3,minmax(0,1fr))}
+.bizCards article {
+  background:var(--paper);
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:clamp(13px,1.4vw,22px);
+  grid-template-rows:auto auto auto auto 1fr auto auto auto auto;
+  gap:7px;
+}
+.bizCards .leading {
+  border-color:var(--primary);
+  box-shadow:inset 0 3px var(--primary);
+}
+.bizType, .bizFigure, .bizResource {justify-content:space-between}
+.bizType, .bizCards [data-limit], .bizCards details, .bizResource {font-size:13px}
+.bizType {color:var(--accent);font-weight:600}
+.bizType span, .bizCards [data-limit], .bizFigure span {color:var(--sub);font-weight:400}
+.bizCards h4 {font-size:18px;margin:0}
+.bizCards details {padding:3px 0 5px}
+.business summary, .businessReview summary {cursor:pointer;color:var(--accent);font-weight:550}
+.bizCards ol {padding-left:20px;margin:8px 0}
+.bizCards details p {margin-top:6px}
+.bizFigure {border-top:1px solid var(--line);padding-top:9px;flex-wrap:wrap}
+.bizFigure b {font-size:21px;font-variant-numeric:tabular-nums}
+.leading .bizFigure b {color:var(--accent)}
+.bizResource {cursor:pointer;justify-content:start;padding:5px 0}
+.bizResource input[type=checkbox] {width:17px;height:17px;margin:0;flex-shrink:0;accent-color:var(--primary)}
+.bizCards button {width:100%;min-height:40px}
+.bizCards button:disabled {color:var(--sub);background:var(--light);cursor:default}
+#bizResult, .bizEdit, .businessReview {
+  padding:12px 16px;
+  border-radius:8px;
+  background:var(--wash);
+}
+#bizResult {font-weight:550;color:var(--accent)}
+#bizResult.bizWarning {background:#fff2df;color:#843b09}
+.bizEdit, .businessReview {background:var(--paper);border:1px solid var(--line)}
+.bizEdit[open] summary {margin-bottom:12px}
+.bizGrid {
+  grid-template-columns:minmax(105px,0.6fr) repeat(3,minmax(0,1fr));
+  gap:7px 12px;
+  align-items:center;
+  margin:12px 0;
+}
+.bizGrid input, .bizPeriod input {
+  border:1px solid #b8c4d8;
+  border-radius:5px;
+  min-width:0;
+  width:100%;
+  padding:7px;
+  font-variant-numeric:tabular-nums;
+}
+.bizPeriod input {width:145px}
+.bizEdit [aria-invalid=true] {background:#fff2ee;border-color:#af3528}
+.businessReview {margin:12px 0}
+.businessReview details div {white-space:pre-line}
+@media(max-width:800px){
+  .bizCards {grid-template-columns:minmax(0,1fr)}
+  .bizCards article {gap:5px}
+  .bizGrid {grid-template-columns:minmax(70px,0.9fr) repeat(3,minmax(0,1fr));gap:6px;font-size:12px}
+  .bizGrid input {padding:6px 3px;font-size:14px}
+  .bizEdit {padding:10px}
+  .bizHead {gap:3px;align-items:start;flex-direction:column}
+}
+.bizHead b {color:#875221;font-size:13px}
+.bizCards article {grid-template-rows:auto auto auto auto 1fr auto auto auto auto auto}
+.bizAssumption {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:var(--sub)}
+.bizAssumption .linkbtn {min-height:32px;width:auto;padding:0 4px}
+#bizSteps select {min-width:0;max-width:100%;font-size:14px}
+#bizSteps > div {margin:10px 0}
+#bizPending {color:#843b09}
 
 .startOptions,
 .rdActions,
@@ -5624,7 +5825,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 7)
+    const open = indexedDB.open('xinya', 8)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -5634,7 +5835,7 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // v6 can detach a newly linked plan through an old removal prompt.
+      // Earlier readers drop relation fields and ignore stronger controls.
       // Retire those writers without rewriting any data or pending reviews.
       if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()
@@ -6304,7 +6505,7 @@ function about() {
 <p>输入实物、空间、服务、数字应用、内容与课程、活动与赛事或综合方案，或从问题、人群、技术、企业资源中选一个起点。三个候选方向来自离线规则和品类档案，都是待验证假设。先记录需求行为与反例，再从方案制定研发任务书。把每项承诺写成可测的目标，按版本登记样品或试点并逐项验收。界面原型和内容试读、试播通过后，还需要验证应用试运行或内容试发行。更新规格后要另做验收。</p>
 <p>试销台账按首单记录。标记真实客源和凭据，核对报价、交付与全额退款，按同一样品、同一正常价带入成本测算。需要两批独立的正结余交付和同期实账等条件，才能建议有条件扩大。自报多批交付只作线索。</p>
 <p>品类开创可沿用旧品类，也可以同品同价测试新旧类名，再独立研究复述、归类和再选。研发评审分别列出投入建议与品类证据。「我的方案」可重新打开、比较和导出，完整导出包含样品预览和试销凭据，请注意保密。</p>
-<h3>方案的视觉设计</h3><p>输入名称后，类型菜单会显示自动识别结果，也可手动指定。App 属于数字应用。服务流程、活动现场、课程内容等可以单独推演。收费方式在真需求判断中另选。推演后点击方案预览，可调整品牌名与配色。下载的本地 PNG 是布局示意图。AI 出图默认仅用文字，支持参考图的接口可单次附加布局或质感参考。用启动器打开后，可在「模型设置」单独指定市场、需求、推演和命名模型，或在「出图接口」设置图片模型。外部生成确认后提交所列内容，可能收费。密钥可存到 Mac 钥匙串，文字和图片接口分别管理。外部效果图请及时下载，方案里只保存设计参数和提示词。</p><h3>真需求研究</h3><p>在「真需求判断」记录用户的旧做法和代价，选定单一版，再添加组合方向。「再次验证」比较达标人数，内容与活动默认让不同组分别体验，其余类型默认同组轮换，逐项撤去改动后，在「精简设计」另存新版。「推演下一版」保留原稿，新版单独验证。通过启动器使用本机模型、联网检索和识图。默认只使用本地资料，主动检索时才发送检索词。工具采用 <a href="https://github.com/laixi969-coder/REQ" rel="noopener noreferrer" target="_blank">REQ 框架 ↗</a>，不设置统一分数。</p><h3>从需求到产品方案</h3><p>输入一个品类，选择优先需求或补充原话。系统用内置场景、关键词和 96 种组合做离线推演。切换方案可对照品牌案例，修改提案并记录实测。方案保存在「创新推演 → 我的方案」。没有找到对应档案时，可自己指定类型、目标人群和任务。</p>
+<h3>商业方案推演</h3><p>围绕同一任务比较渐进改善、产品突破和商业模式。先在「调整方案」核对付款人、动作、渠道和交付，再用「调整经营假设」输入同一周期的价格、销量与费用。缺少资源或超过产能时不能选用。选择一路会保存三套试算和原单一版，并另建验证方案。数字仅为演示假设，不进入试销台账。验证时原单一版是独立对照。测两项交互要另测同时撤去两项的结果。</p><h3>方案的视觉设计</h3><p>输入名称后，类型菜单会显示自动识别结果，也可手动指定。App 属于数字应用。服务流程、活动现场、课程内容等可以单独推演。收费方式在真需求判断中另选。推演后点击方案预览，可调整品牌名与配色。下载的本地 PNG 是布局示意图。AI 出图默认仅用文字，支持参考图的接口可单次附加布局或质感参考。用启动器打开后，可在「模型设置」单独指定市场、需求、推演和命名模型，或在「出图接口」设置图片模型。外部生成确认后提交所列内容，可能收费。密钥可存到 Mac 钥匙串，文字和图片接口分别管理。外部效果图请及时下载，方案里只保存设计参数和提示词。</p><h3>真需求研究</h3><p>在「真需求判断」记录用户的旧做法和代价，用「还原一次选择」记录当事人、阶段和备选项。在「需求关系」比较两个对象，引用线索和反例，写下改判条件。可据此制定实验，或在组合创新时带入待解决的问题。「再次验证」比较达标人数，内容与活动默认让不同组分别体验，其余类型默认同组轮换，逐项撤去改动后，可展开四组比较并试算新增成本。「组合贡献验证」比较最佳已测对照，持平时核对其他收益，落后时先复测简化版。在「精简设计」勾选要剔除的改动，另存新版。「推演下一版」保留原稿，新版单独验证。通过启动器使用本机模型、联网检索和识图。默认只使用本地资料，主动检索时才发送检索词。工具采用 <a href="https://github.com/laixi969-coder/REQ" rel="noopener noreferrer" target="_blank">REQ 框架 ↗</a>，不设置统一分数。</p><h3>从需求到产品方案</h3><p>输入一个品类，选择优先需求或补充原话。系统用内置场景、关键词和 96 种组合做离线推演。切换方案可对照品牌案例，修改提案并记录实测。方案保存在「创新推演 → 我的方案」。没有找到对应档案时，可自己指定类型、目标人群和任务。</p>
 <h3>资料与方法</h3><p>「方法图鉴」引用《产品创新之新消费品牌》的方法和文字页码。产品与场景配图独立取自品牌或报道，并可点击查阅来源。12 个角度由本工具根据讲义整理，与矩阵坐标的对应和应用建议是研究推断。可从「功能细分」等按钮进入，切换需求优先级会退出指定方法。两个探索方案可能采用不同情境，请先检查是否符合你的顾客。</p>
 <h3>怎样使用小试记录</h3><p>选择人数除以同组参与人数，得到该组选择率。两组之差用百分点表示。估算回本单量时，以固定投入除以每单贡献，再向上取整。价格、单位成本和样本构成变化时，要重新测算。记录和来源可随方案一起导出。</p>
 <h3>案例图片</h3><p>${items.length} 个案例都有研究者整理的三步图解，其中 ${Object.keys(pics).length} 例另附公开产品图、界面截图、品牌示意或现场照片。点图可放大，打开图源可查看原文。图片版权归原权利人，方案仅供研究和原型讨论。方法图鉴另外引用 5 张品牌来源的产品或场景图。</p>
@@ -6813,17 +7014,21 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function edit(next, editing, { write = true, backup, changesOnly } = {}) {
+  function edit(next, editing, { write = true, backup, changesOnly, dependency } = {}) {
     // Capture the baseline before queuing. A delete followed by a restore
     // can bring back byte-identical JSON while invalidating an open form.
     const base = snapshot, original = source, seen = generations
     return {
       key,
       prepare(raw, entry) {
-        if (damaged && !write && !editing && !backup) return { rows: next }
+        if (damaged && !write && !editing && !dependency && !backup) return { rows: next }
         if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
         const currentVersions = new Map(entry.generations)
         const sameVersion = (id) => currentVersions.get(id) === seen.get(id)
+        // An empty current study can still depend on a predecessor. Guard both
+        // generations, including removal and restoration of identical content.
+        if (dependency && !sameVersion(dependency))
+          throw Error('另一页面已更改前版研究，请保留输入，刷新后复核。')
         const staleEditor = editing && !sameVersion(editing)
         if (raw === original && !write && !backup && !staleEditor) return { rows: next }
         const mine = index(next), changed = new Set(), removed = []
@@ -6844,6 +7049,7 @@ function recordStore(key, parse) {
         const prior = current ? index(current) : base
         const guarded = new Set(changed), alreadySaved = new Set()
         if (editing && !changesOnly) guarded.add(editing)
+        if (dependency) guarded.add(dependency)
         const previous = current && byUid(JSON.parse(original ?? '[]'))
         const local = current && byUid(next)
         for (const id of guarded) {
@@ -8105,7 +8311,7 @@ async function applyExperiment() {
 }
 
 ;
-// A saved combination is an ordered set: choice is the control, layers are additions.
+// Choice identifies the control. Layers are the actions to test, either added to it or in an independent offer.
 // Draft selections and AI recommendations live only in the current editor.
 const maxMethods = 6
 function validSet(ids) {
@@ -8118,7 +8324,7 @@ function validSet(ids) {
   )
 }
 function methodsOf(c, t) {
-  return [c, ...(t.layers || [])].map((id) => byid.get(id))
+  return (t.alternative ? t.layers : [c, ...(t.layers || [])]).map((id) => byid.get(id))
 }
 function methodTag(b, a) {
   const dimension = experienceTracks[b.t]?.rows[a.r]
@@ -8127,6 +8333,143 @@ function methodTag(b, a) {
 }
 function methodLine(methods, b) {
   return methods.map((a) => a.id + ' ' + methodTag(b, a)).join(' ＋ ')
+}
+// Keep the original three-way comparison independent from investment advice.
+// Unmeasured controls are absent. Zero means the control was measured and nobody qualified.
+function validAlternative(t) {
+  // The single design is a competing offer. Removing both actions does not recreate it.
+  const pair = t.comparison?.pair
+  if (t.alternative === undefined)
+    return t.commercial === undefined && !(t.layers?.length === 2 && pair?.neither !== undefined)
+  return t.alternative === true && Array.isArray(t.layers) && t.layers.length >= 2 &&
+    t.layers.every(id => typeof t.moves?.[id] === 'string' && t.moves[id].trim()) &&
+    (pair === undefined || (Number.isSafeInteger(pair?.neither) && pair.neither >= 0 &&
+      pair.neither <= t.comparison.counts?.[0]))
+}
+function validContribution(data, size) {
+  const [total, , , full] = data.counts
+  if (data.secondary !== undefined &&
+      (typeof data.secondary !== 'string' || !data.secondary.trim() || data.secondary.length > 300)) return false
+  const pair = data.pair
+  if (pair !== undefined) {
+    if (!pair || pair.confirmed !== true || Array.isArray(pair)) return false
+    const count = n => Number.isSafeInteger(n) && n >= 0 && n <= total
+    if (size === 1) {
+      if (!count(pair.onlyB) || Object.keys(pair).length !== 2) return false
+    } else {
+      const { a, b } = pair
+      const measuredBase = size > 2 || Object.hasOwn(pair, 'neither')
+      if (![a,b].every(i => Number.isInteger(i) && i >= 0 && i < size && count(data.without?.[i])) ||
+          a === b || Object.keys(pair).length !== (measuredBase ? 4 : 3) ||
+          (measuredBase && !count(pair.neither))) return false
+    }
+  }
+  const money = data.finance
+  if (money === undefined) return true
+  if (!money || Array.isArray(money) || Object.keys(money).length !== 2 ||
+      ![money.unit, money.extra].every(v => Number.isSafeInteger(v) && v >= 0 && v <= 99999999900)) return false
+  const gain = (full - bestControl(data).value) * money.unit
+  return Number.isSafeInteger(gain) && Number.isSafeInteger(gain - money.extra)
+}
+function bestControl(data, layers = []) {
+  const [, old, single] = data.counts
+  const controls = [{ label: '旧做法', value: old }, { label: '单一版', value: single }]
+  data.without?.forEach((value, i) => {
+    if (value != null) controls.push({ label: '撤去 ' + layers[i], value })
+  })
+  const p = data.pair
+  if (p?.onlyB != null) controls.push({ label: '旧做法只加 ' + layers[0], value: p.onlyB })
+  if (p?.neither != null) controls.push({ label: `同时撤去 ${layers[p.a]}、${layers[p.b]}`, value: p.neither })
+  const value = Math.max(...controls.map(c => c.value))
+  return { value, label: controls.filter(c => c.value === value).map(c => c.label).join('、') }
+}
+function pointChange(diff, total) {
+  if (!diff) return '0 个百分点'
+  const n = Math.abs(Number(diff) / total * 100)
+  return (diff > 0 ? '+' : '−') + (n < 0.01 ? '不足 0.01' : n.toFixed(2)) + ' 个百分点'
+}
+function pairComparison(data, layers, alternative = false) {
+  // Each removal leaves the OTHER factor in place. Only a two-action extension
+  // can reuse the original single design as its zero-action baseline.
+  const p = data.pair
+  if (!p || ((alternative || layers.length > 2) && p.neither == null)) return null
+  const [n, old, single, both] = data.counts
+  const solo = layers.length === 1
+  const base = solo ? old : p.neither ?? single
+  const a = solo ? single : data.without[p.b]
+  const b = solo ? p.onlyB : data.without[p.a]
+  const interaction = BigInt(both - a) - BigInt(b - base)
+  const names = solo ? 'A 单一版相对旧做法的改动，B ' + layers[0] : 'A ' + layers[p.a] + '，B ' + layers[p.b]
+  const direction = interaction > 0n
+    ? both > Math.max(a,b,base) && (!alternative || both > bestControl(data).value)
+      ? '组合领先且交互为正，可将互补列为复测假设。'
+      : '交互为正，但组合未胜过最佳已测对照。先看哪项只抵消了损失。'
+    : interaction < 0n
+      ? '有 A 时 B 的增量较小。先排查达标率上限和重复满足，再查实际替代或冲突。'
+      : '本次两个增量相同，仍需复测差距，不能认定两项彼此独立。'
+  const lines = [
+    `四组对照 · ${names}。其余条件固定，每种 ${n} 人。`,
+    `基线 ${base}，只加 A ${a}，只加 B ${b}，两项都加 ${both}。`,
+    `无 A 时加 B ${pointChange(b-base,n)}，有 A 时加 B ${pointChange(both-a,n)}。交互差 ${pointChange(interaction,n)}。`,
+    `${direction}${data.independent ? '独立组需核对客群差异' : '同组轮换需核对顺序和个人变化'}，仅描述样本，不能确定前置、互补、替代或因果。`,
+  ]
+  return { base, a, b, both, interaction, lines }
+}
+function contribution(t) {
+  const { comparison: data, layers } = t
+  if (!data || !layers) return null
+  const [n,,, full] = data.counts
+  const labels = layers.map(id => {
+    const move = t.moves?.[id]
+    return move ? id + '（' + move.slice(0, 32) + (move.length > 32 ? '…' : '') + '）' : id
+  })
+  const best = bestControl(data, labels)
+  const delta = full - best.value
+  const line = `完整版 ${full}/${n}，最佳已测对照「${best.label}」${best.value}/${n}，${delta === 0 ? '持平' : (delta > 0 ? '多 ' : '少 ') + Math.abs(delta) + ' 人达标'}。`
+  const pair = pairComparison(data, labels, t.alternative)
+  const rows = [line]
+  if (t.alternative) rows.push('单一版是独立对照。整套结果只能比较方案，不能归因到某个动作。')
+  const untested = layers.filter((id,i) => layers.length > 1 && data.without?.[i] == null)
+  if (untested.length) rows.push('尚未单测　' + untested.join('、') + '。留空不计作零。')
+  if (pair) rows.push(...pair.lines)
+  else if (layers.length === 1) rows.push('只测到在单一版上追加的效果。确认旧做法可作基线后，可补测只加新增项的版本。')
+  else if (layers.length === 2 && !t.alternative) {
+    if (untested.length) rows.push('补齐两次单独撤去的结果再比较增量。')
+    else {
+      // Arithmetic can be previewed without claiming comparability on the user's behalf.
+      const preview = pairComparison({ ...data, pair: { a: 0, b: 1 } }, labels)
+      rows.push('四组试算 · 可比性待确认。A ' + labels[0] + '，B ' + labels[1] + '。' + preview.lines[2] +
+        '请先核对客群、价格和观察窗，试算不用于判断关系。')
+    }
+  }
+  else rows.push('要研究两项的交互，需保持其余项不变，补测同时撤去这两项。')
+  if (data.secondary) rows.push('其他指标与限制　' + data.secondary)
+  const cost = data.finance
+  const net = cost && delta * cost.unit - cost.extra
+  const estimate = cost ? `按每次达标贡献 ${saleMoney(cost.unit)}、本组额外投入 ${saleMoney(cost.extra)}，相对最佳已测对照预计新增结余 ${saleMoney(net)}。仅作试算。` : ''
+  if (cost) rows.push(estimate)
+  const weak = weakMix(data)
+  let title = '', detail = ''
+  if (weak) {
+    title = '先精简组合设计'
+    detail = compareResult(data) + ' ' + line
+  } else if (delta < 0) {
+    title = '先复测更优的简化版'
+    detail = line + '追加投入前先按同一标准复测，核对成本和其他指标。'
+  } else if (net !== undefined && net <= 0) {
+    title = '先核对组合新增成本'
+    detail = line + estimate
+  } else if (t.alternative && !delta) {
+    title = '先复测持平的简化版'
+    detail = line + '核实其他收益和新增成本后再取舍。'
+  } else if (t.alternative && untested.length) {
+    title = '先验证尚未单测的动作'
+    detail = '未单测 ' + untested.join('、') + '。逐项撤去，记录达标变化和增量成本。'
+  }
+  const note = delta === 0 ? '持平不能证明等效。核实其他收益和新增成本后再取舍。' :
+    delta > 0 ? '换组复测，并核算新增投入。' : '优先复测简化版，核实其他收益。'
+  rows.push(note)
+  return { best, delta, pair, net, rows, title, detail, note }
 }
 function compareResult(data, layerCount) {
   if (
@@ -8149,6 +8492,7 @@ function compareResult(data, layerCount) {
       !data.without.every((n) => n === null || (Number.isSafeInteger(n) && n >= 0 && n <= total)))
   )
     return ''
+  if (!validContribution(data, layerCount ?? data.without?.length ?? 1)) return ''
   return (
     (data.independent ? '独立分组，每组 ' : '同组 ') +
     total +
@@ -8163,7 +8507,9 @@ function compareResult(data, layerCount) {
       ? '未超过旧做法，先复核问题。'
       : mix <= single
         ? '未超过单一版，优先删减。'
-        : '本组有改善，换组复测并核算增量成本。')
+        : mix <= bestControl(data).value
+          ? '已超过旧做法和单一版，请核对简化版。'
+          : '本组有改善，换组复测并核算增量成本。')
   )
 }
 function needCheck(r, comparison) {
@@ -8203,7 +8549,8 @@ function layerReview(layers, data, stage) {
   return layers.map((id, i) => {
     const without = layers.length === 1 ? single : data.without?.[i]
     if (without == null) return { id, label: '待单测' }
-    if (without >= mix) return { id, without, label: '建议剔除', drop: true }
+    if (without > mix) return { id, without, label: '建议剔除', drop: true }
+    if (without === mix) return { id, without, label: '持平待复测' }
     const label = stage === 'test' && !weakMix(data) ? '暂留复测' : '待复核'
     return { id, without, label }
   })
@@ -8221,6 +8568,12 @@ function currentNeed() {
   if (!r && check.stage === 'probe') {
     const { scene, old } = model(brief, choice, temp)
     check.why = '在「' + scene + '」，用户上次用「' + old + '」付出了什么代价？'
+  }
+  const d = autoDemand(temp, own, prior)
+  const s = d.state
+  if (s && !['pause', 'cost'].includes(check.stage)) {
+    check.relation = s.x
+    if (check.stage !== 'repair') check.why = s.action + '。' + check.why
   }
   if (!own && prior) check.label = '前版 · ' + check.label
   return check
@@ -9253,7 +9606,14 @@ function candidatePairs(b, main, depth, check) {
         : check.stage === 'probe' && choices === angles
           ? ['01A', '02C']
           : []
-  const anchors = unique([...priority, ...preferred])
+  const x = check.relation
+  const signal = x && [x.a, x.b, x.guard, x.metric].join(' ')
+  const directed = signal ? choose({ ...b, custom: true, focus: -1, signal }) : null
+  const linked = signal ? [
+    ...full.filter(a => new RegExp('(?:^|[^0-9A-Za-z])' + a.id + '(?![0-9A-Za-z])', 'i').test(signal)).map(a => a.id),
+    ...(directed.inferred >= 0 ? directed.ids.slice(0,2) : []),
+  ] : []
+  const anchors = unique([...priority, ...linked, ...preferred])
   const seen = new Set()
   const pairs = choices.map(([angle, pool, metric], i) => {
     const target = pool.split(' ')
@@ -9287,14 +9647,14 @@ function candidatePairs(b, main, depth, check) {
     }
     return options
   })
-  const rank = (x) => anchors.reduce((s, id, i) => s + (x.ids.slice(1).includes(id) ? 10 - i : 0), 0)
+  const rank = (x) => anchors.reduce((s, id, i) => s + (x.ids.slice(1).includes(id) ? Math.max(1, 10 - i) : 0), 0)
   for (const pair of pairs) pair.sort((a, b) => rank(b) - rank(a))
   return pairs.sort((a, b) => rank(b[0]) - rank(a[0]))
 }
 // Each matrix cell contributes a change to the same prototype, not a second standalone brief.
 const layerMoves = [
   '以曾在这一步放弃的人为首批试用者，按失败动作改入口|让从未用过的人按熟悉习惯完成第一次操作|首次使用免设置，直接进入默认方案|两人共用时分别保留自己的选择|把选择和实际使用分开，允许他人代选|送礼者只选预算，由收礼人确定规格',
-  '只在{景}开放即用版|出发前选好，到场后凭短码接续|取消现场自备工具的要求，提供免准备入口|中途暂停后换地点仍可接着用|在{点}提供一次顺路体验|在{点}保留随取随还的备用版',
+  '只在{景}开放即用版|出发前选好，到场后凭短码接续|在「{景}」试用免准备版，记录省下的步骤和新增成本|中途暂停后换地点仍可接着用|在{点}提供一次顺路体验|在{点}保留随取随还的备用版',
   '只优化最容易出错的一步，其余沿用旧版|用完直接进入收尾，复位后给出确认|把准备环节交给供应端预先完成|将第二项任务接到同一动作上，允许跳过|把操作交给服务方，用户只验收结果|在开始前检查最容易缺失的条件',
   '默认隐藏使用状态，只有本人能看到反馈|给外观增加可替换的个人标志|用标记确认偏好，免去当面说明|预留一个接收者可单独打开的留言位|仅在完成时向指定对象发送一次确认|将使用痕迹变成可自己保留的进度标记',
   '用一个动作标记当时的选择|结束时带走一份可复用记录|默认只露出主操作，其他选项收起|用同一入口切换常用和备用功能|增加三个可比较的选择示例|允许一键暂停并恢复上次进度',
@@ -9306,7 +9666,7 @@ const layerMoves = [
   '同一功能提供两种触感或反馈强度|让用户直接看见使用进度|取消声音提示，以可见标记代替|完成时同时给出触觉和视觉反馈|用刻度或颜色提示剩余状态|用熟悉的日常物件提示操作方式',
   '用具体使用时刻命名并设独立陈列|把偶发体验拆成日常可重复的一次用量|只保留一个可当场验证的承诺|沿用熟悉外形，正面标明新用途|与{旧}比较每次完成任务的代价|以省去的步骤命名并在现场演示',
   '仅在常规供应结束后试开补给窗口|在新渠道提供一次试用规格|把领取点移到{点}|先完整试用一次，再决定是否购买|先选后取，交接只核对取用码|下次到访即可换新或补充',
-  '提供一次短期使用价，明确归还条件|按一个使用周期提供试用包|拆出低首付的最小规格并标明总价|按交付结果打包报价|按实际完成次数收费|让直接受益的一方承担费用',
+  '提供一次短期使用价，明确归还条件|按一个使用周期提供试用包|按最小可用量报价，同时标清完整使用周期的总价|按交付结果打包报价|按实际完成次数收费|让直接受益的一方承担费用',
   '先以小批量试单，按实际领取量补货|通用部分统一生产，最后一步现场完成|保留通用部分，下次只交付差异部分|接单确认后再完成规格分配|缺货时优先由最近库存点直送|收到可撤回的预订后再备货',
   '把选择建议单独定价|用后交回服务点集中维护|按公开规格交给第三方执行|由合作方接手最后一次交付|低频环节按单委托，记录返工成本|购买前明示失败后的换回条件',
 ].map((row) => row.split('|'))
@@ -9375,6 +9735,1025 @@ function mixTrial(base, b, ids) {
     measures.join('、') +
     '。若达标人数不超过两组中较好的一组，逐项撤去新增设计。若有改善，换组复测并核算增量成本。'
   )
+}
+
+;
+// One common period. The largest gross revenue is 10^14 cents, within safe integer range.
+const economicsLimits = {
+  price: 1e6, cost: 1e6, fee: 100, fixed: 1e8, volume: 1e6, stock: 1e6, capacity: 1e6,
+}
+function validEconomics(row) {
+  if (!row || Array.isArray(row) || typeof row.available !== 'boolean' ||
+      !Object.hasOwn(row, 'available') || Object.keys(row).length !== 8) return false
+  return Object.entries(economicsLimits).every(([key, max]) => {
+    const n = row[key]
+    if (!Object.hasOwn(row, key) || !Number.isFinite(n) || n < 0 || n > max) return false
+    return ['volume', 'stock', 'capacity'].includes(key) ? Number.isInteger(n) : n === Math.round(n * 100) / 100
+  })
+}
+
+function negativeUnitMargin(row) {
+  return Math.round(row.price * 100) * (10000 - Math.round(row.fee * 100)) < Math.round(row.cost * 100) * 10000
+}
+function compareEconomics(rows) {
+  if (!Array.isArray(rows) || rows.length !== 3 || ![...rows].every(validEconomics))
+    throw Error('请核对三条路径的金额、费率、数量和履约条件。')
+  const results = []
+  for (const row of rows) {
+    const { stock, capacity, volume } = row
+    const [price, cost, fee, fixed] = [row.price, row.cost, row.fee, row.fixed].map(n => BigInt(Math.round(n * 100)))
+    // The fee is rounded once on total revenue, half a cent upwards. No per-unit rounding.
+    function netAt(units) {
+      const gross = price * BigInt(units)
+      const commission = (gross * fee + 5000n) / 10000n
+      return Number(gross - commission - cost * BigInt(Math.max(stock, units)) - fixed)
+    }
+    const blocked = !row.available ? '缺少履约条件'
+      : !capacity ? '无可用产能'
+      : stock > capacity ? '备量超过产能' : ''
+    // Revenue rises until stock is exhausted. If extra orders lose money, stock is the
+    // peak, so searching across the whole capacity could miss a profitable interval.
+    const peak = negativeUnitMargin(row) ? stock : capacity
+    function minimum(target) {
+      if (blocked || netAt(peak) < target) return null
+      let low = 0, high = peak
+      while (low < high) {
+        const mid = Math.floor((low + high) / 2)
+        if (netAt(mid) >= target) high = mid
+        else low = mid + 1
+      }
+      return low
+    }
+    const net = netAt(volume)
+    const reason = blocked || (volume > capacity ? '销量超过产能' : '')
+    const baseline = results[0] || { net, reason }
+    results.push({
+      net, reason,
+      breakEven: minimum(0),
+      beat: baseline.reason ? null : minimum(baseline.net + 1),
+    })
+  }
+  const best = Math.max(0, ...results.filter(x => !x.reason).map(x => x.net))
+  const leaders = results.flatMap((x, i) => !x.reason && x.net === best ? [i] : [])
+  return { results, leaders }
+}
+
+;
+// Reference scenarios use the same unit and period across three routes.
+// Price, cost and volumes are editable examples. No ledger or study is mutated.
+function businessExcerpt(s, limit = 40) {
+  return s.length > limit ? s.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, '') + '…' : s
+}
+function commercialCases(b, main) {
+  const profile = profiles[b.i]
+  const curated = !b.custom && profile?.[1] === b.t
+  const second = curated && kit.second[b.i]?.[0] === main ? kit.second[b.i] : null
+  const subject = curated && !second && profile[0].split('|')[0]
+  // An edited task can invalidate an untouched example's metric, options and
+  // alternatives. Explicitly changed fields still belong to the new task.
+  const retarget = b.custom && profile && (b.vals[2] !== profile[4] || b.vals[1] !== profile[3])
+  const defaults = {
+    0: '目标用户', 4: '现有做法', 5: types[b.t][2], 6: types[b.t][3],
+    8: '本次场景的试点渠道', 9: '独立完成率与返工次数',
+  }
+  const [user, , goal, , old, part, option, , point, metric] = b.vals.map((v, i) => {
+    const value = retarget && defaults[i] && v === profile[i + 2] ? defaults[i] : v
+    return businessExcerpt(value.trim() || labels[i] + '待核对')
+  })
+  const customer = second ? businessExcerpt(second[3]) : user
+  const task = second ? businessExcerpt(second[5]) : goal
+  const core = second ? businessExcerpt(second[2]) : part
+  const channel = second ? businessExcerpt(second[11]) : point
+  const monitor = second ? businessExcerpt(second[10]) : metric
+  const pilot = (price, cost, volume, capacity, fixed = 0, fee = 0, stock = 0) =>
+    ({ price, cost, volume, capacity, fixed, fee, stock, available: true })
+
+  // Curated variants have different operating constraints even if the matrix
+  // happens to recommend the same method. Keep alternative scenarios separate.
+  if (subject === '酸奶') return {
+    unit: '杯', customer,
+    paths: [
+      {
+        title: '原杯＋独立料包', offer: '两小袋谷物分次撒，保留原杯和现有零售价',
+        channel: '便利店冷藏早餐架', delivery: '按架位备货，闭店核销未售杯',
+        resource: '冷柜架位和分袋产能', risk: '料包遗失或滞销报损吃掉毛利',
+        test: '在相同时段轮换上架，记下第二袋开启率、实销和报损，盲评最后三口的脆感。',
+        steps: [
+          ['06A 08A', '把同量脆谷物分装成两小袋，随杯交给顾客'],
+          ['15A 13A', '只在早餐时段小批上架，按逐店售罄时间调整补货'],
+        ],
+        row: pilot(10, 5, 85, 100, 0, 20, 100),
+      },
+      {
+        title: '分仓盖溢价零售', offer: '先吃一格，半杯再开第二格，靠口感而非加量争取溢价',
+        channel: '同店同冷柜轮换标价', delivery: '试装分仓盖，批次检查密封再上架',
+        resource: '分仓封口与冷藏试装条件', risk: '加价后实销不足以覆盖新盖与损耗',
+        test: '同量盲评最后三口并记录洒漏，再轮换标价试卖，核对增量结余后再决定开模。',
+        steps: [
+          ['09D 08D', '在杯沿挂仓，脆粒分两格独立封装并检查密封'],
+          ['11E 10A', '用半杯蓝线提示何时打开第二格，观察是否主动加料'],
+          ['14D 12C', '合并杯和分仓盖报价，标出总价，保持谷物克重不变'],
+        ],
+        row: pilot(12, 6.5, 85, 100, 0, 20, 100),
+      },
+      {
+        title: '写字楼早餐团订', customer: '同楼早餐客按杯自付', offer: '提前订原杯和分次料包，到楼下顺路取',
+        channel: '写字楼集中预订', delivery: '截单后按量备货，一趟冷送到自提点',
+        resource: '获准使用的集中自提点和冷送', risk: '同楼订单稀疏，配送费和取消损失难分摊',
+        test: '先取得自提许可和冷送报价，再收一轮可退预订。核对实际取杯、到手温度、取消与门店转单。',
+        steps: [
+          ['13E 02E', '在一栋楼定时收单，公布到楼时段和取消规则'],
+          ['15F 03C', '截单后按确认量配原杯和两袋脆粒，避免多备'],
+          ['16D 10D', '合并一趟冷送，指定交接人核温并按单核销'],
+        ],
+        row: pilot(9, 5, 60, 100, 90),
+      },
+    ],
+  }
+  if (subject === '护手霜') return {
+    unit: '支', customer,
+    paths: [
+      {
+        title: '软管手背点涂', offer: '保留原配方，管尾示意手背互抹，减少手心沾油',
+        channel: '办公楼便利店', delivery: '沿用原管，随货加点涂图示',
+        resource: '现有软管和试用台', risk: '用户看懂图示，实际仍用手心推开',
+        test: '同量试用后按压玻璃，对比油印面积和回购，不把试用人数计为销量。',
+        steps: [
+          ['11D 12C', '在管尾画出手背对手背的涂法和单次用量'],
+          ['13B 02E', '办公楼设置试用位，允许用户涂后先试打字再决定购买'],
+        ],
+        row: pilot(25, 11, 40, 60, 50, 20),
+      },
+      {
+        title: '定量滚涂笔', offer: '限流滚头直接贴手背，旋紧后不渗漏',
+        channel: '同一试用台独立标价', delivery: '试制滚头并逐支复核密封',
+        resource: '小批滚头试制和防漏检验', risk: '堵塞、清洗和退货抵消溢价',
+        test: '在固定乳霜量下比较指节覆盖和键帽油印，再核对漏液退货与标价成交。',
+        steps: [
+          ['09A 08D', '按手背宽度试制滚头，边缘留窄面涂指节'],
+          ['07D 05D', '把限流与锁紧合到旋环中，换向后检查渗漏'],
+          ['16B 03B', '收回故障样件记录堵塞次数，按实测补计换新成本'],
+        ],
+        row: pilot(39, 19, 34, 60, 130, 20),
+      },
+      {
+        title: '工位按需补领', customer: '单位采购，职员各领一支', offer: '个人专用点涂小管，按实际领用结算',
+        channel: '行政采购清单', delivery: '集中送到工位，按空管反馈补货',
+        resource: '愿意试单的采购方和领用点', risk: '集中采购价低，领用后闲置',
+        test: '让一个部门按实际领用试结算，复核油印、复领、配送和闲置量。',
+        steps: [
+          ['14F 01E', '由行政确认每支限价，职员自主选择是否领取'],
+          ['06A 09E', '把点涂装按人独立密封，避免多人共用接触头'],
+          ['15D 13E', '汇总申领后一批送到，下一批只补已用完的数量'],
+        ],
+        row: pilot(18, 10, 55, 80, 90),
+      },
+    ],
+  }
+  if (subject === '零食超市') return {
+    unit: '单', customer,
+    paths: [
+      {
+        title: '畅销货架直达', offer: '让有清单的顾客少折返，保留原货架和收银区',
+        channel: '进店入口', delivery: '高峰前补齐畅销品，按原价结账',
+        resource: '可更新的货架号和入口导视', risk: '找货变快，但收银队列仍堵住入口',
+        test: '同价同面积轮换入口图，记录找货、排队、弃购和实付客单。',
+        steps: [
+          ['11E 05A', '入口列高频零食和货架号，在端头重复同一编号'],
+          ['15A 02A', '在下班客流到来前补货，移开通道中的补货车'],
+        ],
+        row: pilot(32, 23, 110, 150, 120),
+      },
+      {
+        title: '快选直道与新品环线', offer: '直达常买品，慢逛顾客沿外圈试吃，汇合处留排队空间',
+        channel: '卖场双动线', delivery: '按两路客流调班，试吃成本计入当期',
+        resource: '可移动货架和独立等候区', risk: '新品联购不足，外圈多占面积',
+        test: '高峰轮换两套布局，分客群计折返、等待、新品联购及增加的人工。',
+        steps: [
+          ['06A 01A', '把快选架放在入口和收银区之间，按清单直接拿取'],
+          ['07D 12D', '外圈用可移动陈列串起试吃点，给慢逛顾客留出停留位'],
+          ['15D 10D', '按队尾长度增开收银位，避免汇合口堵塞'],
+        ],
+        row: pilot(38, 27, 108, 140, 260),
+      },
+      {
+        title: '清单预拣到店取', offer: '熟客提前交清单，到店核对后可顺路加购新品',
+        channel: '门店预订与取货台', delivery: '按时段限单，后台预拣、到店核销',
+        resource: '拣货员和独立取货台', risk: '拣货工时高，缺货替换导致退单',
+        test: '限定一个取货时窗，对照相近清单，核算拣货、弃单和原有到店订单的转移。',
+        steps: [
+          ['13E 02B', '开放清单预约，按可用人手限定各时段接单量'],
+          ['15F 03C', '确认库存后预拣，缺货先询问能否替换'],
+          ['10D 09A', '在侧边取货台核对和结账，另留自选新品位'],
+        ],
+        row: pilot(35, 25, 95, 120, 150),
+      },
+    ],
+  }
+  if (subject === '家电维修' && !/清洗/.test(b.q)) return {
+    unit: '单', customer,
+    paths: [
+      {
+        title: '带件派单', offer: '让预约时核对过的备件随工单到人',
+        channel: '售后预约台', delivery: '按原价派单，领件后才通知到达时段',
+        resource: '可锁定的备件库存', risk: '账面有货，出发时已被其他工单领走',
+        test: '先用历史工单模拟领件，试点时对比缺件返程、预约流失和实际领件工时。',
+        steps: [
+          ['15D 07A', '把已核对的备件按工单编号预留，改期即释放'],
+          ['04E 16D', '师傅领件后再通知到达时段，异常由原接单人跟进'],
+        ],
+        row: pilot(180, 110, 12, 16, 120, 5),
+      },
+      {
+        title: '常见故障备件包', offer: '为高频机型准备可退的备选件，只按实用件收费',
+        channel: '品牌售后预约页', delivery: '按机型领套件，完工按件回库',
+        resource: '兼容清单和可退库备件', risk: '多带的件占用资金，退库磨损',
+        test: '同一机型轮换单件和套件派单，比较一次完工、返程、损耗与最终结算。',
+        steps: [
+          ['06D 07D', '从返程工单选一种高频机型，把兼容备件组成随车包'],
+          ['14E 12C', '开工前逐项确认费用，未使用的备件不收费'],
+          ['16B 15C', '完工后扫描未用件退库，记录磨损和缺件'],
+        ],
+        row: pilot(200, 122, 13, 16, 210, 5),
+      },
+      {
+        title: '片区集中上门', customer: '同小区住户逐单付费', offer: '同区预约合并行程，备件在附近周转',
+        channel: '社区服务点预约', delivery: '按楼栋排时段，按户验收结算',
+        resource: '社区服务点和周转库存', risk: '订单密度不足或集中排期延长等待',
+        test: '选一个片区收可改期预约，比较每次咨询带来的完工结余、等待时长与二次上门。',
+        steps: [
+          ['13E 02A', '在社区服务点收同日预约，保留急单分流'],
+          ['15E 07B', '按已确认机型将共用备件提前调到片区周转点'],
+          ['10D 16D', '串联同区行程，按户单独验收和处理返工'],
+        ],
+        row: pilot(165, 100, 14, 18, 150),
+      },
+    ],
+  }
+  if (subject === '记账App') return {
+    unit: '账期', customer,
+    paths: [
+      {
+        title: '逐行认领清单', offer: '垫付者按合租户每期付一次，室友只核对共享项',
+        channel: '账单分享页', delivery: '逐行确认后生成本期分摊单',
+        resource: '逐行授权和撤销权限', risk: '少了追问，但垫付者不愿付费',
+        test: '用仿真小票对照原表格，计追问与误分享，再单独试收一期费用。',
+        steps: [
+          ['05A 03A', '让垫付者逐行标记共享项，私人项默认不展示'],
+          ['10D 07D', '认领后只汇总已确认项目，未确认项留待核对'],
+        ],
+        row: pilot(6, 1, 70, 120, 160, 10),
+      },
+      {
+        title: '混合小票预分账', offer: '按户收进阶账期费，识别小票后人工核准再分账',
+        channel: '本期小票导入页', delivery: '本地识别，授权后才分享，保留撤回',
+        resource: '可本地试用的识别能力', risk: '错分和核对工时抵消自动化价值',
+        test: '用同批仿真票比较用时和误分率，若私人项外露则停试，再看真实付费。',
+        steps: [
+          ['08D 03C', '在设备上拆出商品行，先由付款人确认可分享范围'],
+          ['05D 07D', '将公用行与分摊规则配对，金额合计异常时暂停出单'],
+          ['16F 10F', '出单前展示每人可见的范围，允许撤回重算'],
+        ],
+        row: pilot(12, 3, 48, 100, 240, 10),
+      },
+      {
+        title: '公寓按户代购账期', customer: '公寓运营方按户付费，室友自行使用',
+        offer: '按实际开通的合租户账期计费，运营方仅看开通数量',
+        channel: '公寓入住服务', delivery: '住户自愿启用，退租关闭下一期',
+        resource: '公寓试点方和独立权限隔离', risk: '签约户数虚高，实际开通率低',
+        test: '先分离付款人与数据权限，再试结算一个账期，核对有效开通、次期留用和支持成本。',
+        steps: [
+          ['14F 01E', '按实际启用的户数由运营方购买账期，禁止查看住户明细'],
+          ['13E 02E', '入住服务提供可选入口，由住户确认后建立私有账本'],
+          ['16B 10B', '退租时允许住户带走本人记录并停用后续账期'],
+        ],
+        row: pilot(5, 1, 95, 150, 180),
+      },
+    ],
+  }
+
+  // For other briefs, compose the concrete task, fulfilment and payer before
+  // assigning methods. The user's facts take precedence over sample copy.
+  const asset = second ? '配套服务' : option
+  const before = second ? businessExcerpt(second[7]) : old
+  const exercise = '与「' + before + '」轮换，记录' + monitor + '及实付。'
+  if (b.t === 'service') return {
+    unit: '单', customer,
+    paths: [
+      {
+        title: '定范围单次服务', offer: '按单确认「' + core + '」的交付范围',
+        channel, delivery: '一人受理，沿用同一确认单到验收',
+        risk: '范围未说清，交接后重复返工', resource: '能按单跟进的负责人', test: exercise,
+        steps: [
+          ['03F 05A', '受理时写清「' + task + '」的完成条件和不包含项目'],
+          ['16D 10D', '由同一负责人交接结果，返工沿原单追踪'],
+        ],
+        row: pilot(120, 70, 18, 24, 150, 10),
+      },
+      {
+        title: '分段验收服务包', offer: '将「' + asset + '」与核心交付分段打包报价',
+        channel, delivery: '首段验收通过再约下一段，逐单核算支持工时',
+        risk: '多次交接拖慢完成时间', resource: '分段验收和返工人手',
+        test: '仅试一批同类工单，记录' + monitor + '、实收和返工成本。',
+        steps: [
+          ['06D 07D', '把「' + core + '」和可选支持分成两个可核对的里程碑'],
+          ['14D 12C', '分别列出服务范围及单价，再给出整单总价'],
+          ['16F 10F', '开工前讲清失败补救和退款条件，按验收结果结算'],
+        ],
+        row: pilot(165, 96, 16, 20, 200, 10),
+      },
+      {
+        title: '固定时窗拼单', offer: '同类客户共同预约一段时间，按单验收',
+        channel: '同一服务点集中预约', delivery: '确认单量再排班，单独保留改期入口',
+        risk: '拼单等待劝退急需客户', resource: '可合并排班的同类工单',
+        test: '试开一个时窗，跟踪等待、取消、每单工时和' + monitor + '。',
+        steps: [
+          ['13E 02A', '在同一时窗收集「' + task + '」的预约'],
+          ['15F 07B', '确认预约量后共享准备工作，按人手封顶接单'],
+          ['10D 16D', '拆回个人工单，逐单验收、结算和处理改期'],
+        ],
+        row: pilot(100, 62, 21, 26, 180),
+      },
+    ],
+  }
+  if (b.t === 'app') {
+    const transaction = appTask(b.q)
+    const outcome = transaction === 'booking' ? '预约确认' : transaction ? '订单确认' : '任务结果'
+    return {
+      unit: '次', customer: transaction ? '商户按有效交易付费' : customer,
+      paths: [
+        {
+          title: outcome + '按次版', offer: '只计完成「' + task + '」的次数',
+          channel, delivery: '结果页确认，失败不扣次',
+          risk: '只试用，完成后无付费意愿', resource: '可核验完成状态的记录', test: exercise,
+          steps: [
+            ['05C 03A', '首屏只保留「' + core + '」的必需项'],
+            ['14E 10F', '收到' + outcome + '后才计一次，重复提交不重复收费'],
+          ],
+          row: pilot(5, 1, 100, 200, 160, 10),
+        },
+        {
+          title: '中断接续与纠错版', offer: '将「' + asset + '」与异常恢复打包计次',
+          channel, delivery: '保存可恢复草稿，失败可修正后重试',
+          resource: '可撤销的草稿和重复核验', risk: '恢复逻辑出错引发重复扣费',
+          test: '模拟中断再续办，核对重复计费、付费增量和' + monitor + '。',
+          steps: [
+            ['05F 02D', '中断后由本人选择是否从上次确认处继续'],
+            ['03D 10D', '恢复时复核「' + core + '」的变化项，确认前不执行'],
+            ['16F 07A', '按同一任务编号撤销重复计费，提供异常申诉入口'],
+          ],
+          row: pilot(8, 2, 92, 180, 240, 10),
+        },
+        {
+          title: '合作方按量结算', customer: '渠道合作方按有效完成次数付费',
+          offer: '让合作方采购「' + task + '」的单次能力',
+          channel: '合作方现有入口', delivery: '用户授权后接续，仅回传结算所需数量',
+          resource: '试点合作方与最小授权接口', risk: '接入后实际有效使用量太少',
+          test: '先用模拟数据核对权限，再按有效次数试结算，复查' + monitor + '和接入维护费。',
+          steps: [
+            ['14F 01E', '由合作方支付有效使用费，明确失败和取消不计费'],
+            ['13E 02E', '用户从合作入口自愿启用「' + core + '」'],
+            ['16D 10D', '汇总去重后的完成次数结算，保留异议核对通道'],
+          ],
+          row: pilot(3, 0.8, 185, 300, 220),
+        },
+      ],
+    }
+  }
+  if (b.t === 'venue') return {
+    unit: '单', customer,
+    paths: [
+      {
+        title: '高峰直达线', offer: '不改场地，先让顾客独立完成「' + task + '」',
+        channel, delivery: '入口临时引导，原位置交付',
+        resource: '可调整的指引和现场人员', risk: '只是把队伍从入口移到出口', test: exercise,
+        steps: [
+          ['03A 12C', '在入口只标出去往「' + core + '」的关键路径'],
+          ['11D 05A', '岔口重复图文标记，出口留一处纠错指引'],
+        ],
+        row: pilot(48, 29, 70, 100, 450),
+      },
+      {
+        title: '独立体验区', offer: '将「' + asset + '」与主通道分开，提供可选增值体验',
+        channel: '现场独立分区', delivery: '高峰按客流调整面积和排班',
+        resource: '可调分区与机动人员', risk: '占用原有面积，新增体验购买不足',
+        test: '固定总面积，轮换区域和人员，比较每平米结余与' + monitor + '。',
+        steps: [
+          ['06A 09A', '分出「' + asset + '」体验位，避免占用主通道'],
+          ['14D 12D', '入口同时列出基础和附加体验的价格及总耗时'],
+          ['15D 07D', '按两侧实际队列临时调配人手'],
+        ],
+        row: pilot(65, 36, 56, 80, 660),
+      },
+      {
+        title: '低峰预约专场', offer: '利用闲置时段集中承接同一类需求',
+        channel: '到访前预约', delivery: '限额接待，按确认到场量排班',
+        resource: '可售低峰时段和预约入口', risk: '原价客转移到折价时段',
+        test: '仅开放一个低峰时段，区分新客与转移客，核对到场结余和' + monitor + '。',
+        steps: [
+          ['13A 02A', '选一个低峰时段开放「' + task + '」预约'],
+          ['15F 07D', '按确认量排班和预留区域，未满保留现场接待'],
+          ['10D 16D', '入口核销后直达指定区域，未到场及时释放名额'],
+        ],
+        row: pilot(38, 22, 85, 100, 410),
+      },
+    ],
+  }
+  if (b.t === 'content' || b.t === 'event') {
+    const live = b.t === 'event'
+    const item = live ? '场次' : '篇章'
+    const end = live ? '实际参与' : '完成首段'
+    return {
+      unit: live ? '人次' : '份', customer,
+      paths: [
+        {
+          title: live ? '单场入门版' : '单篇入门版', offer: '只购买「' + core + '」的核心体验',
+          channel, delivery: live ? '单场核验入场并引导参与' : '单次购买后保留阅读或播放位置',
+          risk: '体验后无人继续选择', resource: live ? '可独立举办的场次' : '可独立授权的篇章', test: exercise,
+          steps: [
+            ['06A 03A', '选一个可以单独体验的' + item + '，公开体验要求'],
+            ['10A 12C', '给出到' + end + '的简明指引，明确其他部分可跳过'],
+          ],
+          row: pilot(39, 9, 60, 100, 850, 10),
+        },
+        {
+          title: live ? '小组互动场' : '带反馈的练习版', offer: '将「' + asset + '」与一次反馈打包售卖',
+          channel, delivery: '按带领人可反馈的人数限量交付',
+          resource: '可以逐人反馈的带领人', risk: '反馈工时超出加价收入',
+          test: '轮换自助和有反馈两版，核对' + monitor + '、加价成交以及人均答疑时长。',
+          steps: [
+            ['06D 07D', '将「' + core + '」与一个自选互动环节衔接'],
+            ['04A 10B', '参与者自愿提交反馈请求，允许私下回应'],
+            ['15D 16D', '按反馈能力设人数上限，记录每人实际支持工时'],
+          ],
+          row: pilot(68, 20, 45, 55, 1150, 10),
+        },
+        {
+          title: live ? '组织团体预约' : '机构按份授权', customer: '组织采购，成员自主参与',
+          offer: '围绕「' + task + '」由组织统一采购',
+          channel: '组织定向邀约', delivery: live ? '按确认人数安排场次与候补' : '按激活份数结算，独立授权',
+          resource: '组织采购方与明确的使用范围', risk: '采购人数和真实参与人数脱节',
+          test: '找一个组织试办，核对有效付费、' + end + '与' + monitor + '。',
+          steps: [
+            ['14F 01E', '统一报价给组织，约定计费单位和未使用名额的处理'],
+            ['13E 02E', '由成员自愿确认名额，独立领取凭证'],
+            ['15F 16D', '按确认量安排交付，逐一核对' + end + '与结算数量'],
+          ],
+          row: pilot(30, 8, 80, 100, 960),
+        },
+      ],
+    }
+  }
+  if (b.t === 'solution') return {
+    unit: '项', customer,
+    paths: [
+      {
+        title: '单点试行', offer: '只交付「' + task + '」的一次可验收结果',
+        channel, delivery: '按现有流程人工试行，验收后结算',
+        risk: '范围不清导致追加返工', resource: '可以签收结果的负责人', test: exercise,
+        steps: [
+          ['03A 05A', '选「' + core + '」中最易失败的一步先做'],
+          ['12C 10A', '把「' + monitor + '」写入双方核对单，交付时逐项确认'],
+        ],
+        row: pilot(800, 420, 6, 10, 800),
+      },
+      {
+        title: '模块化交付', offer: '把「' + asset + '」做成按需选取的交付模块',
+        channel, delivery: '核心与扩展分别验收，整项报价',
+        risk: '定制太多，模块无法复用', resource: '可复用的模块和验收样例',
+        test: '在两个同类项目复用一次，核对返工成本、实收和' + monitor + '。',
+        steps: [
+          ['07A 06A', '将「' + core + '」固化为一个可复用模块'],
+          ['05D 15D', '只在确认需要时接入「' + asset + '」，先试完整流程'],
+          ['14D 12D', '列出模块价和整项报价，明确哪些变更需重新确认'],
+        ],
+        row: pilot(1250, 610, 5, 8, 1450),
+      },
+      {
+        title: '伙伴代交付', customer: '渠道伙伴按验收项目采购',
+        offer: '合作方承接本地交付，项目方提供「' + core + '」并复核',
+        channel: '合作伙伴现有客户', delivery: '按通过验收的项目逐项结算',
+        risk: '转包后责任不清，支持工时超支', resource: '具有执行能力的试点伙伴',
+        test: '先演练一次异常交接，再跟踪合格结算、支持工时和' + monitor + '。',
+        steps: [
+          ['13E 01E', '由一个伙伴承接「' + task + '」，明确执行边界'],
+          ['16D 10D', '统一交接和返工责任，保留最终用户核验环节'],
+          ['14E 03B', '按通过验收的项目数结算，单列支持成本'],
+        ],
+        row: pilot(580, 320, 9, 14, 920),
+      },
+    ],
+  }
+
+  const [unit, upgrade, resource, defect] = {
+    food: ['份', '分量试配', '小批分装和储运条件', '报损'],
+    care: ['件', '取用方式试装', '可试装和检验的样品', '试用损耗'],
+    device: ['台', '常用功能预设', '可复位的测试机', '售后返修'],
+    wear: ['件', '试穿调节', '样衣或试戴样件', '尺码退换'],
+    house: ['件', '收纳适配', '可反复取放的样件', '退换'],
+    pet: ['份', '分场景选配', '独立试用条件', '未使用余量'],
+    other: ['件', '配套适配', '可试装样件', '返工'],
+  }[b.t]
+  const perishable = b.t === 'food'
+  return {
+    unit, customer,
+    paths: [
+      {
+        title: '单规格试卖', offer: '只保留满足「' + task + '」的常用规格',
+        channel, delivery: '小批试卖，按实际售出量补货',
+        risk: '选择变少，部分顾客转买替代品', resource: '原渠道的小批试卖位', test: exercise,
+        steps: [
+          ['06A 03A', '从「' + core + '」选出一种可独立使用的规格'],
+          ['15A 13A', '固定一个试卖点，逐批记录缺货、未售和改选'],
+        ],
+        row: pilot(50, 26, 65, 100, 150, 15, perishable ? 80 : 0),
+      },
+      {
+        title: upgrade + '组合款', offer: '让用户现场比较「' + asset + '」带来的实际差异',
+        channel, delivery: '先试样再定规格，整套明码标价',
+        risk: '新增' + defect + '抵消溢价', resource,
+        test: '同场对照' + monitor + '，再看明码加价后的实付与' + defect + '。',
+        steps: [
+          ['07D 06D', '围绕「' + core + '」试做一套' + upgrade + '样品'],
+          ['11A 05E', '保留其他条件，只改变「' + asset + '」，让顾客同场试选'],
+          ['14D 12C', '列清整套与基础版的到手价，记录实际改选和退换'],
+        ],
+        row: pilot(68, 36, 55, 90, 300, 15, perishable ? 70 : 0),
+      },
+      {
+        title: '预约合单直供', offer: '先确认规格再集中备货，按单交接',
+        channel: '同一区域预约点', delivery: '设截单时间，合并运输与交接',
+        risk: '单量分散，节约的渠道费不够支付运输', resource: '可合并交付的预约点',
+        test: '试收一批可退预约，核对到手后的' + monitor + '、取消和实际交接成本。',
+        steps: [
+          ['13E 02E', '在一个预约点列出「' + core + '」可订规格和取货时间'],
+          ['15F 03C', '截单后按已确认数量备货，提前说明取消规则'],
+          ['16D 10D', '合并同一地点的运输，逐单签收并处理未取件'],
+        ],
+        row: pilot(42, 26, 72, 100, 380),
+      },
+    ],
+  }
+}
+
+function commercialRoutes(b, main, check = {}) {
+  const { unit, customer, paths } = commercialCases(b, main)
+  const input = ['resource', 'tech'].includes(b.start?.kind) ? b.start.seed.trim() : ''
+  return paths.map((path) => {
+    const reserved = new Set([main.slice(0, 2)])
+    const steps = []
+    // Two relevant readings of each operating decision. Reserve the control's
+    // dimension as well, so a route never adds an inverse of the control.
+    function add(codes, action) {
+      const id = codes.split(' ').find(code => !reserved.has(code.slice(0, 2)))
+      if (!id) throw Error('方案动作缺少独立的验证维度。')
+      reserved.add(id.slice(0, 2))
+      steps.push({ id, action })
+    }
+    for (const [codes, action] of path.steps) add(codes, action)
+    const context = {
+      probe: '先请目标用户复现上次困难，',
+      pause: '暂停投入，先复核反证，',
+      repair: '先查中途放弃的原因，',
+      cost: '先用真实报价核对单次成本和交付上限，',
+    }
+    if (check.stage === 'cost')
+      add('15A 16A 14D 03F 12C', '按可兑现的交付能力限定接单量，超额先候补，不预收款')
+    if (check.stage === 'repair')
+      add('01A 05C 03A 10A 04A', '首次选择仅展示总价和交付条件，保留详情和直接退出选项')
+    const test = path.test.replace(/。$/, '')
+    const resource = input ? '「' + businessExcerpt(input, 80) + '」及' + path.resource : path.resource
+    return { unit, customer, ...path, steps, resource, test: (context[check.stage] || '') + test }
+  })
+}
+
+;
+// A route is a competing offer, not a list of changes to the saved single design.
+// Keep the inputs for all contenders together. Never persist a rank or computed balance.
+const routeNames = ['A · 渐进改善', 'B · 产品突破', 'C · 商业模式']
+const businessFields = {
+  price: '单价（元）', cost: '单位成本（元）', fee: '渠道费率（%）', volume: '预计销量',
+  stock: '最低备量', capacity: '本期产能', fixed: '本期费用（元）',
+}
+const businessFormula = '经营结余 = 单价 × 销量 − 渠道费 − 单位成本 × 销量与最低备量中的较大值 − 本期费用。渠道费按总收入四舍五入到分。'
+const businessScope = '按同一周期、同一计量单位比较。按单生产时最低备量填 0。滞销备量按全损计，配送、获客及分摊费用只计一次。未填入的支出不包含在内。'
+function validCommercial(t, main) {
+  const c = t.commercial
+  const text = (s, max) => typeof s === 'string' && !!s.trim() && s.length <= max
+  if (!teamKeys(c, ['index','routes','period','context']) ||
+      !teamKeys(c.context,['scene','pain','old']) ||
+      !Object.values(c.context).every(v => typeof v === 'string' && v.length <= 1800) || ![0,1,2].includes(c.index) || !text(c.period, 32) ||
+      !Array.isArray(c.routes) || c.routes.length !== 3 || !t.alternative) return false
+  const fields = [...Object.keys(routeFields), 'unit']
+  if (![...c.routes].every(r =>
+      teamKeys(r, [...fields,'steps','row']) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
+      validEconomics(r.row) && validRouteSteps(r.steps,main))) return false
+  if (new Set(c.routes.map(r => norm(r.title))).size !== 3) return false
+  const route = c.routes[c.index]
+  return c.routes.every(r => r.unit === route.unit) && t.layers?.length === route.steps.length &&
+    route.steps.every(({id,action},i) => id === t.layers[i] && t.moves?.[id] === action) &&
+    !compareEconomics(c.routes.map(r => r.row)).results[c.index].reason
+}
+function selectedRoute(t) {
+  return t.commercial?.routes[t.commercial.index]
+}
+function routeFactors(route) {
+  return {
+    layers: route.steps.map(s => s.id),
+    moves: Object.fromEntries(route.steps.map(s => [s.id, s.action])),
+  }
+}
+function routeThreshold(c, i, results) {
+  const {unit, row} = c.routes[i]
+  const x = results[i]
+  if (x.reason) return x.reason
+  const n = v => v === null ? '产能内不可达' : v + unit
+  const extra = i && !results[0].reason ? ' · 超过 A 需 ' + n(x.beat) : ''
+  const warning = negativeUnitMargin(row)
+    ? ' · 超过备量后增售会亏损' : ''
+  return '保本 ' + n(x.breakEven) + extra + warning
+}
+function routeVerdict(c, calc) {
+  const {leaders, results} = calc
+  const feasible = results.filter(x => !x.reason)
+  if (!feasible.length) return '三条路径均无法履约，先核对资源和产能。'
+  if (!leaders.length) return '可履约的路径全部亏损，先查单价、损耗和履约成本。'
+  const names = leaders.map(i => c.routes[i].title).join('、')
+  const best = results[leaders[0]].net
+  if (!best) return names + ' 仅保本，尚无正结余。'
+  if (leaders.length > 1) return names + ' 结余并列，先验证更难满足的条件。'
+  const others = feasible.filter(x => x.net !== best)
+  if (!others.length) return names + ' 是唯一可履约路径，先核实资源。'
+  const gap = best - Math.max(...others.map(x => x.net))
+  return names + ' 结余最高，多 ' + saleMoney(gap) + '。核对漏计支出是否会抵消差额。'
+}
+function routeExperiment(c) {
+  const {index:i, routes} = c
+  const r = routes[i]
+  const {results} = compareEconomics(routes.map(r => r.row))
+  const x = results[i]
+  return {
+    method: '先核实' + r.resource + '。' + r.test + '。按相同周期核对实际付款、履约与退款，另记损耗和费用。',
+    metric: c.period + ' · 每' + r.unit + '报价 ' + r.row.price + ' 元，预计 ' + r.row.volume + r.unit +
+      '，产能 ' + r.row.capacity + r.unit + '。记录实交量与实际结余。',
+    threshold: '试算门槛（假设）　' + routeThreshold(c,i,results) +
+      (x.net < 0 ? '。当前试算亏损，先修正成本或价格' : '') + '。缺少履约条件或实测亏损时暂停扩大。',
+  }
+}
+function routeSummary(c) {
+  const x = compareEconomics(c.routes.map(r => r.row)).results[c.index]
+  const r = c.routes[c.index]
+  return routeNames[c.index] + ' · ' + r.title + ' · ' + c.period + '试算结余 ' + saleMoney(x.net)
+}
+// Observations remain scoped to the current version. A sale is not necessarily
+// one modeled unit, so do not subtract these totals from a hypothetical period.
+function lossWarning(study) {
+  return study?.batches?.some(b => b.bias === 'regular' && b.delivered > 0 && saleTotals([b]).balance <= 0)
+    ? '本版有正常价交付批次未获正结余，先复核成本与周期' : ''
+}
+function commercialEvidence(t) {
+  const own = linkName(t)
+  const current = own && scopedSales(own,t)
+  if (current?.kind === 'internal') return '当前按内部使用目标评估，原商业假设只作历史参考。'
+  const rows = current?.batches || []
+  const report = rows.length ? saleTotals(rows) : null
+  const ledger = report?.valid ? '本版试销 ' + rows.length + ' 批（含特殊样本），交付未退 ' +
+    report.retained + ' 单，合计结余 ' + saleMoney(report.balance) + '。周期和单量口径需另核对。'
+    : rows.length ? '试销金额合计超限，分批核对。' : '暂无本版试销批次。'
+  const status = salesStatus(current)
+  const review = t.comparison && contribution(t)
+  return [ledger, lossWarning(current), status.blocked && status.detail, review?.title || review?.note].filter(Boolean).join('。')
+}
+function commercialDetails(c) {
+  const {results} = compareEconomics(c.routes.map(r => r.row))
+  return [
+    'A 为经营试算基准。原单一版另作设计对照，不能用于推算撤去两项后的结果。',
+    ...c.routes.map((r,i) => [
+      routeNames[i] + ' · ' + r.title + (i === c.index ? '（已选）' : ''),
+      r.customer + ' · ' + r.offer + ' · ' + r.channel + ' · ' + r.delivery,
+      r.steps.map(s => s.id + ' ' + s.action).join(' → '),
+      '单位　' + r.unit + '　' + Object.entries(businessFields).map(([k,label]) => label + ' ' + r.row[k]).join('，'),
+      r.resource + (r.row.available ? '（假设可用）' : '（缺少）'),
+      results[i].reason || '试算结余 ' + saleMoney(results[i].net) + ' · ' + routeThreshold(c,i,results),
+      !results[i].reason && routeDrivers(c,i,results),
+      '风险　' + r.risk + '。验证　' + r.test,
+    ].filter(Boolean).join('\n')),
+    businessFormula, businessScope,
+  ].join('\n\n')
+}
+function commercialReport(t) {
+  const c = t.commercial
+  return ['## 商业方案推演 · 假设，非实账', routeSummary(c), commercialDetails(c),
+    '本版复核　' + commercialEvidence(t)].join('\n\n')
+}
+function commercialReview(t) {
+  if (!t.commercial) return ''
+  const c = t.commercial, r = selectedRoute(t)
+  const {results} = compareEconomics(c.routes.map(r => r.row))
+  return `<div class="businessReview"><b>经营假设　${safe(routeSummary(c))}</b>
+    <p>${safe(routeThreshold(c,c.index,results))}。先核实${safe(r.resource)}。</p>
+    <p>本版复核　${safe(commercialEvidence(t))}</p>
+    <details><summary>复查三套经营假设</summary><div>${safe(commercialDetails(c))}</div></details>
+    </div>`
+}
+
+// The comparison is a draft until one complete route is chosen. Editing any
+// assumption forks a version, even if the set of actions stayed the same.
+function businessDraft(check) {
+  const m = model(brief, choice, temp)
+  const study = linkName(temp)
+  const previous = explorer.business
+  const original = [m.user,m.scene,m.goal,m.pain,m.old]
+  const facts = ['user','scene','task','pain','alt'].map((k,i) => study?.[k] || original[i])
+  const [,scene,goal,pain,old] = facts
+  const edited = facts.some((v,i) => v !== original[i]) || (!temp.layers && temp.goal && temp.goal !== m.job)
+  const key = JSON.stringify([choice, m.plan, facts])
+  if (previous?.key === key && previous.stage === check.stage) return previous
+  const b = { ...brief, vals:[...facts,...brief.vals.slice(5)], custom: !!(brief.custom || edited) }
+  const c = !edited && temp.commercial
+  const routes = c ? structuredClone(c.routes) : commercialRoutes(b, choice, {stage:check.stage})
+  const period = {app:'一个账期',event:'一场活动',content:'一期发行',solution:'一个试点周期'}
+  const draft = { key, stage:check.stage, goal, context:{scene,pain,old}, routes,
+    period: c?.period || period[b.t] || '一个营业日' }
+  draft.baseline = JSON.stringify([draft.period,draft.context,draft.routes])
+  // New evidence can change the test protocol without changing the modeled quantities.
+  if (previous?.key === key) {
+    draft.period = previous.period
+    draft.open = previous.open
+    draft.edited = previous.edited
+    draft.routes = routes.map((r,i) => previous.edited?.includes(i) ? previous.routes[i] : {...r,row:previous.routes[i].row})
+  }
+  return (explorer.business = draft)
+}
+function businessBlocked(check) {
+  if (check.j?.noncommercial) return '按内部使用目标验证，跳过经营排名。'
+  if (gatePaused(gateSummary(temp).decision)) return '项目已搁置或终止，请先复核阶段决策。'
+  if (mixBlocked(check)) return check.stage === 'pause' ? check.label : '组合未胜出，先精简设计。'
+  return ''
+}
+function businessQuestion(route, i) {
+  const d = autoDemand({ ...temp, alternative:true, ...routeFactors(route) }, linkName(temp))
+  const x = d.state?.x
+  const pair = d.pair?.map(j => route.steps[j].id)
+  const question = pair
+    ? pair.join(' 与 ') + ' · ' + d.state.title + '。' + d.state.method + ' 观察' + d.metric
+    : x ? '待核对动作与需求的对应关系。' + d.state.method : d.warning
+  return [
+    '依赖　' + route.delivery + '。请先确认' + route.resource + '。',
+    i === 0 ? '替代　保留原做法，观察谁真的改用。' : '替代　与 A 分组试卖，检查原订单是否只是转移。',
+    '冲突风险　' + route.risk,
+    question ? '关系复核　' + question : '互补与增强　检验 ' + route.steps[0].id + ' 和 ' + route.steps[1].id + ' 是否各有贡献。固定其他项，分别撤去再同时撤去，比较两次增量。',
+  ]
+}
+function businessPanel(check) {
+  const stop = businessBlocked(check)
+  if (stop) return `<p class="rdNote">${safe(stop)}</p>`
+  const c = businessDraft(check)
+  const unit = c.routes[0].unit
+  const own = linkName(temp)
+  const limits = [own?.payer && '付款方 ' + own.payer, own?.budget && '预算 ' + own.budget, own?.price && '报价 ' + own.price].filter(Boolean)
+  const heading = c.routes.map((r,i) => `<b>${routeNames[i].split(' · ')[0]}　${safe(r.title)}</b>`).join('')
+  return `<section class="business" aria-label="商业方案推演">
+    <div class="bizHead"><h3>商业方案推演</h3><span>${safe(c.context.scene)} · ${safe(c.goal)}</span><b>模拟假设 · 未验证</b></div>
+    ${limits.length ? '<small>验证条件　' + safe(limits.join(' · ')) + '。请核对周期和单位后调整下方假设。</small>' : ''}
+    <div class="bizCards">${c.routes.map((r,i) => `<article data-business-route="${i}">
+      <div class="bizType">${routeNames[i]}<span>${r.steps.length} 项联动</span></div>
+      <h4>${safe(r.title)}</h4>
+      <p>${safe(r.customer)} · ${safe(r.offer)}</p>
+      <p>${safe(r.channel)} → ${safe(r.delivery)}</p>
+      <details><summary>查看动作、关系与验证</summary>
+        <ol>${r.steps.map(s => `<li>${s.id}　${safe(s.action)}</li>`).join('')}</ol>
+        ${businessQuestion(r,i).map(q => '<p>' + safe(q) + '</p>').join('')}
+        <p><b>先试</b>　${safe(r.test)}</p>
+        <p data-drivers></p>
+      </details>
+      <div class="bizAssumption"><span data-model></span>${mixButton('editBusiness','调整方案',i)}</div>
+      <div class="bizFigure"><span>试算结余</span><b data-net></b></div>
+      <div data-limit></div>
+      <label class="bizResource"><input type="checkbox" data-field="available" data-i="${i}" ${r.row.available ? 'checked' : ''}>${safe(r.resource)}可用</label>
+      ${mixButton('route', '另存为验证方案', i, 'outlined')}
+    </article>`).join('')}</div>
+    <div id="bizResult" role="status"></div>
+    <div id="bizPending" hidden>试算尚未存档。选定一路另存，或${mixButton('restoreBusiness','撤销试算修改')}。${temp.layers ? mixButton('reviewBusiness','返回已存方案复核') : ''}</div>
+    <details class="bizEdit" ${c.open ? 'open' : ''}><summary>调整经营假设　<span>单价、销量、备量、产能与支出</span></summary>
+      <div class="bizPeriod"><label>共同周期　<input id="bizPeriod" maxlength="32" value="${safe(c.period)}"></label>
+        <span>计量单位　${safe(unit)}</span>${mixButton('restoreBusiness',temp.commercial ? '还原存档假设' : '恢复示例')}</div>
+      <div class="bizGrid"><span></span>${heading}
+        ${Object.entries(businessFields).map(([k,label]) => `<span>${label}</span>` +
+          c.routes.map((r,i) => `<input type="text" inputmode="${['volume','stock','capacity'].includes(k) ? 'numeric' : 'decimal'}" maxlength="16"
+            aria-label="${safe(r.title)} · ${label}" data-field="${k}" data-i="${i}" value="${safe(r.row[k])}">`).join('')
+        ).join('')}
+      </div><small>${businessFormula} ${businessScope} 门槛为产能内首次达到的销量，未计需求随价格变化。A 为试算基准。</small>
+    </details>
+    <small>起始数字为演示假设，调整后也不计入实账。选定一路时保存三套假设和原单一版，另开版本验证，未选定的修改只在本页暂存。</small>
+  </section>`
+}
+function refreshBusiness(c, check) {
+  const scope = $('bizResult')
+  if (!scope) return
+  const draft = JSON.stringify([c.period.trim(), c.context, c.routes])
+  const saved = temp.commercial
+  const baseline = saved ? JSON.stringify([saved.period,saved.context,saved.routes]) : c.baseline
+  const pending = draft !== baseline
+  $('bizPending').hidden = !pending
+  // A comparison is meaningful only for the exact saved design.
+  if (temp.layers) {
+    for (const el of document.querySelectorAll('.mixReview [data-mix], .mixSteps [data-mix=compare], .mixSteps [data-mix=trim]'))
+      el.disabled = pending || (el.dataset.mix === 'trim' && !temp.comparison)
+  }
+  const valid = c.period.trim() && c.routes.every(r => validEconomics(r.row))
+  const calc = valid && compareEconomics(c.routes.map(r => r.row))
+  const limit = temp.comparison && contribution(temp)
+  const caution = lossWarning(scopedSales(linkName(temp),temp)) || limit?.title || (check.stage === 'cost' || check.stage === 'repair' ? check.label : '')
+  scope.textContent = calc ? [caution, c.period.trim() + ' · ' + routeVerdict(c,calc)].filter(Boolean).join('。')
+    : '请补齐周期和高亮输入。数量填非负整数，金额和费率最多两位小数，费率不超过 100%。'
+  scope.classList.toggle('bizWarning', !calc || !!caution || !calc.leaders.length)
+  document.querySelectorAll('.bizCards [data-business-route]').forEach((card,i) => {
+    const x = calc && calc.results[i]
+    const r = c.routes[i]
+    card.querySelector('[data-model]').textContent = valid ? r.row.price + ' 元 / ' + r.unit + '　预计 ' + r.row.volume + r.unit : ''
+    card.querySelector('[data-drivers]').textContent = x && !x.reason ? routeDrivers(c,i,calc.results) : ''
+    const leader = x && calc.leaders.includes(i) && x.net > 0 && !caution
+    card.classList.toggle('leading', !!leader)
+    card.querySelector('[data-net]').textContent = x && !x.reason ? saleMoney(x.net) : '—'
+    card.querySelector('[data-limit]').textContent = x ? routeThreshold(c,i,calc.results) : '输入待核对'
+    const button = card.querySelector('[data-mix=route]')
+    const current = saved?.index === i && !pending
+    button.disabled = !!(!x || x.reason || current || c.busy)
+    button.textContent = current ? '当前方案' : !x ? '先核对输入' : x.reason ? '暂不可执行' :
+      x.net <= 0 ? '另存为成本复核方案' : '另存为验证方案'
+    button.className = leader && !button.disabled ? 'primary' : 'outlined'
+  })
+}
+function bindBusiness(check) {
+  const box = document.querySelector('#explorer .business')
+  if (!box) return
+  const c = explorer.business
+  for (const el of box.querySelectorAll('.bizGrid input')) {
+    if (typeof c.routes[el.dataset.i].row[el.dataset.field] !== 'number') el.setAttribute('aria-invalid', 'true')
+  }
+  box.querySelector('.bizEdit').ontoggle = e => { c.open = e.target.open }
+  box.oninput = e => {
+    const field = e.target
+    const {field:k,i} = field.dataset
+    if (field.id === 'bizPeriod') {
+      c.period = field.value
+      field.setAttribute('aria-invalid', String(!c.period.trim()))
+    } else if (k === 'available') c.routes[i].row.available = field.checked
+    else if (Object.hasOwn(businessFields,k)) {
+      const value = field.value.trim()
+      const pattern = ['volume','stock','capacity'].includes(k) ? /^\d+$/ : /^\d+(\.\d{1,2})?$/
+      const ok = pattern.test(value) && Number(value) <= economicsLimits[k]
+      c.routes[i].row[k] = ok ? Number(value) : value
+      field.setAttribute('aria-invalid', String(!ok))
+      field.title = ok ? '' : '请核对格式，上限为 ' + economicsLimits[k]
+    }
+    refreshBusiness(c,check)
+  }
+  refreshBusiness(c,check)
+}
+async function chooseBusiness(index) {
+  const state = explorer
+  const c = state.business
+  const check = currentNeed()
+  if (state.mode !== 'business' || !c || c.busy || businessBlocked(check) || c !== businessDraft(check)) return
+  const commercial = {index, period:c.period.trim(), routes:structuredClone(c.routes), context:c.context}
+  const r = commercial.routes[index]
+  if (!r || !commercial.period || !commercial.routes.every(x => validEconomics(x.row))) return
+  if (temp.commercial?.index === index && $('bizPending').hidden) return
+  const {results} = compareEconomics(commercial.routes.map(x => x.row))
+  if (results[index].reason) return
+  const editor = temp
+  const uid = () => crypto.randomUUID().replaceAll('-','')
+  const control = active || uid()
+  const {name,plan,goal,old,scene,trial,opp} = model(brief,choice,temp)
+  const draft = {
+    name: (brief.q + ' · ' + r.title).slice(0,80), goal:c.goal,
+    plan: [r.offer, ...r.steps.map(s => s.action), r.channel + ' → ' + r.delivery].join('\n'),
+    opp: r.customer + ' · ' + r.channel + '。核对能否替代「' + c.context.old + '」，重点排查' + r.risk + '。',
+    trial: [check.stage === 'cost' || check.stage === 'repair' ? check.label : '',r.test,
+      '整套方案与旧做法、原单一版分组比较，再在同一路径内逐项撤去。'].filter(Boolean).join('。'),
+    screening:check.label, alternative:true, commercial, ...routeFactors(r),
+    base:temp.base || {name,plan,goal,old,scene,trial,opp,uid:control},
+    ...priorReference(brief.q), ...projectBranch(temp,control),
+  }
+  const date = new Date().toLocaleDateString('zh-CN')
+  const version = {uid:uid(), brief:structuredClone(brief), choice, temp:draft, date}
+  const parent = {uid:control, brief:version.brief, choice, temp:structuredClone(temp), date}
+  // One transaction guards both the design control and the evidence revision.
+  const plans = [version, parent, ...projects.filter(z => z.uid !== control)]
+  c.busy = true
+  refreshBusiness(c,check)
+  try {
+    if (!await saveWorkspace({plans, linked:temp.review, priorId:priorStudy(temp)?.uid})) return
+    if (temp !== editor || explorer !== state || state.mode !== 'business' || c !== state.business ||
+        c.period.trim() !== commercial.period || JSON.stringify(c.routes) !== JSON.stringify(commercial.routes)) {
+      toast('验证方案已另存。当前页面未切换。')
+      return
+    }
+    active = version.uid
+    temp = structuredClone(draft)
+    demo = false
+    labStart()
+    $('explorer').scrollIntoView({block:'start'})
+    toast('已另存验证方案。经营假设未计入实账。')
+  } finally {
+    c.busy = false
+    if (state === explorer) refreshBusiness(c,check)
+  }
+}
+
+// Edit the commercial assumptions before committing. A matrix method is an
+// index to a testable action, not a substitute for specifying the action.
+const routeFields = {
+  title: '路径名称', customer: '目标顾客与付款方', offer: '交付承诺', channel: '交易渠道',
+  delivery: '履约方式', resource: '必要资源', risk: '主要风险', test: '先做什么实验',
+}
+function editBusiness(index) {
+  const c = explorer.business
+  const r = c?.routes[index]
+  if (!r || c.busy) return
+  const options = full.filter(a => a.r !== byid.get(choice).r).map(a => [a.id, a.id + ' · ' + safe(methodTag(brief,a))])
+  modal('调整' + routeNames[index], `<form id="bizForm" class="editor">
+    <div class="fields">${Object.entries(routeFields).map(([k,label]) =>
+      `<label>${label}<textarea name="${k}" maxlength="160" rows="2" required>${safe(r[k])}</textarea></label>`).join('')}</div>
+    <h4>可分别验证的动作</h4><small>按实际依赖保留 2 至 5 项，每个维度选一次。删除动作前核对交付承诺、必要资源和实验是否仍成立。</small>
+    <div id="bizSteps"></div>
+    <button type="button" class="linkbtn" id="bizAdd">＋ 添加动作</button>
+    <div class="rdError" role="alert"></div>
+    <button class="primary">更新试算草稿</button>
+    <small>选定路径后才会存档，调整后请重新核价。</small></form>`)
+  const f = $('bizForm')
+  const group = $('bizSteps')
+  function update() {
+    $('bizAdd').disabled = group.children.length >= maxMethods - 1
+    const used = [...group.querySelectorAll('select')].map(s => s.value.slice(0,2))
+    for (const line of group.children) {
+      line.querySelector('button').disabled = group.children.length <= 2
+      const select = line.querySelector('select')
+      for (const o of select.options) o.disabled = o.value.slice(0,2) !== select.value.slice(0,2) && used.includes(o.value.slice(0,2))
+    }
+  }
+  function add(id = '', action = '') {
+    const line = document.createElement('div')
+    line.innerHTML = `<div class="mixLine"><select required aria-label="动作维度">${option([['','选择方法'],...options],id)}</select>
+      <button class="linkbtn" type="button">移除动作</button></div>
+      <textarea required maxlength="100" rows="2" aria-label="具体动作">${safe(action)}</textarea>`
+    line.querySelector('select').onchange = update
+    line.querySelector('button').onclick = () => { line.remove(); update() }
+    group.append(line)
+    update()
+  }
+  for (const s of r.steps) add(s.id,s.action)
+  $('bizAdd').onclick = () => add()
+  f.onsubmit = e => {
+    e.preventDefault()
+    const warn = f.querySelector('.rdError')
+    if (c !== explorer.business || c.busy || businessBlocked(currentNeed()))
+      return (warn.textContent = '当前方案已变化，请重新打开。')
+    const fields = Object.fromEntries([...new FormData(f)].map(([k,v]) => [k,v.trim()]))
+    const steps = [...group.children].map(line => ({
+      id:line.querySelector('select').value, action:line.querySelector('textarea').value.trim(),
+    }))
+    if (c.routes.some((other,i) => i !== index && norm(fields.title) === norm(other.title)))
+      return (warn.textContent = '请给不同的路径起不同名称。')
+    if (!Object.values(fields).every(Boolean) || !validRouteSteps(steps,choice))
+      return (warn.textContent = '请填齐各项，检查动作或维度是否重复。')
+    c.routes[index] = {...r, ...fields, steps}
+    c.edited = unique([...(c.edited || []),index])
+    c.open = true
+    $('modal').close()
+    renderExplorer()
+    document.querySelector('.bizEdit').scrollIntoView({block:'center'})
+  }
+}
+function validRouteSteps(steps,main) {
+  if (!Array.isArray(steps) || steps.length < 2 || ![...steps].every(s =>
+    teamKeys(s,['id','action']) && typeof s.action === 'string' && s.action.trim() && s.action.length <= 100)) return false
+  const ids = [main,...steps.map(s=>s.id)]
+  return validSet(ids) && new Set(ids.map(id => byid.get(id).r)).size === ids.length &&
+    new Set(steps.map(s => norm(s.action))).size === steps.length
+}
+
+// Reconcile the exact change with A. Deriving the commission as the residual
+// preserves the period-level cent rounding used by the projection.
+function routeDrivers(c,i,results) {
+  function parts(j) {
+    const r = c.routes[j].row
+    const gross = saleCents(r.price)*r.volume
+    const delivered = saleCents(r.cost)*r.volume
+    const waste = saleCents(r.cost)*Math.max(0,r.stock-r.volume)
+    const fixed = saleCents(r.fixed)
+    const fees = gross - delivered - waste - fixed - results[j].net
+    return [gross, -fees, -delivered, -waste, -fixed]
+  }
+  const base = parts(0)
+  const names = ['销售收入','渠道费','售出成本','滞销损耗','本期费用']
+  const compare = i && !results[0].reason
+  const numbers = parts(i).map((v,j) => compare ? v - base[j] : v)
+  return (compare ? '相对 A 的结余变化　' : '结余拆解　') +
+    numbers.map((v,j) => names[j] + ' ' + (v > 0 ? '+' : '') + saleMoney(v)).join('，') +
+    '，合计 ' + saleMoney(numbers.reduce((a,b) => a+b,0)) + '。'
 }
 
 ;
@@ -10017,8 +11396,11 @@ const sampleStages = [
     reference: '需求依据与反证',
   }
 
-function specDraft(m, r) {
+function specDraft(m, r, t = {}) {
   const j = r && judge({ ...r, batches: [] })
+  const d = autoDemand(t, r)
+  const hypotheses = d.usable
+  const test = nextExperiment(t, m, d)
   const reference = [j?.support, j?.against]
     .filter(Boolean)
     .map((e) => [e.id, reqTypes[e.kind], e.via, e.when].filter(Boolean).join(' · '))
@@ -10034,8 +11416,17 @@ function specDraft(m, r) {
     delivery: m.d.mock,
     owner: '',
     deadline: r?.deadline || '',
-    reference,
-    items: [{ promise: r?.task || m.goal, metric: m.metric, target: '', method: m.trial }],
+    reference: [
+      reference,
+      hypotheses.length && (d.fromPrior ? '前版参考 · 需重新验证' : '需求假设 · 保存时记录，验收前请复核'),
+      ...hypotheses.map(s => [s.x.inferred && '从证据推测', s.title, s.status, s.refs, s.x.metric, s.x.guard].filter(Boolean).join(' · ')),
+    ].filter(Boolean).join('\n').slice(0,4000),
+    items: [{
+      promise: r?.task || m.goal,
+      metric: d.metric ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
+      target: '',
+      method: test ? [m.trial, '关联验证　' + test.method, test.threshold].filter(Boolean).join(' ').slice(0,4000) : m.trial,
+    }],
     bom: [],
   }
 }
@@ -10261,7 +11652,7 @@ function specButton(op, label, cls = 'outlined', id = '') {
   return `<button type="button" data-spec="${op}" data-sid="${safe(id)}" class="${cls}">${label}</button>`
 }
 function specPanel(t, m, r) {
-  const s = t.spec || specDraft(m, r)
+  const s = t.spec || specDraft(m, r, t)
   return `<div class="rdHead"><div><h3>产品定义 · 研发任务书${t.spec ? ' V' + s.revision : '草稿'}</h3>
     <p>${safe(s.title)} · ${safe(s.user)}，${safe(s.scene)}</p></div>
     <div class="rdActions">${specButton('edit', t.spec ? '编辑任务书' : '制定验收标准', 'primary')}
@@ -10375,7 +11766,7 @@ function technicalSheet(s, route, saved) {
 }
 function editSpecForm(route) {
   const profile = deliveryProfile(brief)
-  const current = temp.spec || specDraft(model(brief, choice, temp), linkName(temp))
+  const current = temp.spec || specDraft(model(brief, choice, temp), linkName(temp), temp)
   const s = route ? technicalSheet(current, route, !!temp.spec) : current
   if (!s) return toast('合并后会超出任务书容量。请先精简设计范围、约束或验收项。')
   modal(
@@ -13061,6 +14452,7 @@ function gatesPanel(t, m, r) {
     current = checks[s.stage]
   const { cards = [], history = [] } = t.gates || {}
   const { risk, warning } = gateSnapshot(checks, s.stage, cards)
+  const automatic = !paused && suggestedExperiment(t,m,r)
   const stageLinks = checks
     .map(
       (c, i) => `<li><button type="button" data-rd="${safe(c.target)}"
@@ -13104,6 +14496,10 @@ function gatesPanel(t, m, r) {
     <div class="rdSection" id="gateExperiments"><div class="rdHead"><div><h4>实验卡 · ${cards.length}</h4>
       <p>先约定指标和通过条件，再分开记录实测与来源。</p></div>
       ${!paused ? gateButton('plan', '＋ 制定实验') : ''}</div>
+      ${automatic ? `<div class="relationGuide"><b>自动关联 · ${gateStage(automatic.stage)} · 草稿</b>
+        <p>${safe(automatic.hypothesis)}</p><p>${safe(automatic.method)}</p>
+        <p>观察　${safe(automatic.metric)}</p>
+        ${gateButton('autoPlan', '采用实验草稿', 'outlined')}</div>` : ''}
       ${cards.length ? '<div class="rdList">' + cardList + '</div>' : ''}</div>
     <div class="rdSection"><h4>决策历史 · ${history.length}</h4>
       ${log || '<p class="rdNote">记录第一项决策时，会同时留下当时的依据与风险。</p>'}</div>`
@@ -13223,7 +14619,7 @@ function gateDecisionForm(op, g, s, m, r) {
   form.onchange = preview
   preview()
 }
-function gatePlanForm(g, stage) {
+function gatePlanForm(g, stage, draft = {}) {
   gateForm(
     '制定实验',
     `
@@ -13234,11 +14630,11 @@ function gatePlanForm(g, stage) {
       gateNames.map((_, i) => gateStage(i)),
       stage,
     )}
-    ${gateArea('hypothesis', '要验证的假设', '谁会在什么情境下改变原来的做法？')}
-    ${gateArea('method', '测试方法', '招募范围、对照版本与条件')}
+    ${gateArea('hypothesis', '要验证的假设', '谁会在什么情境下改变原来的做法？', draft.hypothesis)}
+    ${gateArea('method', '测试方法', '招募范围、对照版本与条件', draft.method)}
     <div class="fields">
-    ${gateArea('metric', '观察指标', '定义分母、单位和观察周期')}
-    ${gateArea('threshold', '通过条件', '什么结果支持继续，什么结果应停止？')}</div>
+    ${gateArea('metric', '观察指标', '定义分母、单位和观察周期', draft.metric)}
+    ${gateArea('threshold', '通过条件', '什么结果支持继续，什么结果应停止？', draft.threshold)}</div>
     ${gateAssignment(g)}`,
     '保存实验计划',
     (v) => ({ ...g, cards: [...g.cards, { ...v, stage: Number(v.stage), date: dayR() }] }),
@@ -13281,8 +14677,23 @@ if (typeof document !== 'undefined')
     }
     const paused = gatePaused(s.decision)
     if (op === 'project') return gateProjectForm(g)
-    if (paused && op !== 'resume') return
+    if (paused && op !== 'resume') return toast('请先恢复项目再制定实验')
     if (op === 'result') return gateResultForm(g, Number(b.dataset.index))
+    if (op === 'autoPlan' || (op === 'contribution' && temp.comparison)) {
+      const draft = op === 'autoPlan' ? suggestedExperiment(temp,m,r) : nextExperiment(temp,m,autoDemand(temp,r))
+      if (!draft) return
+      switchDevelopment('gates')
+      return gatePlanForm(g, draft.stage, draft)
+    }
+    if (op === 'relation') {
+      const x = r?.relations?.find(x => x.id === b.dataset.index)
+      if (!x) return
+      const row = relationState(r, x)
+      if (row.stale) return toast('先核对引用再制定实验')
+      const draft = relationExperiment(row)
+      switchDevelopment('gates')
+      return gatePlanForm(g, draft.stage, draft)
+    }
     if (op === 'plan') return gatePlanForm(g, s.stage)
     if (op === 'decide' || (op === 'resume' && paused) || (op === 'back' && s.stage > 0))
       gateDecisionForm(op, g, s, m, r)
@@ -14992,12 +16403,13 @@ function assetRecords(t, r) {
       true,
     )
   }
-  if (t.comparison && weakMix(t.comparison))
+  const mix = t.comparison && contribution(t)
+  if (mix?.title)
     add(
       'experiment',
       'mix',
-      '组合版未优于对照',
-      compareResult(t.comparison),
+      mix.title,
+      [compareResult(t.comparison), ...mix.rows],
       t.comparison.source,
       '精简设计、对照',
       true,
@@ -15901,7 +17313,7 @@ function investmentLimit(t, r) {
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
   const comparison = mixLimit(t)
-  if (comparison) return ['design', t.comparison ? '先精简组合设计' : '先补组合对照', comparison]
+  if (comparison) return ['design', comparison.title, comparison.detail]
   const trial = trialLimit(t)
   if (trial) return ['gates', '先复核实验结果', trial.detail]
   return null
@@ -15914,9 +17326,10 @@ function trialLimit(t) {
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
 function mixLimit(t) {
-  if (!t.layers) return ''
-  if (!t.comparison) return '请按相同标准对照旧做法、单一版和组合版，再评估扩大投入。'
-  return weakMix(t.comparison) ? compareResult(t.comparison) : ''
+  if (!t.layers) return null
+  if (!t.comparison) return { title: '先补组合对照', detail: '请按相同标准对照旧做法、单一版和组合版，再评估扩大投入。' }
+  const result = contribution(t)
+  return result.title ? result : null
 }
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
@@ -16003,6 +17416,10 @@ function gateChecks(t, m, study) {
         j.items[1].tag === '有反证',
       )
     : business
+  if (t.commercial && !j.noncommercial) {
+    // The forecast explains what to check. Only the separate ledger can satisfy G4.
+    commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' + routeExperiment(t.commercial).threshold
+  }
   const launch = j.noncommercial
     ? test(
         'research',
@@ -16024,9 +17441,10 @@ function gateChecks(t, m, study) {
           : sales.detail,
         sales.blocked,
       )
+  const linked = autoDemand(t, r)
   const rows = [
     opportunity,
-    test('research', demand.tag === '有支持', demand.tag, demand.tag, demand.why, demand.tag === '有反证'),
+    test('research', demand.tag === '有支持', demand.tag, demand.tag, demand.why + (linked.states.length || linked.warning || linked.old ? ' ' + demandReading(linked) : ''), demand.tag === '有反证'),
     row('spec', specStatus(t)),
     test(
       'sample',
@@ -16083,15 +17501,16 @@ function gateChecks(t, m, study) {
   const ready = !missing && !comparison && !trial
   const review = missing
     ? missing.label + ' · ' + missing.detail
-    : comparison || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
   rows.push(
     test(
       missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
       ready,
       '可提交扩张评审',
       '仍需复核',
-      review,
-      missing?.blocked || weakMix(t.comparison) || trial?.blocked,
+      [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
+        missing && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
+      missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
     ),
   )
   checkTasks(7)
@@ -16145,8 +17564,9 @@ function dashboardEntry(z, today) {
       [...pending, ...tasks].some((c) => c.deadline < today))
   const issue = Object.values(checks).find((x) => x.blocked || x.stale)
   const failed = cards.find((c) => c.result?.outcome === '未达标')
-  const risk = issue || weakMix(t.comparison) || failed
-  const warning = issue?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
+  const mix = t.comparison && mixLimit(t)
+  const risk = issue || mix || failed
+  const warning = issue?.detail || mix?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
   const subject = s.name || m.name
   const search = norm(
     [
@@ -16329,7 +17749,8 @@ function developmentState(t, m) {
     )
       return limit
     if (!research.done) return ['research', '先核实用户付出的代价', j.what]
-    if (weakMix(t.comparison)) return ['design', '先精简组合设计', compareResult(t.comparison)]
+    const mix = t.comparison && mixLimit(t)
+    if (mix) return ['design', mix.title, mix.detail]
     if (!spec.done) return ['spec', '把承诺写成验收标准', spec.detail]
     if (!sample.done)
       return [
@@ -16425,6 +17846,8 @@ function renderDevelopment(m) {
     },
     review: () => `<div class="rdHead"><div><h3>${safe(title)}</h3><p>${safe(reason)}</p></div>
       ${rdButton(target, '去' + names[target] + ' →', 'primary')}</div>
+      ${temp.comparison ? contributionPanel(temp) : ''}
+      ${linkedDemandPanel(temp, r)}
       <div class="rdList">${Object.entries(checks)
         .map(
           ([key, x]) =>
@@ -16570,12 +17993,19 @@ function readPlan(z) {
         !validSet([z.choice, ...z.temp.layers]) ||
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
     (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
+    (z.temp.gapEdited !== undefined && z.temp.gapEdited !== true) ||
+    (z.temp.relationChoice !== undefined &&
+      (!z.temp.layers || typeof z.temp.relationChoice?.uid !== 'string' ||
+        !/^[\w-]+$/.test(z.temp.relationChoice.uid) || typeof z.temp.relationChoice.id !== 'string' ||
+        !/^[\w-]{5,64}$/.test(z.temp.relationChoice.id))) ||
     (z.temp.moves != null &&
       (!z.temp.layers ||
         typeof z.temp.moves !== 'object' ||
         !z.temp.layers.every((id) => typeof z.temp.moves[id] === 'string' && z.temp.moves[id].trim()))) ||
     (z.temp.comparison != null &&
       (!z.temp.layers || !compareResult(z.temp.comparison, z.temp.layers.length))) ||
+    !validAlternative(z.temp) ||
+    (z.temp.commercial !== undefined && !validCommercial(z.temp, z.choice)) ||
     (z.temp.retention != null && (!z.temp.comparison || typeof z.temp.retention !== 'string')) ||
     (z.temp.refinedFrom != null &&
       (typeof z.temp.refinedFrom !== 'string' || !/^\w+$/.test(z.temp.refinedFrom))) ||
@@ -16873,6 +18303,17 @@ function model(b, c, ed = {}) {
     : prioritise
       ? n.doit + '。'
       : '先保留能改善「' + metric + '」的部分，其他改动等试用后再决定。'
+  if (ed.commercial) {
+    const route = selectedRoute(ed)
+    user = route.customer
+    scene = ed.commercial.context.scene
+    old = ed.commercial.context.old
+    pain = ed.commercial.context.pain
+    channel = route.channel
+    d = { ...d, mock: route.delivery }
+    why = '观察「' + user + '」是否愿意为「' + goal + '」改变现有做法。'
+    guide = '优先排查' + route.risk + '。'
+  }
   const methods = methodsOf(c, ed)
   if (methods.includes(ref)) {
     ref = null
@@ -16959,7 +18400,7 @@ function drawPlan() {
  ${phase(
    3,
    '验证方案',
-   `<p>${safe(trial)}</p><p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
+   `<p>${safe(trial)}</p>${validationStep(temp, m, linkName(temp))}<p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
  <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
  <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}<button type="button" class="primary" data-rd="spec">制定研发任务书 →</button></div>`
@@ -17025,8 +18466,8 @@ function editPlan() {
             '</textarea></label>',
         )
         .join('') +
-      (temp.spec || temp.review || temp.category || hasProjectWork(temp)
-        ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。技术记录、验收、交易、任务和决策留在原版本。</p>'
+      (temp.commercial || temp.spec || temp.review || temp.category || hasProjectWork(temp)
+        ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。经营试算、技术记录、验收、交易、任务和决策留在原版本。</p>'
         : '') +
       '<label>当前判断　<select id="verdict">' +
       option(
@@ -17106,6 +18547,7 @@ function contrast() {
     ms = pair.map((z) => model(z.brief, z.choice, z.temp))
   const lines = [
     ['创新方向', (m, i) => methodLine(m.methods, pair[i].brief)],
+    ['经营假设', (m, i) => pair[i].temp.commercial ? routeSummary(pair[i].temp.commercial) : '—'],
     ['组合对照', (m, i) => compareResult(pair[i].temp.comparison) || '—'],
     [
       '设计取舍',
@@ -17182,8 +18624,11 @@ function exportPlans(items) {
         b.q + ' · ' + types[b.t][0] + ' · ' + methodLine(m.methods, b) + ' · ' + n.label,
         t.layers ? '组合前　' + t.screening + '\n\n单一版　' + t.base.name + ' · ' + t.base.plan : '',
         t.gap ? '单一版待解决　' + t.gap : '',
+        t.commercial ? commercialReport(t) : '',
+        automaticText(t, m, linkName(t)),
         t.layers ? '组合复核　' + needCheck(scopedSales(linkName(t), t), t.comparison).label : '',
         t.comparison ? compareResult(t.comparison) + '　' + t.comparison.source : '',
+        t.comparison ? '## 组合贡献验证' : '',
         ...reviewLines(t, b),
         t.retention ? '上次取舍　' + t.retention : '',
         startText(b),
@@ -17225,9 +18670,11 @@ function exportPlans(items) {
         t.iteration || '',
         t.refinementNotes ? '精简前逐项结果　' + t.refinementNotes : '',
         linkName(t)
-          ? reportText(linkName(t), t)
+          ? reportText(linkName(t), t, false)
           : priorStudy(t)
-            ? '## 前版参考，需重新验证\n' + reportText(priorStudy(t))
+            ? t.originRev === priorStudy(t).rev
+              ? '## 前版参考，需重新验证\n' + reportText(priorStudy(t))
+              : '前版依据已变化，暂停引用。'
             : '',
         '## 可追溯的参考案例',
         ...m.methods.map(src),
@@ -17401,6 +18848,12 @@ document.addEventListener('click', async (e) => {
       temp = { ...temp, ...Object.fromEntries(edits.map(([k]) => [k, $('edit-' + k).value.trim()])) }
       const changed =
         ['plan', 'goal', 'name'].some((k) => old[k] !== temp[k]) || (temp.category && old.opp !== temp.opp)
+      const detached = temp.alternative && (temp.plan !== old.plan || temp.goal !== old.goal)
+      if (changed && gatePaused(gateSummary(temp).decision)) {
+        temp = before.temp
+        $('mcontent').querySelector('.rdError').textContent = '当前版本已暂停，恢复后再修改设计。仍可单独保存验证记录。'
+        return
+      }
       if (changed && temp.brandPack) {
         temp.artId = crypto.randomUUID()
         if (temp.brandPack.label === old.name.slice(0, 28))
@@ -17408,7 +18861,8 @@ document.addEventListener('click', async (e) => {
       }
       if (
         changed &&
-        (temp.spec ||
+        (temp.alternative ||
+          temp.spec ||
           hasProjectWork(temp) ||
           temp.category ||
           temp.review ||
@@ -17418,6 +18872,12 @@ document.addEventListener('click', async (e) => {
           old.verdict !== '尚未实测')
       ) {
         if (temp.review) Object.assign(temp, priorReference(brief.q))
+        if (detached) {
+          if (temp.trial === old.trial) temp.trial = '按修改后的目标重新定义验收条件，另取样本核对实际选择与交付成本。'
+          if (temp.opp === old.opp) temp.opp = '新设计的目标顾客、替代对象和渠道待核对。'
+          for (const key of ['commercial','alternative','base','layers','moves','gap','gapEdited','relationChoice','screening'])
+            delete temp[key]
+        }
         delete temp.spec
         delete temp.samples
         delete temp.category
@@ -17438,7 +18898,10 @@ document.addEventListener('click', async (e) => {
       } else temp.verdict = $('verdict').value
       const proofOnly = temp.proof !== old.proof && temp.verdict === old.verdict &&
         edits.every(([key]) => key === 'proof' || old[key] === temp[key])
-      if (await savePlan({ proofOnly })) $('modal').close()
+      if (await savePlan({ proofOnly })) {
+        if (detached) renderLab()
+        $('modal').close()
+      }
       else {
         ;({ temp, active } = before)
         drawPlan()
@@ -17773,9 +19236,13 @@ function economics(f = {}) {
     covered: surplus > 0 && spend !== null && qty > 0 && cap !== null && cap >= qty && !conflict,
   }
 }
+const instructionInText = text => /忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(text)
+function observedEvidence(e) {
+  return e.text?.trim() && e.via?.trim() && e.kind !== 'note' && e.kind !== 'market' && !instructionInText(e.text)
+}
 function evidenceFlags(t) {
   return [
-    /忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(t) &&
+    instructionInText(t) &&
       '含指令性文字，只按材料处理',
     /点赞|意向|注册|问卷|想要|好评|种草|愿意买|感兴趣/.test(t) && '意向、曝光和注册无法替代交易',
     /退[款货]|取消|投诉|流失|弃用|差评/.test(t) && '核对退款、取消及实际交付分母',
@@ -17791,14 +19258,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     cost = economics(r.cost),
-    valid = all.filter(
-      (e) =>
-        e.text?.trim() &&
-        e.via?.trim() &&
-        e.kind !== 'note' &&
-        e.kind !== 'market' &&
-        !/忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(e.text),
-    ),
+    valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
     sales = salesEvidence(r),
     prior = match('old'),
@@ -18023,6 +19483,746 @@ function judge(r) {
 }
 
 ;
+// A relation describes one decision, never a new observation or a pass at a gate.
+const decisionSteps = { screen: '入围', buy: '首购或签约', use: '使用或验收', return: '再次选择' }
+const relationLevels = { goal: '期望结果', design: '设计手段', signal: '识别信号', rule: '筛选规则' }
+const relationRules = {
+  open: ['未定', '先分开验证', '分别去掉一项，保留旧办法和放弃选项，看选择在哪一步改变。'],
+  before: [
+    '前置',
+    '先核对 A 的最低条件',
+    '在 A 未达标时单独改善 B，再反过来测。若 B 仍能发挥作用，检查绕行路径，撤回单向判断。',
+  ],
+  parallel: [
+    '并列必需',
+    '分别核对两项底线',
+    '单独撤去 A 和 B，记录各自的淘汰与例外。若能用价格或其他条件补偿，调整必需性判断。',
+  ],
+  complement: [
+    '互补',
+    '比较两次增量',
+    '比较有 A、无 A 时加 B 的增量，再对照最佳简化版与新增成本。一起使用不足以证明互补。',
+  ],
+  substitute: [
+    '替代',
+    '追踪原任务的去向',
+    '加入 A 后观察 B 的使用、时间或预算是否转移。撤掉 A 再查去向，反向替代另测。',
+  ],
+  conflict: [
+    '冲突',
+    '同时测两个结果',
+    '固定预算，观察强化 A 时 B 是否变差。换一种实现复测，若损害消失，只限制原做法。',
+  ],
+}
+const relationLimits = {
+  actor: 100,
+  scene: 200,
+  a: 100,
+  b: 100,
+  metric: 200,
+  guard: 200,
+  alternative: 300,
+  test: 400,
+}
+const relationLimit = 48
+function decisionText(value, max, optional = false) {
+  if (typeof value !== 'string' || value.length > max || (!optional && !value.trim()))
+    throw Error('请填写必要信息并核对字数。')
+  return value.trim()
+}
+function readDecisionEvent(value) {
+  const { actor, step, options } = value
+  if (typeof step !== 'string' || !Object.hasOwn(decisionSteps, step)) throw Error('请指定选择阶段。')
+  return { actor: decisionText(actor, 100), step, options: decisionText(options, 300) }
+}
+function decisionLine(e) {
+  const x = e.event
+  return x ? x.actor + ' · ' + decisionSteps[x.step] + ' · ' + x.options : ''
+}
+const relationTerm = (s) => s.normalize('NFKC').replace(/\s/g, '').toLowerCase()
+function readRelations(rows) {
+  if (!Array.isArray(rows) || rows.length > relationLimit) throw Error('每份研究最多记录 48 条需求关系。')
+  const ids = new Set()
+  return rows.map((row) => {
+    const { id, kind, level, step, refs } = row
+    if (
+      typeof id !== 'string' ||
+      !/^[\w-]{5,64}$/.test(id) ||
+      ids.has(id) ||
+      typeof kind !== 'string' ||
+      !Object.hasOwn(relationRules, kind) ||
+      typeof level !== 'string' ||
+      !Object.hasOwn(relationLevels, level) ||
+      typeof step !== 'string' ||
+      !Object.hasOwn(decisionSteps, step) ||
+      !Array.isArray(refs) ||
+      refs.length > 12
+    )
+      throw Error('请核对关系类型、阶段和引用。')
+    ids.add(id)
+    const item = { id, kind, level, step }
+    for (const [key, limit] of Object.entries(relationLimits))
+      item[key] = decisionText(
+        row[key],
+        limit,
+        key === 'alternative' || (key === 'guard' && kind !== 'conflict'),
+      )
+    if (relationTerm(item.a) === relationTerm(item.b)) throw Error('请拆开两个不同的对象，同义表述可合并。')
+    const seen = new Set()
+    item.refs = refs.map(({ id, edit, side }) => {
+      if (
+        typeof id !== 'string' ||
+        !/^E[1-9]\d{0,6}$/.test(id) ||
+        seen.has(id) ||
+        !Number.isSafeInteger(edit) ||
+        edit < 0 ||
+        !['for', 'against'].includes(side)
+      )
+        throw Error('请核对线索与反例的编号和版本，同一条材料只能选一次。')
+      seen.add(id)
+      return { id, edit, side }
+    })
+    return item
+  })
+}
+
+// Only match an explicit link in a single observation. Order matters for
+// preconditions and substitution. A list of options alone says nothing about direction.
+const observationPatterns = [
+  ['before', /^(?:只有|必须先|先)(.+?)[，,]?才(?:能|可以|可|会)(.+)$/],
+  ['before', /^(?:没有|缺少)(.+?)[，,]?(?:就|便)?(?:无法|不能|没法)(.+)$/],
+  ['before', /^(.+?)是(.+?)的(?:前提|必要条件)$/],
+  ['parallel', /^(.+?)[和与、及](.+?)[，,]?(?:缺一不可|缺一项就淘汰|都必须满足|都得达标|一个都不能少)$/],
+  ['parallel', /^(?:必须)?同时满足(.+?)[和与、及](.+?)[，,]?才(?:能|可|会).+$/],
+  ['complement', /^(.+?)[和与、及](.+?)(?:相互|形成|互相)?互补$/],
+  [
+    'complement',
+    /^(.+?)[和与、及](.+?)(?:组合|配合|搭配|合用|一起用)(?:起来)?(?:后|时)?[，,]?(?:更容易|更好|更快|更方便|才成功|才能|效果更好|效率更高|比单.+更好).*$/,
+  ],
+  ['substitute', /^(?:(?:使用|用|改用)了?)?(.+?)(?:取代|替代|代替)(?!方案|品|性)(?:了)?(.+)$/],
+  ['substitute', /^(?:从|把|将)(.+?)(?:改用|换成|改成)(?:了)?(.+)$/, true],
+  ['substitute', /^(?:改用|用了|使用)(.+?)后[，,]?不再(?:使用|用|需要)(.+)$/],
+  ['conflict', /^(.+?)[和与](.+?)(?:存在冲突|相互冲突|互相冲突|冲突|无法兼顾)$/],
+  ['conflict', /^(?:增强|改善|提升|提高)(.+?)后[，,]?(.+?)(?:反而)?(?:变差|降低|下降|恶化)(?:了[\d.%％]*)?$/],
+  ['conflict', /^(?:为了|为)(.+?)[，,]?(?:却|反而)?牺牲了(.+)$/],
+]
+const observationChecks = {
+  before: ['rule', '缺少 A 时仍能实现 B 的人数 / 参与人数', '若没有 A 也能实现 B，复核其他实现路径。'],
+  parallel: [
+    'rule',
+    '分别缺 A、缺 B 时的淘汰人数 / 参与人数',
+    '若单项缺失可由其他条件补偿，核对是否仍是硬性条件。',
+  ],
+  complement: ['design', '有 A 和无 A 时加 B 的达标率增量', '若有 A 时增量没有变大，撤回互补判断。'],
+  substitute: ['design', '用 A 前后原由 B 完成的任务量', '若任务未转移，撤回替代判断。'],
+  conflict: ['goal', '强化 A 后 A 的达标率', '若同等改善 A 而 B 未受损，复核原实现的限制。'],
+  open: ['design', '分别撤去一项后改变选择的人数 / 参与人数', '若一项接手了另一项的任务，再核对是否替代。'],
+}
+function observedPair(e) {
+  const pair = (kind, first, second) => {
+    const [a, b] = [first, second].map((s) => s.replace(/[「」“”"]/g, '').trim())
+    if (
+      [a, b].some((s) => !s || s.length > 32 || /[，,、<>；。]|不|没|并非|无需|未能|能否|是否|无法/.test(s))
+    )
+      return
+    if (['parallel', 'complement', 'conflict'].includes(kind) && /[和与及]/.test(b)) return
+    if (relationTerm(a) !== relationTerm(b)) return { kind, a, b }
+  }
+  for (const sentence of e.text.normalize('NFKC').split(/[。;!\n]/)) {
+    if (
+      sentence.length > 120 ||
+      /[?？]|并非|不是|未必|不一定|不能说|可能|假如|如果|据说|听说|希望|想要|假设|没有证据|不成立|未证实/.test(
+        sentence,
+      )
+    )
+      continue
+    const text = sentence
+      .trim()
+      .replace(/^(?:顾客|用户|客户|我们|我|实际)(?:发现|反馈|表示|说)?[:，,]?/, '')
+      .replace(/^(?:今天|昨天|现场|这次)[:,]?/, '')
+    for (const [kind, pattern, reverse] of observationPatterns) {
+      const match = text.match(pattern)
+      if (
+        match &&
+        kind === 'complement' &&
+        /出错|失误|失败|洒漏|泄漏|弃用|损坏|破损|投诉|受伤|浪费|退款|放弃|拒绝|卡顿|丢失|误操作|没有改善/.test(
+          text,
+        )
+      )
+        continue
+      if (match) return reverse ? pair(kind, match[2], match[1]) : pair(kind, match[1], match[2])
+    }
+  }
+  const options = e.event?.options
+    .trim()
+    .match(/^(?:可选|可用|备选)?[:：]?([^，,、或]+?)(?:或者|或|还是)([^，,、或]+?)(?:[，,。].*)?$/)
+  if (options) return pair('open', options[1], options[2])
+}
+function inferredRelations(r) {
+  if (!r?.ev?.length) return []
+  const key = (x) => JSON.stringify([x.actor, x.step, ...[relationTerm(x.a), relationTerm(x.b)].sort()])
+  const manual = r.relations || []
+  const seen = new Set(manual.map(key))
+  const reviewed = new Set(manual.flatMap((x) => x.refs.map((ref) => ref.id)))
+  const rows = []
+  for (let i = r.ev.length - 1; i >= 0; i--) {
+    const e = r.ev[i]
+    if (
+      reviewed.has(e.id) ||
+      !['old', 'use', 'sale', 'paid', 'cycle', 'reject'].includes(e.kind) ||
+      !observedEvidence(e) ||
+      instructionInText(e.event?.options || '') ||
+      instructionInText(e.event?.actor || '')
+    )
+      continue
+    const pair = observedPair(e)
+    if (!pair) continue
+    const [level, metric, test] = observationChecks[pair.kind]
+    const step =
+      e.event?.step || (e.kind === 'cycle' ? 'return' : ['use', 'old'].includes(e.kind) ? 'use' : 'buy')
+    const row = {
+      ...pair,
+      id: 'auto-' + e.id + '-' + (e.edit || 0),
+      inferred: true,
+      actor: e.event?.actor || r.user?.trim().slice(0, 100) || '选择人待核实',
+      scene: r.scene?.trim().slice(0, 200) || '场景待核实',
+      step,
+      level,
+      metric,
+      test,
+      guard: pair.kind === 'conflict' ? '同条件下 B 的达标率' : '',
+      alternative: '',
+      refs: [{ id: e.id, edit: e.edit || 0, side: 'for' }],
+    }
+    const identity = key(row)
+    if (seen.has(identity) || manual.some((x) => x.id === row.id)) continue
+    const existing = rows.find((x) => key(x) === identity)
+    if (existing) {
+      const reversed =
+        ['before', 'substitute'].includes(row.kind) && relationTerm(row.a) !== relationTerm(existing.a)
+      if (existing.kind !== row.kind || reversed) {
+        // Conflicting claims about the same choice require review; recency does not decide them.
+        const [level, metric, test] = observationChecks.open
+        Object.assign(existing, {
+          kind: 'open',
+          level,
+          metric,
+          test,
+          guard: '',
+          alternative: '同一对对象有不同解释，需核对原文与适用条件。',
+        })
+        if (existing.refs.length < 12) existing.refs.push({ ...row.refs[0], side: 'against' })
+      }
+    } else if (rows.length < 4) rows.push(row)
+  }
+  return rows
+}
+function relationTitle(x) {
+  if (x.kind === 'before') return x.a + ' 可能是 ' + x.b + ' 的前提 · 前置假设'
+  if (x.kind === 'substitute') return x.a + ' 可能接手 ' + x.b + ' 的任务 · 替代假设'
+  return x.a + ' 与 ' + x.b + ' · ' + (x.kind === 'open' ? '关系未定' : relationRules[x.kind][0] + '假设')
+}
+function relationStates(r) {
+  if (!r?.relations?.length) return []
+  const evidence = new Map(r.ev.map((e) => [e.id, e]))
+  return r.relations.map((x) => relationState(r, x, evidence))
+}
+function relationState(r, x, evidence = new Map(r.ev.map((e) => [e.id, e]))) {
+  const stale = x.refs.some((ref) => !evidence.has(ref.id) || (evidence.get(ref.id).edit || 0) !== ref.edit)
+  const against = x.refs.some((ref) => ref.side === 'against')
+  const context =
+    !stale &&
+    x.refs.some((ref) => {
+      const ev = evidence.get(ref.id).event
+      return ev && (ev.step !== x.step || ev.actor !== x.actor)
+    })
+  const support =
+    !stale &&
+    x.refs.some((ref) => {
+      const e = evidence.get(ref.id)
+      return (
+        ref.side === 'for' && observedEvidence(e) && (supportive.includes(e.kind) || adverse.includes(e.kind))
+      )
+    })
+  const status = stale
+    ? '依据已变，待复核'
+    : against
+      ? '有反例，待核对'
+      : context
+        ? '角色或阶段不同'
+        : support
+          ? '有行为线索，待验证'
+          : x.refs.length
+            ? '仅有线索'
+            : '待补依据'
+  const [name, action, method] = relationRules[x.kind]
+  const caution = [
+    stale && '先移除失效引用或重新核对原文。',
+    against && '对照反例，核对例外和可补偿条件。',
+    context && '分开核实不同角色或阶段的选择。',
+  ]
+    .filter(Boolean)
+    .join('')
+  const scope = [x.actor, x.scene, decisionSteps[x.step], relationLevels[x.level]].join(' · ')
+  const refs = x.refs.map((ref) => (ref.side === 'for' ? '线索 ' : '反例 ') + ref.id).join('、')
+  return { x, name, stale, context, status, scope, refs, action, method, caution, title: relationTitle(x) }
+}
+function relationLines(s) {
+  const { x } = s
+  return [
+    s.title + ' · ' + s.status,
+    s.scope,
+    s.refs,
+    '指标　' + x.metric + (x.guard ? '　同时检查　' + x.guard : ''),
+    x.alternative && '其他解释　' + x.alternative,
+    s.caution || s.action + '。' + s.method,
+    '改判条件　' + x.test,
+  ].filter(Boolean)
+}
+function relationSummary(r, states = relationStates(r)) {
+  if (!states.length) return ''
+  const current = states.find((s) => s.caution) || states[0]
+  return `需求关系 ${states.length} 条 · ${current.title}（${current.status}）。${current.caution || current.action + '，观察' + current.x.metric + '。'}`
+}
+
+function relationPanel(r) {
+  const rows = relationStates(r)
+  const suggestions = inferredRelations(r)
+  const ids = new Set(r.ev.map((e) => e.id))
+  return `<div class="rrow">${rbutton('relation', '＋ 判断需求关系', 'primary')}
+    <small>${rows.length} / ${relationLimit}</small></div>
+    <p class="guideR">一次只比较两个对象。按当时的角色、场景和选择阶段记录。假设不增加实测证据。</p>
+    ${suggestions
+      .map((x) => {
+        const source = r.ev.find((e) => e.id === x.refs[0].id)
+        return `<article class="relationHelp">
+        <b>自动识别 · 待核实</b>　${rCite(x.refs)}
+        <p>${safe(relationTitle(x))}</p>
+        <small>${safe(x.actor + ' · ' + decisionSteps[x.step])}${source.event ? '' : '（角色和阶段待核实）'}</small>
+        <p>${safe(x.alternative || relationRules[x.kind][2])}</p>
+        ${rbutton('reviewInference', '校正并保存为团队假设', 'linkbtn', x.id)}
+      </article>`
+      })
+      .join('')}
+    ${
+      rows.length
+        ? rows
+            .map((s) => {
+              const { x } = s
+              const cites = (side) =>
+                rCite(
+                  x.refs.filter((ref) => ref.side === side && ids.has(ref.id)),
+                  12,
+                )
+              return `<article class="relationItem">
+        <small>${safe(s.scope)}</small>
+        <h3>${safe(s.title)}</h3>
+        <b class="${s.caution ? 'risk' : ''}">${safe(s.status)}</b>
+        ${s.caution ? `<p>${safe(s.caution)}</p>` : ''}
+        <p>${safe(s.action)}。${safe(s.method)}</p>
+        <p>观察　${safe(x.metric)}${x.guard ? '　同时检查　' + safe(x.guard) : ''}</p>
+        ${x.alternative ? `<p>其他解释　${safe(x.alternative)}</p>` : ''}
+        <p>改判　${safe(x.test)}</p>
+        ${['for', 'against']
+          .map((side) => {
+            const links = cites(side)
+            return links ? `<p>${side === 'for' ? '线索' : '反例'}　${links}</p>` : ''
+          })
+          .join('')}
+        <div class="rdActions">${rbutton('relation', s.stale ? '复核引用' : '编辑', 'linkbtn', x.id)}
+          ${s.stale || gatePaused(gateSummary(temp, r).decision) ? '' : gateButton('relation', '制定实验', 'outlined', x.id)}</div>
+      </article>`
+            })
+            .join('')
+        : suggestions.length
+          ? ''
+          : `<div class="rBlank"><p>例如，到货准时和授权齐全，缺一就会被拒吗？分别找一次真实淘汰和一次例外。</p></div>`
+    }`
+}
+function relationForm(id, seed, suggestion) {
+  const source = study
+  const rows = source.relations || []
+  const current = rows.find((x) => x.id === id)
+  if (id && !current) return
+  const x = current ||
+    suggestion || {
+      actor: seed?.event.actor || source.user,
+      step: seed?.event.step,
+      scene: source.scene,
+      metric: model(brief, choice, temp).metric,
+    }
+  const field = (key, label, hint, optional = false) =>
+    `<label>${label}<input name="${key}" maxlength="${relationLimits[key]}" value="${safe((x[key] || '').slice(0, relationLimits[key]))}" placeholder="${hint}" ${optional ? '' : 'required'}></label>`
+  const select = (name, label, options) =>
+    `<label>${label}<select name="${name}">${option(Object.entries(options), x[name])}</select></label>`
+  const records = new Map(source.ev.map((e) => [e.id, e]))
+  const refs = seed ? [{ id: seed.id, edit: seed.edit || 0, side: 'for' }] : [...(x.refs || [])]
+  modal(
+    current ? '复核需求关系' : suggestion ? '核对自动识别的关系' : '判断需求关系',
+    `<form id="relationForm" class="rdForm">
+    <div class="fields">
+      ${field('actor', '谁做选择', '例如午餐时点单的人')}
+      ${field('scene', '具体场景', '在哪一刻遇到什么问题')}
+      ${select('step', '选择阶段', decisionSteps)}
+      ${select('level', '比较对象', relationLevels)}
+      ${field('a', 'A', '例如文件能打开')}
+      ${field('b', 'B', '例如能自行改稿')}
+    </div>
+    <label>候选关系<select name="kind">${option(
+      Object.entries(relationRules).map(([k, v]) => [
+        k,
+        v[0] + (k === 'before' ? ' · A 是 B 的前提' : k === 'substitute' ? ' · A 接手 B 的任务' : ''),
+      ]),
+      x.kind,
+    )}</select></label>
+    <p class="relationHelp" id="relationHint"></p>
+    <div class="fields">${field('metric', '主指标', '实际完成改稿的人数 / 参与人数')}
+      ${field('guard', '同时检查的指标（冲突时必填）', '例如交付错误数', true)}</div>
+    <section class="relationSources">
+      <b>引用现有证据</b>
+      ${
+        records.size
+          ? `<select id="relationEvidence" aria-label="选择线索或反例">${option(
+              [...records.values()].map((e) => [
+                e.id,
+                safe(
+                  [e.id, reqTypes[e.kind], decisionLine(e), e.text.slice(0, 48)].filter(Boolean).join(' · '),
+                ),
+              ]),
+              '',
+            )}</select>
+        <div class="rdActions"><button type="button" data-side="for" class="outlined">加入线索</button>
+        <button type="button" data-side="against" class="outlined">加入反例</button></div>`
+          : '<p>可先保存假设，再到「证据」记录真实选择或反例。</p>'
+      }
+      <div id="relationRefs"></div>
+    </section>
+    <label>其他可能的解释（选填）<textarea name="alternative" rows="2" maxlength="300" placeholder="也可能是合同尚未到期">${safe(x.alternative)}</textarea></label>
+    <label>什么结果会让你改变判断？<textarea name="test" required rows="2" maxlength="400" placeholder="如果缺少 A 仍有人用 B 完成任务，就撤回前置判断">${safe(x.test)}</textarea></label>
+    <p role="alert" class="rdError"></p>
+    <div class="rdActions"><button class="primary" type="submit">保存关系</button>${rbutton('cancel', '取消', 'outlined')}
+      ${current ? '<button type="button" class="linkbtn" id="deleteRelation">移除关系</button>' : ''}</div>
+    </form>`,
+  )
+  const form = $('relationForm'),
+    fields = form.elements
+  const error = form.querySelector('.rdError')
+  function hint() {
+    const rule = relationRules[fields.kind.value]
+    fields.guard.required = fields.kind.value === 'conflict'
+    $('relationHint').textContent = rule[1] + '。' + rule[2]
+  }
+  fields.kind.onchange = hint
+  hint()
+  function list() {
+    $('relationRefs').innerHTML = refs
+      .map((ref, i) => {
+        const e = records.get(ref.id)
+        const outdated = !e || (e.edit || 0) !== ref.edit
+        return `<div><p>${ref.side === 'for' ? '线索' : '反例'} · ${ref.id} · ${e ? safe([decisionLine(e), e.text, e.via].filter(Boolean).join(' · ')) : '已移除'}</p>
+        ${outdated && e ? `<button type="button" class="linkbtn" data-refresh="${i}">已修改，确认引用新版</button>` : ''}
+        <button type="button" class="linkbtn" data-unlink="${i}">取消引用</button></div>`
+      })
+      .join('')
+  }
+  list()
+  form.querySelector('.relationSources').onclick = (e) => {
+    const { side, refresh, unlink } = e.target.dataset
+    error.textContent = ''
+    if (side) {
+      const entry = records.get($('relationEvidence').value)
+      if (refs.some((ref) => ref.id === entry.id)) return (error.textContent = '这条记录已经引用。')
+      if (refs.length >= 12) return (error.textContent = '每条判断最多引用 12 条材料。')
+      refs.push({ id: entry.id, edit: entry.edit || 0, side })
+    } else if (refresh != null) {
+      const ref = refs[refresh]
+      refs[refresh] = { ...ref, edit: records.get(ref.id).edit || 0 }
+    } else if (unlink != null) refs.splice(Number(unlink), 1)
+    else return
+    list()
+  }
+  async function commit(relations) {
+    if (source !== study || !form.isConnected || workspacePending)
+      return (error.textContent = '资料正在变动，请稍后核对再保存。')
+    if (!(await storeR({ relations }))) return (error.textContent = studyWarning)
+    $('modal').close()
+    rTab = 'relations'
+    renderR()
+  }
+  if (current)
+    $('deleteRelation').onclick = (e) => {
+      if (e.currentTarget.textContent === '移除关系') return (e.currentTarget.textContent = '确认移除关系？')
+      commit(rows.filter((row) => row !== current))
+    }
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    const draft = { id: id || crypto.randomUUID(), ...Object.fromEntries(new FormData(form)), refs }
+    try {
+      const relations = readRelations([draft, ...rows.filter((row) => row !== current)])
+      if (relationState(source, relations[0]).stale)
+        return (error.textContent = '请先确认变动后的材料，或取消引用。')
+      await commit(relations)
+    } catch (err) {
+      error.textContent = err.message
+    }
+  }
+}
+
+;
+// Read-through links. Only user overrides are persisted. Never put derived text
+// in the observed evidence, model input, approved specification or sales ledger.
+function matchingLayers(x, t) {
+  const layers = t.layers || []
+  if (!layers.length) return []
+  const key = (s) =>
+    s
+      .normalize('NFKC')
+      .replace(/[\s，。·、]/g, '')
+      .toLowerCase()
+  const locate = (text) => {
+    const term = key(text)
+    const hits = layers.filter((id) => {
+      const move = key(t.moves?.[id] || '')
+      return (
+        new RegExp('(?:^|[^0-9A-Za-z])' + id + '(?![0-9A-Za-z])', 'i').test(text) ||
+        (term.length >= 2 && move.includes(term))
+      )
+    })
+    return hits.length === 1 ? layers.indexOf(hits[0]) : -1
+  }
+  const a = locate(x.a),
+    b = locate(x.b)
+  if (a === b) return []
+  return [a, b].filter((i) => i >= 0)
+}
+function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
+  const collect = (r) => {
+    if (!r) return []
+    const inferred = inferredRelations(r)
+    return relationStates(inferred.length ? { ...r, relations: [...(r.relations || []), ...inferred] } : r)
+  }
+  let source = own
+  let states = collect(own)
+  const outdated =
+    !!prior &&
+    (t.originRev !== prior.rev ||
+      (own?.subject && prior.subject && own.subject !== prior.subject) ||
+      (own?.q && prior.q && own.q !== prior.q))
+  if (!states.length && prior && !outdated) {
+    source = prior
+    states = collect(source)
+  }
+  // A relationship between two design features cannot automatically follow
+  // an independent offer that contains neither feature.
+  const usable = states.filter(s => !s.stale &&
+    (!t.alternative || s.x.level !== 'design' || matchingLayers(s.x,t).length > 0))
+  const selected = t.relationChoice
+  const pinned = selected && selected.uid === source?.uid && usable.find((s) => s.x.id === selected.id)
+  // A tie across unrelated contexts must not be resolved by creation order.
+  const candidates = usable
+    .filter((s) => !s.context)
+    .map((s) => ({ s, matches: matchingLayers(s.x, t).length }))
+    .sort((a, b) => b.matches - a.matches || Number(!!a.s.x.inferred) - Number(!!b.s.x.inferred))
+  const [first, next] = candidates
+  const ambiguous = next && first.matches === next.matches && !!first.s.x.inferred === !!next.s.x.inferred
+  const state = selected ? pinned || null : first && !ambiguous ? first.s : null
+  const x = state?.x
+  const matched = x ? matchingLayers(x, t) : []
+  const pair = matched.length === 2 ? matched : null
+  const fromPrior = !!source && source !== own
+  const warning =
+    selected && !pinned
+      ? '所选关系已变化，需重新核对。'
+      : !states.length && outdated
+        ? '前版依据已变化，暂停引用。'
+        : !state && states.length
+          ? ambiguous
+            ? '多条关系同样适用，可指定本次要验证的一条。'
+            : '已有关系待复核，暂不自动采用。'
+          : ''
+  const scope = x
+    ? [fromPrior && '前版参考', x.inferred ? '从证据推测' : '团队假设', state.refs]
+        .filter(Boolean)
+        .join(' · ')
+    : ''
+  const metric = x ? x.metric + (x.guard ? '，同时检查' + x.guard : '') : ''
+  const layers = t.layers || []
+  const names = layers.map((id) => id + (t.moves?.[id] ? ' ' + t.moves[id].slice(0, 26) : ''))
+  const old =
+    !states.length &&
+    !layers.length &&
+    !outdated &&
+    own?.alt &&
+    own?.title &&
+    own.alt.trim() !== own.title.trim() &&
+    own.ev?.find((e) => e.kind === 'old' && observedEvidence(e))
+  const gap = x
+    ? '待验证 · ' + state.title + '。观察' + metric
+    : old
+      ? '待核对 ' +
+        old.id +
+        ' · 「' +
+        own.title.slice(0, 45) +
+        '」能接手「' +
+        own.alt.slice(0, 45) +
+        '」的哪些任务？'
+      : layers.length === 1
+        ? '在单一版上增加「' + names[0] + '」，能让更多人达标吗？'
+        : layers.length === 2
+          ? '「' + names[0] + '」和「' + names[1] + '」一起做，比只留一项多多少人达标？'
+          : layers.length
+            ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标人数？'
+            : ''
+  return {
+    source,
+    kind: own?.kind ?? source?.kind,
+    salesWarning: t.commercial && own?.kind !== 'internal' && lossWarning(scopedSales(own,t)),
+    states,
+    usable,
+    state,
+    fromPrior,
+    warning,
+    pair,
+    scope,
+    metric,
+    old,
+    gap: gap.slice(0, 160),
+  }
+}
+function demandReading(d) {
+  const s = d.state
+  if (!s) return d.warning || d.gap
+  return d.scope + '　' + s.title + '。' + (s.caution || s.action + '。') + '观察' + d.metric + '。'
+}
+function relationExperiment(s) {
+  const x = s.x
+  return {
+    stage: x.step === 'return' ? 6 : 1,
+    hypothesis: s.scope + '。' + s.title,
+    method: [s.caution, s.method, x.alternative && '其他解释　' + x.alternative, s.refs]
+      .filter(Boolean)
+      .join('\n')
+      .slice(0, 800),
+    metric: x.metric + (x.guard ? '。同时检查　' + x.guard : ''),
+    threshold: '改判条件　' + x.test,
+  }
+}
+function nextExperiment(t, m, d) {
+  const s = d.state
+  const hypothesis = s && relationExperiment(s)
+  if (!t.layers) {
+    if (d.old)
+      return {
+        stage: 1,
+        hypothesis: d.gap,
+        method:
+          '针对旧做法记录 ' + d.old.id + ' 复现同一任务，允许沿用旧办法或放弃，再观察切换后的任务去向。',
+        metric: '实际切换人数、仍沿用旧办法的人数和两版各自完成的任务量。',
+        threshold: '如果原有任务与投入没有转移，先核实是否只是额外使用。',
+      }
+    if (!hypothesis) return null
+    if (d.fromPrior) hypothesis.hypothesis = '前版参考，需重新验证。' + hypothesis.hypothesis
+    return hypothesis
+  }
+  const c = t.comparison && contribution(t)
+  const business = t.commercial && d.kind !== 'internal' && routeExperiment(t.commercial)
+  const measure = [
+    business?.metric,
+    m.goal && '原目标　' + m.goal,
+    m.metric,
+    d.metric,
+    '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
+    t.comparison?.secondary,
+  ]
+  const compare =
+    t.layers.length === 1
+      ? '对照旧做法、单一版和完整版。'
+      : '固定其余条件，分别撤去 ' + t.layers.join('、') + '，与单一版及完整版对照。'
+  const paired =
+    d.pair && (t.alternative || t.layers.length > 2) && !t.comparison?.pair
+      ? '再同时撤去 ' + d.pair.map((i) => t.layers[i]).join('、') + '，其余项保持不变。'
+      : ''
+  const prior = c
+    ? [
+        c.rows[0],
+        relationFeedback(t, d),
+        '另换一批，固定价格和其余设计。',
+        '前次依据　' + t.comparison.source,
+      ]
+    : [compare]
+  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' : t.gap || d.gap
+  return {
+    stage: c ? 7 : (hypothesis?.stage ?? 1),
+    hypothesis: [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800),
+    method: [d.salesWarning, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
+      .filter(Boolean)
+      .join(' ')
+      .slice(0, 800),
+    metric: [...new Set(measure.filter(Boolean))].join('　').slice(0, 800),
+    threshold: [business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
+      .filter(Boolean)
+      .join(' ').slice(0, 800),
+  }
+}
+function suggestedExperiment(t, m, r) {
+  const suggestion = nextExperiment(t, m, autoDemand(t, r))
+  if (
+    !suggestion ||
+    t.gates?.cards.some((card) =>
+      ['stage', 'hypothesis', 'method', 'metric', 'threshold'].every((key) => suggestion[key] === card[key]),
+    )
+  )
+    return null
+  return suggestion
+}
+function automaticText(t, m, r) {
+  const d = autoDemand(t, r)
+  const test = nextExperiment(t, m, d)
+  if (!test && !d.warning) return ''
+  return [
+    '## 自动关联 · 待验证',
+    demandReading(d),
+    test?.hypothesis,
+    test?.method,
+    test?.metric,
+    test?.threshold,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
+}
+function linkedDemandPanel(t, r) {
+  const d = autoDemand(t, r)
+  if (!d.states.length && !d.warning && !d.old) return ''
+  const s = d.state
+  return `<div class="rdSection"><h4>需求关系 · 自动关联</h4><p>${safe(demandReading(d))}</p>
+    ${s ? `<p>${safe(s.method)} 改判条件　${safe(s.x.test)}</p>` : ''}
+    ${r && !d.old && !d.fromPrior ? rbutton('basis', '查看需求关系 →', 'linkbtn', 'relations') : ''}</div>`
+}
+// A measured interaction is relevant only when both factor identities match.
+// A difference in aggregate counts cannot clear a requirement or a guard metric.
+function relationFeedback(t, d) {
+  const s = d.state
+  if (!s || !t.comparison) return ''
+  if (s.x.kind === 'conflict') return '还需单独核对「' + s.x.guard + '」，达标总数无法说明是否受损。'
+  if (s.x.kind !== 'complement') return s.method
+  if (!d.pair) return '改动与两个对象尚未一一对应，先核对名称，再判断互补。'
+  const p = t.comparison.pair
+  if (!p) return '先核对四组的可比条件，再判断互补。'
+  if (!d.pair.includes(p.a) || !d.pair.includes(p.b)) return '本次测的是另一对改动，原互补假设仍需单独验证。'
+  const c = contribution(t)
+  if (c.pair.interaction <= 0n) return '本次样本未支持正向互补，复测两项各自的增量。'
+  if (c.delta <= 0) return '交互为正，完整版仍未胜过最佳已测对照。优先复测简化版。'
+  return '本次样本支持继续复测互补，需换组核对新增成本和最终效果。'
+}
+function validationStep(t, m, r) {
+  const d = autoDemand(t, r)
+  const draft = nextExperiment(t, m, d)
+  if (!draft) return ''
+  return `<p><b>下一次验证</b>　${safe(draft.hypothesis)} ${safe(draft.method)}</p>
+    <p>${safe(draft.threshold)}</p>`
+}
+
+;
 const maxEvidence = 4000, maxEvidenceId = 9999999
 let excerpts = [],
   fileLabel = '',
@@ -18193,7 +20393,7 @@ async function applyFile() {
   renderR()
   toast('新增 ' + count + ' 条线索，重复片段已跳过')
 }
-function reportText(r, t = salesPlan(r)) {
+function reportText(r, t = salesPlan(r), includeMix = true) {
   if (!r) return ''
   const j = projectJudgement(r, t),
     c = j.cost,
@@ -18224,6 +20424,7 @@ function reportText(r, t = salesPlan(r)) {
         ' ' +
         unique([...x.plus, ...x.minus].map((e) => e.id)).join(' '),
     ),
+    ...(includeMix && t?.comparison ? ['## 组合贡献验证', ...contribution(t).rows, '对照来源　' + t.comparison.source] : []),
     '## 依据与缺口',
     '最强线索　' +
       (j.support
@@ -18253,6 +20454,9 @@ function reportText(r, t = salesPlan(r)) {
     ...marketSignals(r).map(
       ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
     ),
+    ...inferredRelations(r).map(x => ['## 需求关系 · 从证据推测，待验证', ...relationLines(relationState(r,x))].join('\n')),
+    ...(r.relations?.length ? ['## 需求关系 · 团队假设',
+      ...relationStates(r).map(s => relationLines(s).join('\n'))] : []),
     '## 最小实验',
     j.who + '　' + j.what,
     '指标　' + j.measure,
@@ -18276,7 +20480,7 @@ function reportText(r, t = salesPlan(r)) {
       : []),
     '## 证据原文及范围',
     ...r.ev.map((e) =>
-      [e.id + ' · ' + reqTypes[e.kind] + ' · ' + biases[e.bias], e.text, e.via, e.when, e.limit, e.url]
+      [e.id + ' · ' + reqTypes[e.kind] + ' · ' + biases[e.bias], e.text, e.event && decisionLine(e), e.via, e.when, e.limit, e.url]
         .filter(Boolean)
         .join('　'),
     ),
@@ -18339,7 +20543,7 @@ function historyR(fileRows) {
   const records = historySnapshot || rBank
   modal(
     '历史依据 · 打开对应方案',
-    '<div class="rform"><small>研究备份（JSON）仅含验证材料、成本及试销记录，不含品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。导入文件会直接补回缺失的研究，包括已删除的研究。</small><div class="tools2">' +
+    '<div class="rform"><small>研究备份（JSON）含验证材料、需求关系、成本及试销记录，不含组合对照、品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。导入文件会直接补回缺失的研究，包括已删除的研究。</small><div class="tools2">' +
       rbutton('backup', '下载研究备份', 'outlined') +
       rbutton('restore', '导入备份', 'outlined') +
       '<button type="button" class="outlined" id="backupRetry" hidden>重试导入，跳过期间删除的研究</button>' +
@@ -18549,8 +20753,11 @@ function readStudy(raw) {
       throw Error()
     ids.add(e.id)
     r.cursor = Math.max(r.cursor, Number(e.id.slice(1)) + 1)
+    if (e.edit !== undefined && (!Number.isSafeInteger(e.edit) || e.edit < 1)) throw Error()
     return {
       id: e.id,
+      ...(e.edit && { edit: e.edit }),
+      ...(e.event !== undefined && { event: readDecisionEvent(e.event) }),
       text: clean(e.text, 1800),
       via: clean(e.via, 1800),
       limit: clean(e.limit, 1800),
@@ -18563,6 +20770,14 @@ function readStudy(raw) {
   })
   if (Number.isSafeInteger(raw.cursor) && raw.cursor <= maxEvidenceId + 1)
     r.cursor = Math.max(r.cursor, raw.cursor)
+  if (raw.relations !== undefined) {
+    r.relations = readRelations(raw.relations)
+    // Neither a future id nor a future edit may resurrect an invalid citation.
+    const edits = new Map(r.ev.map(e => [e.id, e.edit || 0]))
+    for (const x of r.relations)
+      for (const ref of x.refs)
+        if (Number(ref.id.slice(1)) >= r.cursor || (edits.has(ref.id) && ref.edit > edits.get(ref.id))) throw Error()
+  }
   r.rev = Number.isSafeInteger(raw.rev) && raw.rev >= 0 ? raw.rev : 0
   // Only restore an analysis over exactly the same evidence set and revision.
   for (const key of ['marketAI', 'ai']) {
@@ -18686,6 +20901,12 @@ function recordForm(id = '', source) {
       ri('when', item.when, '标明发生或查阅时间', 0, '日期或观察窗口') +
       '</div>' +
       ri('limit', item.limit, '样本、分母、价格、所在市场及局限', 2, '样本与局限') +
+      `<details class="choiceEvent" ${item.event ? 'open' : ''}>
+        <summary>还原一次选择 · 角色、阶段和当时的备选（选填）</summary>
+        <div class="fields"><label>谁做选择<input name="actor" maxlength="100" value="${safe(item.event?.actor)}" placeholder="如使用团队或采购"></label>
+        <label>发生在哪一步<select name="step">${option([['','选择阶段'], ...Object.entries(decisionSteps)], item.event?.step)}</select></label></div>
+        <label>当时看得见、买得到的选项及取舍<textarea name="options" maxlength="300" rows="2" placeholder="也可以延后、沿用旧办法或放弃。请注明价格、可得性和实际结果。">${safe(item.event?.options)}</textarea></label>
+        <small>清空三项可取消标注。这些字段仅用于本地研究和导出。</small></details>` +
       ri('url', item.url, 'https://…', 0, '原文链接（选填）') +
       '<label class="checkR"><input type="checkbox" name="include" ' +
       ((existing ? item.include : study.ev.filter((a) => a.include).length < 15) ? 'checked' : '') +
@@ -18723,7 +20944,16 @@ function recordForm(id = '', source) {
   f.elements.url.maxLength = 2400
   f.onsubmit = async (e) => {
     e.preventDefault()
-    const raw = Object.fromEntries(new FormData(f))
+    const { actor, step, options, ...raw } = Object.fromEntries(new FormData(f))
+    if (actor.trim() || step || options.trim()) {
+      try {
+        raw.event = readDecisionEvent({ actor, step, options })
+      } catch {
+        f.querySelector('.choiceEvent').open = true
+        $('eHint').textContent = '请填齐角色、阶段和备选项，或将三项一起清空。'
+        return
+      }
+    }
     for (const k of ['via', 'text', 'limit', 'when', 'url']) {
       raw[k] = raw[k].trim()
       if (f.elements[k].required && !raw[k]) {
@@ -18749,8 +20979,14 @@ function recordForm(id = '', source) {
       return
     }
     const draft = evidenceDraft(study)
-    if (existing) draft.ev[draft.ev.indexOf(existing)] = { ...existing, ...add }
-    else entry(draft, add)
+    if (existing) {
+      const edited = { ...existing, ...add }
+      if (!add.event) delete edited.event
+      const changed = ['kind', 'text', 'via', 'when', 'limit', 'url', 'bias', 'event']
+        .some(key => JSON.stringify(existing[key]) !== JSON.stringify(edited[key]))
+      if (changed) edited.edit = (existing.edit || 0) + 1
+      draft.ev[draft.ev.indexOf(existing)] = edited
+    } else entry(draft, add)
     if (!(await storeR(draft))) return ($('eHint').textContent = studyWarning)
     $('modal').close()
     renderR()
@@ -19345,7 +21581,7 @@ let historySnapshot
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
-async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, proofOnly, publish }) {
+async function saveWorkspace({ plans, research, backup, linked = temp.review, priorId, removing, auto = false, proofOnly, publish }) {
   // Recording a direct observation or autosaving a study only depends on
   // the other side remaining linked. Joint edits still guard both versions.
   const planId = active
@@ -19355,7 +21591,7 @@ async function saveWorkspace({ plans, research, backup, linked = temp.review, re
   const edits = backup
     ? [researchShelf.edit(rBank, linked, { write: false, backup })]
     : [projectShelf.edit(plans || projects, planId, { write: !!plans, changesOnly: !!removing || (checkLink && !plans) }),
-       researchShelf.edit(research || rBank, linked, { write: !!research, changesOnly: !!removing || (checkLink && !research) })]
+       researchShelf.edit(research || rBank, linked, { dependency: priorId, write: !!research, changesOnly: !!removing || (checkLink && !research) })]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
     if (backup) return
@@ -19501,12 +21737,13 @@ function renderR() {
   $('rname').textContent = study.title || study.q || '未命名'
   $('rNav').innerHTML = Object.entries({
     records: '证据 ' + study.ev.length,
+    relations: '需求关系',
     market: '市场检索',
     cost: '成本测算',
   })
     .map(([id, n]) => rbutton('tab', n, id === rTab ? 'on' : '', id))
     .join('')
-  $('rContent').innerHTML = rTab === 'records' ? rRecords() : rTab === 'market' ? rMarket() : rCosts()
+  $('rContent').innerHTML = rTab === 'records' ? rRecords() : rTab === 'relations' ? relationPanel(study) : rTab === 'market' ? rMarket() : rCosts()
   rReport()
 }
 function rRecords() {
@@ -19555,6 +21792,8 @@ function rRecords() {
               ' ' +
               rlink(e.url, '原文') +
               '</small>' +
+              (e.event ? '<small>' + safe(decisionLine(e)) + '</small>' +
+                rbutton('fromEvent', '从这次选择判断关系 →', 'linkbtn', e.id) : '') +
               (e.limit ? '<small>' + safe(e.limit) + '</small>' : '') +
               '</section>',
           )
@@ -19563,9 +21802,9 @@ function rRecords() {
       : '<div class="rBlank"><p>暂无记录</p>' + rbutton('tab', '查找竞品 →', 'linkbtn', 'market') + '</div>')
   )
 }
-function rCite(list) {
+function rCite(list, limit = 8) {
   return unique(list.map((e) => e.id))
-    .slice(0, 8)
+    .slice(0, limit)
     .map((id) => rbutton('cite', id, 'cite', id))
     .join(' ')
 }
@@ -19585,6 +21824,7 @@ function rReport() {
   drawPlan()
   const r = study,
     j = projectJudgement(r, temp),
+    demand = autoDemand(temp,r),
     v = r.stage === 'check',
     quick = r.stage === 'quick',
     cost = j.cost,
@@ -19634,6 +21874,12 @@ function rReport() {
     '<div class="rdActions"><button type="button" class="linkbtn" data-rd="sales">试销台账 · ' +
     (r.batches?.length || 0) +
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
+    (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
+      (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
+      (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :
+        rbutton('tab', '查看关系与反例 →', 'linkbtn', 'relations'))) : '') +
+    (temp.comparison ? '<details class="rLayers"><summary>查看组合贡献与对照</summary>' +
+      contributionPanel(temp, false) + '</details>' : '') +
     fullDetail +
     (sessionNonce ? pivotUI(r) : '') +
     '<div id="rai" aria-live="polite">' +
@@ -19865,6 +22111,19 @@ document.addEventListener('click', async (e) => {
       break
     case 'add':
       recordForm()
+      break
+    case 'fromEvent': {
+      const seed = study.ev.find(e => e.id === key && e.event)
+      if (seed) relationForm('', seed, inferredRelations(study).find(x => x.refs[0].id === key))
+      break
+    }
+    case 'reviewInference': {
+      const suggestion = inferredRelations(study).find(x => x.id === key)
+      if (suggestion) relationForm('', null, suggestion)
+      break
+    }
+    case 'relation':
+      relationForm(key)
       break
     case 'evEdit':
       recordForm(key)
@@ -24269,9 +26528,11 @@ document.addEventListener('click', async (e) => {
     temp = {
       ...(temp.layers
         ? {
+            ...(temp.alternative && { alternative: true }),
             layers: temp.layers,
             moves: ideaResult.moves || temp.moves,
             gap: temp.gap,
+            ...(temp.gapEdited && { gapEdited: true }),
             base: temp.base,
             screening: currentNeed().label,
           }
@@ -24791,8 +27052,11 @@ function priorStudy(t) {
   return rBank.find((r) => r.uid === t?.originStudy)
 }
 function priorReference(q) {
-  const r = linkName(temp) || priorStudy(temp)
-  return r && norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
+  const own = linkName(temp)
+  const prior = priorStudy(temp)
+  const r = own && (own.ev.length || own.relations?.length || own.batches?.length || !prior) ? own : prior
+  if (!r || (r === prior && temp.originRev !== r.rev) || (r.subject && r.subject !== brief.t)) return {}
+  return norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
 }
 function inResearch() {
   return view === 'lab' && !!study && study.uid === temp.review && !!$('rDoc') && !$('req').hidden
@@ -25028,13 +27292,15 @@ function innovationBasis() {
 
 ;
 let explorer
-const depths = ['稳健 · 2 项', '突破 · 3–4 项', '开创 · 跨行业 5 项']
+const depths = ['单点验证 · 1×1', '多项组合 · 3–4 项', '跨行业 · 5 项']
 function resetExplorer() {
   explorer = {
-    mode: temp.layers ? 'mix' : 'single',
+    mode: temp.alternative ? 'review' : temp.layers ? 'mix' : 'business',
     ids: [choice, ...(temp.layers || [])],
-    depth: 0,
+    depth: 1,
     gap: temp.gap || '',
+    manualGap: !!(temp.gap || temp.gapEdited),
+    relationChoice: temp.relationChoice,
     moves: { ...temp.moves },
   }
 }
@@ -25076,7 +27342,7 @@ function suggested(check) {
           pick.reason.length <= 60 &&
           !state.result.picks.some((y, j) => j !== i && y.reason.slice(0, 14) === pick.reason.slice(0, 14))
             ? pick.reason
-            : layerAction(brief, x.ids[1])
+            : x.ids.slice(1).map(id => layerAction(brief,id)).join('。')
         return mixButton(
           'select',
           `<b>${x.angle}</b><span>${x.ids.map((id) => mixLabel(id).replace(' × ', '')).join(' ＋ ')}</span>
@@ -25088,15 +27354,17 @@ function suggested(check) {
       .join('')}</div>`
 }
 function mixBlocked(check) {
-  return check.stage === 'pause' || weakMix(temp.comparison)
+  return check.stage === 'pause' || weakMix(temp.comparison) || gatePaused(gateSummary(temp).decision)
 }
 function draftChanged() {
-  return explorer.ids.join() !== [choice, ...(temp.layers || [])].join()
+  return (temp.alternative && explorer.mode === 'mix') ||
+    explorer.ids.join() !== [choice, ...(temp.layers || [])].join()
 }
 function renderExplorer() {
   if (!$('explorer')) return
   const { mode, ids } = explorer
   const check = currentNeed()
+  const business = mode === 'business' && !inResearch()
   const blocked = mixBlocked(check)
   const changed = draftChanged()
   const reviewing = temp.layers && !changed
@@ -25111,11 +27379,16 @@ function renderExplorer() {
         ['CD', 'BC'].includes([id[2], other[2]].sort().join('')),
     ),
   )
+  const original = changed && ids.length > 1 && !blocked && model(brief, choice, temp)
+  const auto = original && draftDemand()
   const additions =
-    changed && ids.length > 1 && !blocked
+    original
       ? `
     <div class="mixDraft">
-      <label>单一版还有什么问题？<input maxlength="160" id="mixGap" value="${safe(explorer.gap)}" placeholder="选填 · 写下仍未解决的具体困难"></label>
+      <p class="rdNote">原目标　${safe(original.goal)}　原指标　${safe(original.metric)}</p>
+      <div id="draftRelation">${relationGuide(auto, true)}</div>
+      <label>单一版还有什么问题？<input maxlength="160" id="mixGap" value="${safe(explorer.manualGap ? explorer.gap : auto.gap)}" placeholder="选填 · 写下仍未解决的具体困难"></label>
+      <button type="button" class="linkbtn" id="autoGap" ${explorer.manualGap ? '' : 'hidden'}>恢复自动填写</button>
       <details ${experienceDesign(brief, choice) ? 'open' : ''}><summary>调整新增设计 · ${ids.length - 1} 项</summary>
         ${ids
           .slice(1)
@@ -25127,7 +27400,7 @@ function renderExplorer() {
       </details>
     </div>`
       : ''
-  const manual = `<div class="mixLine">${draftTags()}
+  const manual = `${temp.alternative ? '<small>手动组合从原单一版重新开始，保留已存的独立方案。</small>' : ''}<div class="mixLine">${draftTags()}
     ${ids.length < maxMethods ? mixButton('add', '＋ 添加方向') : ''}
     ${changed ? mixButton('reset', '取消更改') : ''}
     ${mixButton('apply', (check.stage === 'probe' ? '推演假设 · ' : '组合推演 · ') + ids.length, '', 'primary', !changed || !validSet(ids) || blocked ? 'disabled' : '')}</div>
@@ -25136,7 +27409,7 @@ function renderExplorer() {
   const step =
     check.stage === 'pause' || inResearch()
       ? 1
-      : mode === 'auto' || (mode === 'mix' && (!temp.layers || changed))
+      : business || mode === 'auto' || (mode === 'mix' && (!temp.layers || changed))
         ? 3
         : temp.comparison
           ? 5
@@ -25172,17 +27445,41 @@ function renderExplorer() {
       .join('')}
     </div>
     <div class="mixLine"><span class="needState">${safe(check.label)}</span>
-      <span class="needHint">${safe(hint)}</span>
-      ${mixButton('mode', 'AI 自由探索', 'auto', 'linkbtn', `aria-pressed="${mode === 'auto'}" ${blocked ? 'disabled' : ''}`)}
+      <span class="needHint">${safe(gatePaused(gateSummary(temp).decision) ? '项目已暂停，请先复核阶段决策。' : hint)}</span>
+      ${mixButton('mode', '商业方案推演', 'business', 'linkbtn', `aria-pressed="${business}" ${businessBlocked(check) ? 'disabled' : ''}`)}
+      ${mixButton('mode', sessionNonce ? '方法库 · AI 自由探索' : '方法库 · 自由组合', 'auto', 'linkbtn', `aria-pressed="${mode === 'auto'}" ${blocked ? 'disabled' : ''}`)}
     </div>
-    ${mode === 'mix' ? manual : mode === 'auto' && !blocked ? suggested(check) : ''}`
+    ${!inResearch() && !additions && !temp.layers ? relationGuide(autoDemand(temp, linkName(temp))) : ''}
+    ${business ? businessPanel(check) : mode === 'mix' ? manual : mode === 'auto' && !blocked ? suggested(check) : ''}`
+  if (business) bindBusiness(check)
   if ($('mixGap')) {
+    const sync = () => {
+      const d = draftDemand()
+      $('draftRelation').innerHTML = relationGuide(d, true)
+      if (!explorer.manualGap) $('mixGap').value = d.gap
+      $('autoGap').hidden = !explorer.manualGap
+    }
+    $('draftRelation').onchange = e => {
+      if (e.target.id !== 'useRelation') return
+      const id = e.target.value
+      explorer.relationChoice = id ? { uid: draftDemand().source.uid, id } : undefined
+      explorer.manualGap = false
+      sync()
+    }
+    $('autoGap').onclick = () => {
+      explorer.manualGap = false
+      explorer.relationChoice = undefined
+      sync()
+    }
     $('mixGap').oninput = (e) => {
+      explorer.manualGap = true
       explorer.gap = e.target.value
+      $('autoGap').hidden = false
     }
     document.querySelectorAll('[data-move]').forEach((input) => {
       input.oninput = () => {
         explorer.moves[input.dataset.move] = input.value.trim()
+        sync()
       }
     })
   }
@@ -25279,7 +27576,7 @@ async function applyMix() {
   const result = combineDesign(brief, ids, base, moves)
   // Preserve custom or model-authored designs when extending an existing combination.
   if (
-    temp.layers &&
+    !temp.alternative && temp.layers &&
     temp.layers.every((id, i) => ids[i + 1] === id && moves[id] === layerAction(brief, id, temp.moves))
   ) {
     const extra = ids.slice(1 + temp.layers.length)
@@ -25287,7 +27584,12 @@ async function applyMix() {
     result.goal = temp.goal
   }
   if (check.stage === 'cost' || check.stage === 'repair') result.trial = check.why + ' ' + result.trial
-  startVersion({ ...result, base, layers, moves, gap: explorer.gap.trim(), screening: check.label })
+  startVersion({
+    ...result, base, layers, moves, gap: explorer.manualGap ? explorer.gap.trim() : '',
+    ...(explorer.manualGap && !explorer.gap.trim() && { gapEdited: true }),
+    ...(explorer.relationChoice && { relationChoice: explorer.relationChoice }),
+    screening: check.label,
+  })
 }
 function startVersion(draft) {
   temp = { ...draft, ...priorReference(brief.q), ...projectBranch(temp, active) }
@@ -25318,34 +27620,111 @@ function returnToSingle() {
   }
   $('explorer').scrollIntoView({ block: 'start' })
 }
-function reviewLines(t, b = brief) {
+function draftDemand() {
+  const layers = explorer.ids.slice(1)
+  const moves = Object.fromEntries(layers.map(id => [id, layerAction(brief, id, explorer.moves)]))
+  return autoDemand({ ...temp, layers, moves, relationChoice: explorer.relationChoice }, linkName(temp))
+}
+function relationGuide(d, changing = false) {
+  if (!d.states.length && !d.warning && !changing) return ''
+  const select = changing && d.usable.length
+    ? `<label>用于本次验证的关系<select id="useRelation">${option(
+        [['', '自动匹配'], ...d.usable.map(s => [s.x.id, safe(s.title)])],
+        explorer.relationChoice?.id || '',
+      )}</select></label>`
+    : ''
+  return `<div class="relationGuide"><b>${d.fromPrior ? '前版关系 · 仅作假设' : '需求关系'}</b>　
+    ${safe(d.states.length || d.warning ? demandReading(d) : '根据当前改动生成对照问题，修改设计后会同步更新。')}
+    ${d.pair ? `<small>　已匹配 ${d.pair.map(i => (changing ? explorer.ids.slice(1) : temp.layers)[i]).join(' 和 ')}</small>` : ''}
+    ${!changing && !d.fromPrior && d.states.length ? rbutton('basis', '查看关系', 'linkbtn', 'relations') : ''}
+    ${select}</div>`
+}
+function contributionPanel(t, canPlan = true) {
+  const result = contribution(t)
+  const feedback = relationFeedback(t, autoDemand(t, linkName(t)))
+  const { counts, without = [] } = t.comparison
+  const [n, old, single, full] = counts
+  const bars = [['旧做法', old], ['单一版', single], ['完整版', full]]
+  if (t.layers.length > 1)
+    t.layers.forEach((id,i) => bars.push(['撤去 ' + id, without[i]]))
+  const p = t.comparison.pair
+  if (p?.onlyB != null) bars.push(['只加 ' + t.layers[0], p.onlyB])
+  if (p?.neither != null) bars.push(['撤去 A、B', p.neither])
+  return `<div class="mixContribution">
+    <b>组合贡献验证</b>
+    <p>${safe(result.rows[0])}</p>
+    <div class="mixBars">${bars.map(([name, value]) =>
+      `<div><span>${name}</span><progress aria-label="${name}达标人数" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
+        <strong>${value == null ? '未测' : value + ' 人'}</strong></div>`).join('')}</div>
+    ${result.rows.slice(1).map(text => `<p>${safe(text)}</p>`).join('')}
+    ${feedback ? `<p><b>回看关系假设</b>　${safe(feedback)}</p>` : ''}
+    ${result.title ? `<b class="risk">${result.title}</b>` : ''}
+    ${canPlan && !gatePaused(gateSummary(t, linkName(t)).decision) ?
+      `<div class="rdActions">${gateButton('contribution', '按本次对照制定复测', 'linkbtn')}</div>` : ''}
+  </div>`
+}
+function contributionFields(prev, t, linked) {
+  const { layers, alternative } = t
+  const pair = prev?.pair
+  const selected = pair ? [pair.a, pair.b] : linked || [0,1]
+  const measureBoth = alternative || layers.length > 2
+  const one = layers.length === 1
+  const options = layers.map((id,i) => [i, id + ' · ' + safe(alternative ? t.moves[id] : mixLabel(id))])
+  const choose = (key, label, index) =>
+    `<label>${label}<select name="${key}">${option(options, index)}</select></label>`
+  return `<details class="mixMore" ${pair || prev?.finance || prev?.secondary ? 'open' : ''}>
+    <summary>四组比较、其他指标与新增成本 · 选填</summary>
+    <p>${one ? '仅当单一版相对旧做法只改了 A，且新增项 B 能独立实现时，补测只加 B 的版本。' :
+      measureBoth ? '选择两项，填齐它们各自撤去的人数。其他设计不变，再测一次同时撤去这两项。无法独立撤去时，跳过四组比较。' :
+      '单一版作为基线。逐项撤去的两格填齐后，无需额外测试。撤去 A 得到只加 B 的结果。'}</p>
+    <div class="fields">${measureBoth ? choose('pairA','改动 A',selected[0]) + choose('pairB','改动 B',selected[1]) : ''}
+    ${one || measureBoth ? `<label>${one ? '旧做法只加 ' + layers[0] : '同时撤去 A、B'} 后达标人数
+      <input name="extraCount" type="number" min="0" step="1" value="${pair?.onlyB ?? pair?.neither ?? ''}"></label>` : ''}</div>
+    <label><input type="checkbox" name="confirmed" ${pair ? 'checked' : ''}> 两项能独立调整，四组按同一标准和观察窗比较，客群、价格和其他条件可比。计算交互差</label>
+    <label>其他指标、结果与局限<input name="secondary" maxlength="300" placeholder="如洒漏次数、脆感盲评，哪些条件没能固定" value="${safe(prev?.secondary)}"></label>
+    <h4>相对最佳已测对照的增量试算</h4>
+    <p>只在每次达标带来相同贡献时填写。额外投入按本组总额计算，不写入试销实账。两项都留空可跳过。</p>
+    <div class="fields">${[['unit','每次达标贡献'],['extra','本组额外投入']].map(([k,label]) =>
+      `<label>${label}（元）<input name="${k}" inputmode="decimal" maxlength="12" value="${prev?.finance ? prev.finance[k] / 100 : ''}"></label>`).join('')}</div>
+  </details>`
+}
+function layerLines(t, b = brief) {
   if (!t.comparison) return []
   const { stage } = needCheck(scopedSales(linkName(t), t), t.comparison)
   return layerReview(t.layers, t.comparison, stage).map(
     ({ id, without, label }) =>
       id +
       ' ' +
-      methodTag(b, byid.get(id)) +
+      (t.alternative ? t.moves[id] : methodTag(b, byid.get(id))) +
       ' · ' +
       (without == null ? '' : '撤去后 ' + without + ' 人达标 · ') +
-      label,
+      label + (without == null ? '' : ' · 加回后' + (without === t.comparison.counts[3] ? '持平，先复测' :
+        (without < t.comparison.counts[3] ? '多 ' : '少 ') + Math.abs(t.comparison.counts[3] - without) + ' 人达标')),
   )
+}
+function reviewLines(t, b = brief) {
+  return t.comparison ? [...contribution(t).rows, ...layerLines(t, b)] : []
 }
 function mixReview() {
   if (!temp.layers) return ''
   const check = needCheck(scopedSales(linkName(temp), temp), temp.comparison)
   const summary = compareResult(temp.comparison)
+  const demand = autoDemand(temp, linkName(temp))
   const controls = temp.layers
     .map((id) => {
+      if (temp.alternative) return `<p><b>${id}</b>　${safe(temp.moves[id])}</p>`
       const a = byid.get(id)
       return `<p><b>${mixLabel(id)}</b>　${safe(layerAction(brief, id, temp.moves))}。观察${safe(experienceDesign(brief, id)?.metric || needs[intent(a)].metric)}。</p>`
     })
     .join('')
-  return `<section class="mixReview"><div class="mixLine"><b>组合复核</b>
+  return `${commercialReview(temp)}<section class="mixReview"><div class="mixLine"><b>组合复核</b>
     <span>${safe(check.label)}</span>${mixButton('compare', summary ? '修改对照' : '录入对照')}</div>
     <small>${safe(check.why)}</small>
+    ${relationGuide(demand)}
+    ${!demand.state && !temp.gap && !temp.gapEdited ? `<p>待验证　${safe(demand.gap)}</p>` : ''}
     ${summary && check.why !== summary ? '<p>' + safe(summary) + '</p>' : ''}
-    ${reviewLines(temp)
+    ${summary ? contributionPanel(temp) : ''}
+    ${layerLines(temp)
       .map((line) => '<p>' + safe(line) + '</p>')
       .join('')}
     ${temp.retention ? '<p>上次取舍　' + safe(temp.retention) + '</p>' : ''}
@@ -25356,8 +27735,10 @@ function mixReview() {
 function compareForm() {
   if (!temp.layers || draftChanged()) return
   const prev = temp.comparison
+  const demand = autoDemand(temp, linkName(temp))
+  const plan = nextExperiment(temp, model(brief, choice, temp), demand)
   // Older records always used one cohort. Never reinterpret their counts.
-  const independent = prev ? !!prev.independent : !!experienceTrack(brief)?.group
+  const independent = prev ? !!prev.independent : temp.alternative || !!experienceTrack(brief)?.group
   const extra =
     temp.layers.length < 2
       ? ''
@@ -25373,7 +27754,14 @@ function compareForm() {
   modal(
     '再次验证需求',
     `<form id="mixForm" class="editor"><p>${independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标人数。</p>
-    ${temp.gap ? '<p>待核对 · ' + safe(temp.gap) + '</p>' : ''}
+    ${temp.alternative ? '<p>单一版是独立对照。整套比较无法拆出价格、渠道或产品各自的贡献。单测时请固定其余条件，同时撤去两项的结果需要单独测量。</p>' : ''}
+    <div class="relationGuide"><b>本次自动关联</b>
+      <p>${safe(temp.gap || demand.gap)}</p>
+      ${demand.state ? `<p>${safe(demand.scope + '。' + demand.state.method + ' 改判条件　' + demand.state.x.test)}</p>` : ''}
+      ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
+      ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}
+      ${prev ? `<p>${safe(plan.method)}</p>` : ''}</div>
+    <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(model(brief, choice, temp).metric)}。若只测到中间行为，请另记最终结果。</p>
     <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
     <div class="fields">${[
       independent ? '每组参与人数' : '参与人数',
@@ -25387,32 +27775,83 @@ function compareForm() {
       )
       .join('')}</div>
     <label>达标标准与记录来源<textarea name="source" required maxlength="200">${safe(prev?.source)}</textarea></label>${extra}
+    ${contributionFields(prev, temp, demand.pair)}
     <small role="alert" id="mixError"></small><button class="primary">保存对照</button></form>`,
   )
-  // A new cohort or criterion invalidates earlier leave-one-out counts.
-  if (prev?.without) {
-    const clear = () => {
-      for (const field of $('mixForm').querySelectorAll('[name=without]')) field.value = ''
-      $('mixError').textContent = '请按新样本和标准重新填写逐项结果。'
-    }
-    $('mixForm').querySelector('[name=count]').oninput = clear
-    $('mixForm').elements.source.oninput = clear
+  const editor = temp
+  const f = $('mixForm')
+  const error = $('mixError')
+  const fields = f.elements
+  const invalidate = () => {
+    if (fields.extraCount) fields.extraCount.value = ''
+    fields.confirmed.checked = false
   }
-  $('mixForm').onsubmit = async (e) => {
+  // New cohort, criteria, or a different pair invalidate their dependent inputs.
+  f.oninput = e => {
+    error.textContent = ''
+    const field = e.target
+    if ((field.name === 'source' || field === fields.count[0]) && prev) {
+      for (const input of f.querySelectorAll('[name=without], [name=secondary]')) input.value = ''
+      invalidate()
+      error.textContent = '样本或标准已变，请重新填写逐项结果及试算。'
+    }
+    if (field.name === 'pairA' || field.name === 'pairB') invalidate()
+    if (['count','source','pairA','pairB','extraCount','without'].includes(field.name)) {
+      if (fields.unit.value || fields.extra.value) {
+        fields.unit.value = fields.extra.value = ''
+        error.textContent = '对照已变，请按新的最佳对照重新填写增量试算。'
+      }
+    }
+  }
+  f.onsubmit = async (e) => {
     e.preventDefault()
-    const form = new FormData(e.target)
+    if (editor !== temp) return (error.textContent = '方案已更新，请重新打开对照。')
+    const form = new FormData(f)
     const data = { counts: form.getAll('count').map(Number), source: form.get('source').trim() }
     const without = form.getAll('without').map((v) => (v === '' ? null : Number(v)))
     if (independent) data.independent = true
     if (without.length) data.without = without
-    if (!compareResult(data, temp.layers.length))
-      return ($('mixError').textContent = '请核对记录来源和人数，达标人数不能超过参与人数。')
+    const count = temp.layers.length
+    const extra = fields.extraCount?.value
+    if (!compareResult(data, count))
+      return (error.textContent = '请核对记录来源和人数，达标人数不能超过参与人数。')
+    if (extra && !fields.confirmed.checked)
+      return (error.textContent = '请先确认四组条件可比，或清空补测人数。')
+    if (fields.confirmed.checked) {
+      if (extra === '') return (error.textContent = '请填写补测达标人数。未测时请取消四组比较。')
+      const fallback = prev?.pair ? [prev.pair.a, prev.pair.b] : demand.pair || [0,1]
+      const a = Number(fields.pairA?.value ?? fallback[0]), b = Number(fields.pairB?.value ?? fallback[1])
+      data.pair = count === 1 ? { confirmed: true, onlyB: Number(extra) } :
+        { confirmed: true, a, b, ...((temp.alternative || count > 2) && { neither: Number(extra) }) }
+      if (!validContribution(data, count))
+        return (error.textContent = '请选不同的两项并填齐逐项撤去人数。补测人数不能超过参与人数。')
+    }
+    if (fields.secondary.value.trim()) data.secondary = fields.secondary.value.trim()
+    const amounts = [fields.unit.value.trim(), fields.extra.value.trim()]
+    if (amounts.some(Boolean)) {
+      if (!amounts.every(v => /^\d{1,9}(\.\d{1,2})?$/.test(v)))
+        return (error.textContent = '请填齐两项非负金额，最多两位小数，或同时留空。')
+      data.finance = { unit: saleCents(Number(amounts[0])), extra: saleCents(Number(amounts[1])) }
+      if (!validContribution(data, count)) return (error.textContent = '合计超过精确到分的范围，请拆分样本。')
+    }
     const draft = { ...temp, comparison: data }
     if (JSON.stringify(prev) !== JSON.stringify(data)) delete draft.retention
     if (!draft.verdict || draft.verdict === '尚未实测') draft.verdict = '正在验证'
     if (!(await savePlan({ draft }))) return ($('mixError').textContent = studyWarning)
     $('modal').close()
     document.querySelector('.mixReview').scrollIntoView({ block: 'center' })
+  }
+}
+function reducedAlternative(t, kept, subject) {
+  const moves = Object.fromEntries(kept.map(id => [id, t.moves[id]]))
+  const single = kept.length === 1
+  return {
+    name: (subject + ' · ' + (single ? kept[0] + ' 单项' : kept.length + ' 项精简') + '复测').slice(0, 80),
+    plan: kept.map(id => moves[id]).join('\n'),
+    goal: t.goal || t.base.goal,
+    opp: '核对保留的动作能否独立交付，重新确认报价、成本和履约条件。',
+    trial: '用新样本按相同标准对照原方案和精简版，记录达标人数、实付与交付成本。',
+    ...(!single && { alternative: true, base: t.base, layers: kept, moves }),
   }
 }
 function trimForm() {
@@ -25422,19 +27861,21 @@ function trimForm() {
   const check = needCheck(scopedSales(linkName(temp), temp), comparison)
   const pause = currentNeed().stage === 'pause'
   const rows = layerReview(layers, comparison, check.stage)
-  const lines = reviewLines(temp)
-  const fallback = comparison.counts[2] >= comparison.counts[3] && rows.every((row) => row.without == null)
+  const lines = layerLines(temp)
+  // Separate removals do not establish the effect of dropping them together.
+  const singleDrop = rows.filter(row => row.drop).length === 1
+  const fallback = comparison.counts[2] > comparison.counts[3] && rows.every((row) => row.without == null)
   modal(
     '精简设计',
     `<form class="editor" id="trimForm">
-    <p>${safe(compareResult(comparison))}</p>
+    <p>${safe(compareResult(comparison))}</p>${contributionPanel(temp, false)}
     <small>${safe(comparison.source)}</small>
-    <p>${safe(pause ? currentNeed().label : check.label)} · ${pause ? '仅可退回单一版。' : '勾选要剔除的改动。'}</p>
+    <p>${safe(pause ? currentNeed().label : check.label)} · ${pause ? '仅可退回单一版。' : '勾选要剔除的改动。持平时先查其他收益，单独撤去的效果不能直接相加。'}</p>
     ${fallback && !pause ? '<small>组合未超过单一版，建议先退回单一版。尚无逐项结果。</small>' : ''}
     ${rows
       .map(
         ({ id, drop }, i) =>
-          `<label class="trimRow"><input type="checkbox" name="drop" value="${id}" ${drop || fallback || pause ? 'checked' : ''} ${pause ? 'disabled' : ''}>
+          `<label class="trimRow"><input type="checkbox" name="drop" value="${id}" ${(drop && singleDrop) || fallback || pause ? 'checked' : ''} ${pause ? 'disabled' : ''}>
         <span>${safe(layerAction(brief, id, temp.moves))}<small>${safe(lines[i])}</small></span></label>`,
       )
       .join('')}
@@ -25453,7 +27894,14 @@ function trimForm() {
       button.textContent = '记录暂留'
       return
     }
-    button.textContent = kept.length ? '另存精简版' : '另存单一版'
+    button.textContent = !kept.length ? '另存单一版' :
+      temp.alternative && kept.length === 1 ? '另存独立单项' : '另存精简版'
+    if (temp.alternative && kept.length) {
+      const draft = reducedAlternative(temp, kept, brief.q)
+      $('trimPreview').innerHTML = `<label>仅保留以下动作<textarea readonly rows="4">${safe(draft.plan)}</textarea></label>
+        <small>新版本须重新核对依赖条件、定价、成本和履约能力。原试算及对照结果留在精简前的方案中。</small>`
+      return
+    }
     const plan = kept.length ? combineDesign(brief, [choice, ...kept], base, temp.moves).plan : base.plan
     $('trimPreview').innerHTML = kept.length
       ? `<label>精简方案 · 核对保留的设计<textarea required name="plan" rows="4">${safe(plan)}</textarea></label>`
@@ -25468,6 +27916,7 @@ function trimForm() {
     const drop = removed()
     const reason = form.elements.reason.value.trim()
     const kept = layers.filter((id) => !drop.includes(id))
+    if (drop.length && gatePaused(gateSummary(temp).decision)) return toast('请先复核阶段决策，再另存精简方案')
     if (kept.length && currentNeed().stage === 'pause') return
     if (!drop.length) {
       const retention = '暂留全部改动，待复测' + (reason ? ' · ' + reason : '')
@@ -25476,17 +27925,23 @@ function trimForm() {
     }
     const original = !kept.length && savedControl()
     const { name, plan, goal, opp, trial } = original ? model(original.brief, choice, original.temp) : base
-    const draft = kept.length
-      ? {
-          ...combineDesign(brief, [choice, ...kept], base, temp.moves),
-          base,
-          layers: kept,
-          moves: Object.fromEntries(kept.map((id) => [id, layerAction(brief, id, temp.moves)])),
-          gap: temp.gap,
-          screening: currentNeed().label,
-          plan: form.elements.plan.value.trim(),
-        }
-      : { name, plan, goal, opp, trial }
+    let draft
+    if (!kept.length) draft = { name, plan, goal, opp, trial }
+    else if (temp.alternative) {
+      draft = reducedAlternative(temp, kept, brief.q)
+      if (draft.layers) draft.screening = currentNeed().label
+    } else {
+      draft = {
+        ...combineDesign(brief, [choice, ...kept], base, temp.moves),
+        base,
+        layers: kept,
+        moves: Object.fromEntries(kept.map((id) => [id, layerAction(brief, id, temp.moves)])),
+        gap: temp.gap,
+        ...(temp.gapEdited && { gapEdited: true }),
+        screening: currentNeed().label,
+        plan: form.elements.plan.value.trim(),
+      }
+    }
     if (!draft.plan) {
       form.elements.plan.value = ''
       return form.elements.plan.reportValidity()
@@ -25495,10 +27950,7 @@ function trimForm() {
       '由「' +
       temp.name +
       '」剔除 ' +
-      methodLine(
-        drop.map((id) => byid.get(id)),
-        brief,
-      ) +
+      (temp.alternative ? drop.join('、') : methodLine(drop.map((id) => byid.get(id)), brief)) +
       '。' +
       compareResult(comparison) +
       (reason ? ' 取舍理由 · ' + reason : '')
@@ -25506,6 +27958,10 @@ function trimForm() {
     draft.refinementNotes = lines.join('。')
     draft.refinedFrom = active
     if (original) brief = structuredClone(original.brief)
+    if (temp.alternative && kept.length === 1) {
+      choice = kept[0]
+      brief = { ...brief, custom: true, from: '', hot: '' }
+    }
     $('modal').close()
     startVersion(draft)
   }
@@ -25516,6 +27972,17 @@ document.addEventListener('click', (e) => {
   const { mix, value } = el.dataset
   const ids = explorer.ids
   switch (mix) {
+    case 'reviewBusiness':
+      resetExplorer()
+      break
+    case 'editBusiness':
+      return editBusiness(+value)
+    case 'route':
+      return chooseBusiness(+value)
+    case 'restoreBusiness':
+      delete explorer.business
+      businessDraft(currentNeed()).open = true
+      break
     case 'reset':
       resetExplorer()
       break
@@ -25530,7 +27997,11 @@ document.addEventListener('click', (e) => {
         explorer.viewSingle = true
         explorer.ids = [choice]
       }
-      if (value === 'auto') explorer.ids = [choice, ...(temp.layers || [])]
+      if (value === 'auto' || value === 'business') explorer.ids = [choice, ...(temp.layers || [])]
+      if (temp.alternative && (value === 'mix' || value === 'auto')) {
+        if (value === 'mix') explorer.ids = [choice]
+        explorer.moves = {}
+      }
       explorer.mode = value
       break
     case 'add':
@@ -25695,6 +28166,9 @@ function changePreview({ key, title, saved, row, historic, retained }) {
   if (!saved) return '新增' + safe(title)
   const labels = key === plansKey ? new Map(edits) : new Map(Object.entries(reqFields))
   labels.set('ev', '研究材料')
+  labels.set('relations', '需求关系')
+  labels.set('comparison', '组合贡献验证')
+  labels.set('commercial', '商业方案与经营假设')
   labels.set('review', '关联研究')
   const fields = []
   function compare(a, b) {
