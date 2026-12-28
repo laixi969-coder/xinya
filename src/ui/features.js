@@ -22,11 +22,13 @@ function anchorExcerpt(r, id) {
   )
 }
 function marketUI(r) {
-  const a = r.marketAI,
+  const draft = analysisDrafts.get(r)?.marketAI,
+    a = draft || r.marketAI,
     count = marketInputs(r).length,
     busy = marketWork?.uid === r.uid
   return `<section class="modelRead" id="marketRead"><div class="sline">${routeChip('market')}<button class="outlined" id="runMarket" type="button" ${busy ? 'disabled' : ''}>${busy ? '分析中…' : a ? '重新分析市场' : 'AI 市场分析'}</button></div>
  <small>${count ? '已选 ' + count + ' 条市场摘录' : '未选摘录，仅生成假设。'}</small>
+ ${draft ? '<p>分析未保存，请导出报告。</p>' : ''}
  ${busy ? '<p>正在比较替代品与渠道…</p>' : marketWork?.error && marketWork.id === r.uid ? `<p>${safe(marketWork.error)}</p>` : ''}
  ${!a ? '' : a.rev !== r.rev ? '<p>资料已变，请重新分析市场。</p>' : `<details open><summary>${a.used.length ? '市场解读 · 待核查' : '调研假设 · 无市场依据'}</summary><small>${safe(a.model)}</small>${a.anchor ? anchorExcerpt(r, a.anchor) : ''}${aiParagraphs(a, marketLabels)}${a.used.length ? '<p>阅读材料 ' + rCite(r.ev.filter((e) => a.used.includes(e.id))) + '</p>' : ''}</details>`}</section>`
 }

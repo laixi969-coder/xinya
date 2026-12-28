@@ -55,7 +55,7 @@ let projects = [],
   temp = {},
   checked = [],
   storageOK = true
-const projectShelf = recordStore(labKey, (z) => {
+function readPlan(z) {
   const b = z?.brief
   if (
     !b ||
@@ -115,7 +115,8 @@ const projectShelf = recordStore(labKey, (z) => {
   )
     throw Error()
   return z
-})
+}
+const projectShelf = recordStore(labKey, readPlan)
 projects = projectShelf.rows
 storageOK = !projectShelf.damaged
 const labButton = (act, txt, cl = '', id = '') =>
@@ -551,6 +552,7 @@ function editPlan() {
   )
 }
 async function savePlan({ message = '已保存到「我的方案」', research, draft = temp } = {}) {
+  const editor = temp
   const q = {
     uid: active || crypto.randomUUID().replaceAll('-', ''),
     choice,
@@ -560,6 +562,12 @@ async function savePlan({ message = '已保存到「我的方案」', research, 
   }
   const plans = [q, ...projects.filter((x) => x.uid !== active)]
   if (!(await saveWorkspace({ plans, research, linked: draft.review }))) return false
+  // A type or focus change can start another design while this save is queued.
+  // The commit belongs in the archive, but cannot resume actions in the new editor.
+  if (temp !== editor) {
+    toast('原方案已保存。当前方案请另行保存。')
+    return false
+  }
   active = q.uid
   temp = draft
   drawPlan()

@@ -167,11 +167,11 @@ document.addEventListener('click', async (e) => {
       renderR()
       break
     case 'export':
-      downloadR(reportText(study), '真需求研究-' + study.q.replace(/[^\u4e00-\u9fffa-z0-9]/gi, '') + '.md')
+      downloadR(reportText(withDraftAnalyses(study)), '真需求研究-' + study.q.replace(/[^\u4e00-\u9fffa-z0-9]/gi, '') + '.md')
       break
     case 'backup':
       downloadR(
-        JSON.stringify({ format: 'pinlei-req-1', records: rBank }),
+        JSON.stringify({ format: 'pinlei-req-1', records: rBank.map(withDraftAnalyses) }),
         '真需求研究-' + dayR() + '.json',
         'application/json',
       )

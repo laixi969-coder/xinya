@@ -2,7 +2,7 @@
 // A replacement seeds a damaged document without using the app's own decoder.
 module.exports = function browserStorage(page, replacement) {
   return page.evaluate((replacement) => new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 1)
+    const open = indexedDB.open('xinya')
     open.onerror = () => reject(open.error)
     open.onupgradeneeded = () => open.transaction.abort()
     open.onsuccess = () => {

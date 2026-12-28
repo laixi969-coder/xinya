@@ -50,6 +50,7 @@ SCRIPTS = [
     "photo",
     "flow",
     "explore",
+    "legacy",
 ]
 
 

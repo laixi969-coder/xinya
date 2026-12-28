@@ -298,7 +298,8 @@ async function queryMarket(q, country, mode, app = '') {
 }
 const rModelNote = 'AI 假设 · 待核实'
 function aiPanel() {
-  const a = study.ai
+  const draft = analysisDrafts.get(study)?.ai
+  const a = draft || study.ai
   if (aiPending === study.uid) return '<div class="reading" role="status">正在分析…</div>'
   if (aiError) return '<p class="eHint">' + safe(aiError) + '</p>'
   if (!a) return ''
@@ -331,7 +332,7 @@ function aiPanel() {
         '<p><b>阅读范围</b>　' +
         (a.used.length ? rCite(study.ev.filter((e) => a.used.includes(e.id))) : '仅方案背景，无一手证据') +
         '</p>' +
-        rbutton('adopt', '采用为新版 →', 'outlined')) +
+        (draft ? '<p>分析未保存，请导出报告。</p>' : rbutton('adopt', '采用为新版 →', 'outlined'))) +
     '</details>'
   )
 }

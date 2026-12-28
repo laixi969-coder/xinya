@@ -312,6 +312,17 @@ async function storeR(changes, auto = false) {
   if ($('rSaved')) $('rSaved').textContent = '已存本机'
   return true
 }
+// A failed analysis belongs only to its original evidence snapshot. It remains
+// available for preview and explicit export, never for another transaction.
+const analysisDrafts = new WeakMap()
+function withDraftAnalyses(r) {
+  const draft = analysisDrafts.get(r)
+  return draft ? { ...r, ...draft } : r
+}
+function researchSaveLabel(r) {
+  if (analysisDrafts.has(r)) return '分析未保存，请备份'
+  return !rStored ? '请备份' : rBank.includes(r) ? '已存本机' : r.example ? '样例' : '未保存'
+}
 async function storeAnalysis(r, rev, key, result) {
   // Two analyses can finish together. Serialize their publication without
   // keeping a transaction open while waiting for either network request.
@@ -324,11 +335,16 @@ async function storeAnalysis(r, rev, key, result) {
     linked: r.uid,
     auto: true,
     publish(ok) {
-      // Keep both parallel analyses on the same evidence object. Even a failed
-      // result is available for export, without advancing the disk baseline.
-      r[key] = next[key]
-      if (ok) rBank[rBank.indexOf(next)] = r
-      else if ($('rSaved')) $('rSaved').textContent = '未保存，请备份'
+      const draft = analysisDrafts.get(r) || {}
+      if (ok) {
+        // A second in-flight analysis still refers to the same evidence object.
+        r[key] = next[key]
+        rBank[rBank.indexOf(next)] = r
+        delete draft[key]
+      } else draft[key] = next[key]
+      if (Object.keys(draft).length) analysisDrafts.set(r, draft)
+      else analysisDrafts.delete(r)
+      if (study === r && $('rSaved')) $('rSaved').textContent = researchSaveLabel(r)
     },
   })
 }
@@ -384,7 +400,7 @@ function rRecords() {
     rbutton('add', '＋ 添加证据', 'primary') +
     rbutton('import', '导入资料', 'outlined') +
     '<small id="rSaved">' +
-    (!rStored ? '请备份' : rBank.includes(r) ? '已存本机' : r.example ? '样例' : '未保存') +
+    researchSaveLabel(r) +
     '</small></div>' +
     '<div class="guideR">' +
     (ev.length ? 'AI 仅读取勾选摘录，最多 15 条，每条前 290 字。' : '') +
