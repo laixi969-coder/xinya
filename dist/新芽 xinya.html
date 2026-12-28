@@ -790,10 +790,12 @@ body:has(dialog[open]) {
   font-size: 14px;
   line-height: 1.75;
 }
-#legacyState + ul {
+#legacyState + ul,
+#backupChoices {
   overflow-wrap: anywhere;
 }
-#legacyState + ul summary {
+#legacyState + ul summary,
+#backupChoices summary {
   color: var(--primary);
   cursor: pointer;
 }
@@ -5573,6 +5575,7 @@ p + .rdActions,
 const dataKeys = ['ideas-v1', 'req-1', 'v1', 'llm-v1', 'image-prefs-v1'].map((k) => 'category-room/' + k)
 const [plansKey, studiesKey] = dataKeys
 let startupData = new Map()
+let startupMarker = {}
 let startupError = ''
 let database
 
@@ -5621,7 +5624,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 3)
+    const open = indexedDB.open('xinya', 4)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -5631,9 +5634,9 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // Fence out v2 writers that would discard deletion and revision history.
+      // Older writers do not check restore generations or review sequence numbers.
       // Preserve their exact baseline, including any still unreviewed changes.
-      if (event.oldVersion === 2) return
+      if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()
       const docs = event.oldVersion ? tx.objectStore('documents') : open.result.createObjectStore('documents')
       const meta = open.result.createObjectStore('migration')
@@ -5712,9 +5715,9 @@ function transact(keys, update, updateMarker) {
         raw.set(key, request.result)
         if (!update || raw.size !== keys.length) return
         try {
+          const writes = update(raw, marker && marker.result)
           const nextMarker = updateMarker?.(marker.result)
-          const writes = update(raw)
-          if (updateMarker) tx.objectStore('migration').put(nextMarker, 'legacy')
+          if (nextMarker) tx.objectStore('migration').put(nextMarker, 'legacy')
           for (const [id, value] of writes) store.put(value, id)
         } catch (err) {
           failure = err
@@ -5750,6 +5753,7 @@ try {
   if (!dataKeys.every((key) => snapshot.baseline?.[key] && 'hash' in snapshot.baseline[key]))
     throw Error('无法确认迁移状态。')
   startupData = snapshot.raw
+  startupMarker = snapshot.baseline
 } catch (error) {
   storageFailure(error.name === 'Error' ? error.message : '无法打开浏览器存储或迁移旧数据。')
 } finally {
@@ -6705,10 +6709,63 @@ document.querySelector('.logo').addEventListener('click', (e) => {
   e.preventDefault()
   go('lab')
 })
+// Keep the last lifecycle change per uid, not a copy of the record.
+// Reusing an id must never make an earlier edit or delete valid again.
+function advanceRecords(entry, ids, deleting = false) {
+  const generations = new Map(entry.generations)
+  const removed = new Set(entry.removed)
+  if (entry.kept) {
+    const changed = new Set(ids)
+    entry.kept = entry.kept.filter(([id]) => !changed.has(id))
+    if (!entry.kept.length) delete entry.kept
+  }
+  for (const id of ids) {
+    generations.set(id, (generations.get(id) || 0) + 1)
+    if (deleting) removed.add(id)
+    else removed.delete(id)
+  }
+  entry.generations = [...generations]
+  if (removed.size) entry.removed = [...removed]
+  else delete entry.removed
+}
+
+// Import only missing ids. Replacements require a second transaction
+// against the exact records the user selected in the differences view.
+function stageBackup(backup, entry, versions, stored, normalized) {
+  if (!backup.selected()) throw Error('已取消导入。')
+  const incoming = new Map()
+  if (backup.replacements) {
+    for (const { row, saved, generation } of backup.replacements) {
+      if (versions.get(row.uid) !== generation ||
+          JSON.stringify(stored.get(row.uid)) !== JSON.stringify(saved)) {
+        backup.stale = true
+        throw Error('核对后记录已有变化，请重新导入备份并核对。')
+      }
+      incoming.set(row.uid, row)
+    }
+    entry.replaced = [...new Set([...(entry.replaced || []), ...backup.displaced])]
+  } else {
+    for (const row of backup.records) {
+      const generation = versions.get(row.uid)
+      if (stored.has(row.uid)) {
+        if (normalized.get(row.uid) !== JSON.stringify(row))
+          backup.conflicts.push({ saved: stored.get(row.uid), row, generation })
+        continue
+      }
+      if (generation !== backup.seen.get(row.uid))
+        throw Error('读取备份期间另一页面已删除记录，请重新选择文件。')
+      incoming.set(row.uid, row)
+    }
+    backup.added = incoming.size
+  }
+  return incoming
+}
+
 // Compare the records we edited with the last data actually read. A stale
 // tab can add another record but must not undo a change or deletion elsewhere.
 function recordStore(key, parse) {
   let snapshot = new Map()
+  let generations
   let source = startupData.get(key) ?? undefined
   let damaged = false
   const byUid = (rows) => new Map(rows.map((row) => [row.uid, row]))
@@ -6739,70 +6796,94 @@ function recordStore(key, parse) {
   }
   let rows = []
   try {
+    generations = new Map(startupMarker[key]?.generations)
     rows = decode(JSON.parse(source ?? '[]'))
     snapshot = index(rows)
   } catch {
     damaged = true
   }
-  function stage(rows, raw, prior, originals) {
-    const state = index(rows)
-    let payload
-    if (originals) {
-      // Readers supply defaults. Re-encoding an untouched row would change its
-      // legacy fingerprint and could discard fields unknown to this reader.
-      payload = JSON.stringify(rows.map((row) =>
-        state.get(row.uid) === prior.get(row.uid) ? originals.get(row.uid) : row))
-    }
-    return {
-      rows,
-      payload,
-      accept() {
-        source = payload ?? raw
-        snapshot = state
-      },
-    }
-  }
-  function edit(next, editing, write = true) {
-    // Capture the baseline before queuing. An earlier save in this tab may
-    // finish while this command is waiting for its transaction.
-    const base = snapshot, original = source
-    const ids = write && new Set(next.map((row) => row.uid))
+  function edit(next, editing, write = true, backup) {
+    // Capture the baseline before queuing. A delete followed by a restore
+    // can bring back byte-identical JSON while invalidating an open form.
+    const base = snapshot, original = source, seen = generations
     return {
       key,
-      removed: write ? [...base.keys()].filter((id) => !ids.has(id)) : [],
-      prepare(raw) {
-        if (damaged && !write && !editing) return { rows: next }
+      prepare(raw, entry) {
+        if (damaged && !write && !editing && !backup) return { rows: next }
         if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
-        // An unchanged companion document needs no parsing or serialization.
-        if (raw === original) {
-          if (!write) return { rows: next }
-          return stage(next, raw, base, byUid(JSON.parse(raw ?? '[]')))
+        const currentVersions = new Map(entry.generations)
+        const check = (id) => {
+          if (currentVersions.get(id) !== seen.get(id))
+            throw Error('另一页面已删除或恢复此记录，请先保留输入并刷新。')
         }
-        const stored = JSON.parse(raw ?? '[]')
-        const current = decode(stored)
-        if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
-        const previous = byUid(JSON.parse(original ?? '[]')), latest = byUid(stored), local = byUid(next)
-        const mine = index(next),
-          theirs = index(current),
-          changed = new Set()
+        if (editing) {
+          if (backup) backup.needsRefresh = currentVersions.get(editing) !== seen.get(editing)
+          else check(editing)
+        }
+        if (raw === original && !write && !backup) return { rows: next }
+        const mine = index(next), changed = new Set(), removed = []
         for (const id of new Set([...base.keys(), ...mine.keys()])) {
-          const dirty = base.get(id) !== mine.get(id)
-          if (dirty && !write) throw Error('本页有未保存的记录，请先导出备份。')
-          if (!dirty && id !== editing) continue
-          // A legacy merge can change fields the editor does not display.
-          const saved = JSON.stringify(latest.get(id))
-          if (saved !== JSON.stringify(previous.get(id)) && saved !== JSON.stringify(local.get(id)))
-            throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
-          if (dirty) changed.add(id)
+          if (base.get(id) === mine.get(id)) continue
+          if (!write) throw Error('本页有未保存的记录，请先导出备份。')
+          check(id)
+          changed.add(id)
+          if (!mine.has(id)) removed.push(id)
         }
-        // Preserve references held by open forms and pending analyses only
-        // when the stored record still matches what the editor has seen.
-        const merged = next.filter((x) => changed.has(x.uid))
-        for (const row of current) {
-          if (changed.has(row.uid)) continue
-          merged.push(mine.get(row.uid) === theirs.get(row.uid) ? local.get(row.uid) : row)
+
+        const stored = JSON.parse(raw ?? '[]')
+        const current = raw === original ? null : decode(stored)
+        if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
+        const originals = byUid(stored)
+        let rows = next, prior = base
+        if (current) {
+          const previous = byUid(JSON.parse(original ?? '[]')), local = byUid(next)
+          const guarded = new Set(changed)
+          if (editing) guarded.add(editing)
+          for (const id of guarded) {
+            // A legacy merge can change fields the editor does not display.
+            const saved = JSON.stringify(originals.get(id))
+            if (saved === JSON.stringify(previous.get(id))) continue
+            if (backup) backup.needsRefresh = true
+            else if (saved !== JSON.stringify(local.get(id)))
+              throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
+          }
+          prior = index(current)
+          rows = next.filter((row) => changed.has(row.uid))
+          for (const row of current) {
+            if (changed.has(row.uid)) continue
+            rows.push(mine.get(row.uid) === prior.get(row.uid) ? local.get(row.uid) : row)
+          }
         }
-        return stage(merged, raw, theirs, changed.size ? latest : null)
+
+        if (removed.length) advanceRecords(entry, removed, true)
+        if (backup) {
+          const incoming = stageBackup(backup, entry, currentVersions, originals, prior)
+          if (incoming.size) {
+            rows = backup.replacements
+              ? rows.map((row) => incoming.get(row.uid) || row)
+              : [...rows, ...incoming.values()]
+            advanceRecords(entry, [...incoming.keys()])
+            for (const id of incoming.keys()) changed.add(id)
+          }
+        }
+        const state = rows === next ? mine : index(rows)
+        let payload
+        if ((write && raw === original) || changed.size) {
+          // Reader defaults must not change an untouched row's fingerprint.
+          payload = JSON.stringify(rows.map((row) =>
+            state.get(row.uid) === prior.get(row.uid) ? originals.get(row.uid) : row))
+        }
+        return {
+          rows,
+          payload,
+          markerChanged: removed.length || (backup && changed.size),
+          accept() {
+            if (backup?.needsRefresh) return
+            source = payload ?? raw
+            snapshot = state
+            generations = new Map(entry.generations)
+          },
+        }
       },
     }
   }
@@ -6811,25 +6892,17 @@ function recordStore(key, parse) {
 
 async function saveRecords(edits, validate) {
   let staged
-  const deletions = edits.filter((edit) => edit.removed.length)
-  function rememberDeletions(marker) {
-    for (const { key, removed } of deletions) {
-      const entry = marker[key]
-      entry.removed = [...new Set([...(entry.removed || []), ...removed])]
-    }
-    return marker
-  }
   try {
-    await writeData(edits.map((edit) => edit.key), (raw) => {
+    await writeData(edits.map((edit) => edit.key), (raw, marker) => {
       const writes = new Map()
       staged = edits.map((edit) => {
-        const result = edit.prepare(raw.get(edit.key))
+        const result = edit.prepare(raw.get(edit.key), marker[edit.key])
         if (result.payload !== undefined) writes.set(edit.key, result.payload)
         return result
       })
       validate?.(...staged.map((result) => result.rows))
       return writes
-    }, deletions.length ? rememberDeletions : undefined)
+    }, (marker) => staged.some((result) => result.markerChanged) ? marker : undefined)
   } catch (e) {
     return { error: e.name === 'Error' && e.message ? e.message : '无法写入浏览器存储，请先导出备份。' }
   }
@@ -18195,6 +18268,8 @@ function historyR() {
     const input = e.target
     const f = input.files[0]
     if (!f) return
+    $('backupChoices')?.remove()
+    $('historyMsg').textContent = '正在读取备份…'
     const selected = () => input.isConnected && $('modal').open && input.files[0] === f
     try {
       if (f.size > 8 * 1024 * 1024) {
@@ -18202,28 +18277,29 @@ function historyR() {
         input.value = ''
         return
       }
-      const text = await f.text()
+      const [{ baseline }, text] = await Promise.all([transact([]), f.text()])
       if (!selected()) return
       const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
       if (raw.format !== 'pinlei-req-1' || !Array.isArray(raw.records) || !raw.records.length)
         throw Error()
       const list = raw.records.map(readStudy)
       if (new Set(list.map((r) => r.uid)).size !== list.length) throw Error()
-      const existing = new Set(rBank.map((r) => r.uid))
-      const added = list.filter((r) => !existing.has(r.uid))
-      if (added.length) {
-        if (!(await saveWorkspace({ research: [...rBank, ...added] }))) {
-          if (!selected()) return
-          $('historyMsg').textContent = '没有导入。' + studyWarning
-          input.value = ''
-          return
-        }
-        if (!selected()) return
-        drawPlan()
+      const backup = {
+        records: list, selected, seen: new Map(baseline[RKEY]?.generations), added: 0, conflicts: [],
       }
+      const saved = await saveWorkspace({ backup })
+      if (!selected()) return
+      if (!saved) {
+        $('historyMsg').textContent = '没有导入。' + studyWarning
+        input.value = ''
+        return
+      }
+      drawPlan()
       historyR()
-      $('historyMsg').textContent =
-        '导入 ' + added.length + ' 份，跳过 ' + (list.length - added.length) + ' 份已有记录。'
+      const added = backup.added
+      $('historyMsg').textContent = '导入 ' + added + ' 份，跳过 ' + (list.length - added) + ' 份已有记录。'
+      if (backup.needsRefresh) $('historyMsg').textContent += ' 本页打开的研究已有变化，请保留草稿并刷新后查看。'
+      else if (backup.conflicts.length) reviewBackup(backup.conflicts)
     } catch {
       if (!selected()) return
       input.value = ''
@@ -18231,6 +18307,54 @@ function historyR() {
     }
   }
 }
+function reviewBackup(conflicts) {
+  const list = conflicts.map(({ saved, row }, index) => {
+    const title = '研究 · ' + (row.title || row.q || row.uid)
+    const item = changePreview({ key: RKEY, saved, row, title })
+    return `<li><label><input type="checkbox" value="${index}"> 选择恢复</label>　${item}</li>`
+  })
+  $('historyMsg').insertAdjacentHTML('afterend', `<div id="backupChoices">
+    <p>以下研究编号相同、内容不同，已保留当前记录。恢复会替换所选研究的全部内容，请先核对差异。可先下载当前研究备份。</p>
+    <ul>${list.join('')}</ul>
+    <button class="primary" id="backupRestore" disabled>确认恢复选中的研究</button></div>`)
+  const panel = $('backupChoices'), button = $('backupRestore')
+  const inputs = [...panel.querySelectorAll('input')]
+  const selected = () => panel.isConnected && $('modal').open && !$('restoreFile').files.length
+  panel.onchange = () => (button.disabled = !inputs.some((input) => input.checked))
+  button.onclick = async () => {
+    const replacements = inputs.filter((input) => input.checked).map((input) => conflicts[input.value])
+    if (!replacements.length || !selected()) return
+    button.disabled = true
+    inputs.forEach((input) => (input.disabled = true))
+    let displaced
+    try {
+      displaced = await Promise.all(replacements.map(({ saved }) => historyFingerprint(saved)))
+    } catch {
+      if (selected()) $('historyMsg').textContent = '无法核对当前版本，请重新选择备份。'
+      return
+    }
+    if (!selected()) return
+    const backup = { selected, replacements, displaced }
+    const saved = await saveWorkspace({ backup })
+    if (!selected()) return
+    if (!saved) {
+      $('historyMsg').textContent = '未恢复。' + studyWarning
+      if (backup.stale) return
+      inputs.forEach((input) => (input.disabled = false))
+      button.disabled = false
+      return
+    }
+    if (!backup.needsRefresh && replacements.some(({ row }) => row.uid === study?.uid)) {
+      selectStudy(rBank.find((r) => r.uid === study.uid))
+      renderR()
+    }
+    drawPlan()
+    historyR()
+    $('historyMsg').textContent = '已恢复 ' + replacements.length + ' 份研究。'
+    if (backup.needsRefresh) $('historyMsg').textContent += ' 请保留本页草稿并刷新后查看。'
+  }
+}
+
 function readStudy(raw) {
   if (
     !raw ||
@@ -19066,15 +19190,16 @@ let studyWarning = ''
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
-async function saveWorkspace({ plans, research, linked = temp.review, removing, auto = false, publish }) {
-  // A newly merged plan may refer to a study this tab has never seen.
-  // Refresh the pair even when only one document is being written.
-  const edits = [
-    projectShelf.edit(plans || projects, active, !!plans),
-    researchShelf.edit(research || rBank, linked, !!research),
-  ]
+async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, publish }) {
+  // A research backup carries no plan links. Importing it must neither
+  // resurrect an old link nor advance the baseline of an open plan editor.
+  const edits = backup
+    ? [researchShelf.edit(rBank, linked, false, backup)]
+    : [projectShelf.edit(plans || projects, active, !!plans),
+       researchShelf.edit(research || rBank, linked, !!research)]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
+    if (backup) return
     if (removing && saved.some((p) => p.temp.review === removing))
       throw Error('另一页面已关联此研究，请刷新后再移除。')
     if (linked && linked !== removing && (
@@ -19089,12 +19214,16 @@ async function saveWorkspace({ plans, research, linked = temp.review, removing, 
     document.documentElement?.removeAttribute('data-saving')
   }
   if (plans) storageOK = !result.error
-  if (research) rStored = !result.error
+  if (research || backup) rStored = !result.error
   studyWarning = result.error || ''
   if (result.error) {
     publish?.(false)
     toast(result.error)
     return false
+  }
+  if (backup) {
+    if (!backup.needsRefresh) rBank = result.rows[0]
+    return true
   }
   ;[projects, rBank] = result.rows
   const counter = document.querySelector('.labtitle [data-lab=archive]')
@@ -25307,9 +25436,18 @@ function legacyRows(raw, parse) {
   return byId
 }
 
+// Preserve array order (evidence, stages), ignoring only JSON object key order.
+function historyFingerprint(row) {
+  return fingerprint(JSON.stringify(row, (_, value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+  }))
+}
+
 // A later old tab can write an entire earlier snapshot. Remember displaced
 // fingerprints (which include the uid) and missing ids, never the old contents.
 function retainHistory(before, after) {
+  if (before.generations) after.generations = before.generations
   const next = new Map(after.rows)
   const removed = new Set(before.removed)
   const replaced = new Set(before.replaced)
@@ -25336,24 +25474,32 @@ async function planRecovery(before, after, current, legacy) {
     const old = legacyRows(legacy.get(key), parse)
     const base = new Map(before[key].rows)
     const next = new Map(after[key].rows)
+    const kept = new Map(before[key].kept)
     const removed = new Set(before[key].removed)
-    const replaced = new Set(before[key].replaced)
+    const replaced = new Set(after[key].replaced)
     for (const id of new Set([...base.keys(), ...next.keys()])) {
       if (base.get(id) === next.get(id)) continue
       const saved = rows.get(id)
       const currentHash = saved && await fingerprint(JSON.stringify(saved))
       if (currentHash === next.get(id)) continue
-      if (!old.has(id) || currentHash !== base.get(id) || (!saved && removed.has(id)))
+      if (!old.has(id) || (!saved && removed.has(id)))
         throw Error('同一记录在两边有修改或删除。为保留两个版本，本次不自动合并。')
       const row = old.get(id)
       const olderStudy = key === studiesKey && saved?.rev > 0 &&
         (!Number.isSafeInteger(row.rev) || row.rev < saved.rev)
-      if (olderStudy || replaced.has(next.get(id)))
-        throw Error('旧页写回了已被替换的历史版本，可能覆盖后续修改。本次不自动合并。')
+      // A deliberate revert and a stale writer can produce identical bytes.
+      // Only offer a separate, explicit restore for a still-current record.
+      const historic = !!saved && (olderStudy || replaced.has(next.get(id)) ||
+        (replaced.size > 0 && replaced.has(await historyFingerprint(row))))
+      const retained = !!saved && base.has(id) && currentHash !== base.get(id) && currentHash === kept.get(id)
+      if (currentHash !== base.get(id) && !retained)
+        throw Error('同一记录在两边有修改或删除。为保留两个版本，本次不自动合并。')
+      if (saved) replaced.add(await historyFingerprint(saved))
       rows.set(id, row)
       const title = key === plansKey ? '方案 · ' + (row.temp.name || row.brief.q) : '研究 · ' + (row.title || row.q)
-      changes.push({ key, title, saved, row })
+      changes.push({ key, title, saved, row, historic, retained })
     }
+    if (replaced.size) after[key].replaced = [...replaced]
     if (changes.length > start) writes.set(key, JSON.stringify([...rows.values()]))
   }
   const [plans, studies] = merged
@@ -25377,8 +25523,8 @@ async function planRecovery(before, after, current, legacy) {
   return { writes, changes }
 }
 
-function changePreview({ key, title, saved, row }) {
-  if (!saved) return '<li>新增' + safe(title) + '</li>'
+function changePreview({ key, title, saved, row, historic, retained }) {
+  if (!saved) return '新增' + safe(title)
   const labels = key === plansKey ? new Map(edits) : new Map(Object.entries(reqFields))
   labels.set('ev', '研究材料')
   labels.set('review', '关联研究')
@@ -25396,8 +25542,8 @@ function changePreview({ key, title, saved, row }) {
     }
   }
   compare(saved, row)
-  return `<li>替换${safe(title)}<details><summary>查看变更内容</summary>
-    ${fields.join('') || '仅字段顺序变化'}</details></li>`
+  return `${historic ? '恢复历史版本 · ' : '替换'}${safe(title)}<details ${historic || retained ? 'open' : ''}><summary>查看变更内容</summary>
+    ${fields.join('') || '仅字段顺序变化'}</details>`
 }
 
 async function reviewLegacy() {
@@ -25424,13 +25570,19 @@ async function reviewLegacy() {
   if (result) state.textContent = result.changes.length
     ? '可一起合并以下记录。'
     : '没有需要合并的方案或研究。'
-  const list = (result?.changes || []).map(changePreview).join('')
+  const restoring = result?.changes.some((change) => change.historic)
+  const confirmReplacement = restoring || result?.changes.some((change) => change.retained)
+  if (restoring) state.textContent = '检测到历史版本，可能覆盖后续修改。请对照内容，只有主动恢复时才确认替换。'
+  else if (confirmReplacement) state.textContent = '旧页又有改动。合并会替换上次保留的新版记录，请先核对。'
+  const list = (result?.changes || []).map((change) => '<li>' + changePreview(change) + '</li>').join('')
   state.insertAdjacentHTML('afterend', `
     ${list ? '<ul>' + list + '</ul>' : ''}
     <p>选题、收藏和模型设置请在新版手动核对。旧版副本含私人资料，仅供本地查阅，不能直接导入。</p>
     <p>「保留新版」只关闭这次差异提醒，旧版原件会保留。</p>
+    ${confirmReplacement ? '<label><input type="checkbox" id="legacyRestoreAck"> 我已核对，确认替换当前记录并应用上面列出的全部变更</label>' : ''}
     <div class="tools2"><button id="legacyExport" class="outlined">下载旧版副本</button>
-    ${list ? '<button id="legacyMerge" class="primary">合并方案和研究</button>' : ''}
+    ${confirmReplacement ? '<button id="legacyRestore" class="primary" disabled>' + (restoring ? '确认恢复历史版本' : '确认替换并合并') + '</button>'
+      : list ? '<button id="legacyMerge" class="primary">合并方案和研究</button>' : ''}
     <button id="legacyKeep" class="outlined">保留新版</button></div>`)
   $('legacyExport').onclick = () => {
     const data = Object.fromEntries(legacy)
@@ -25439,29 +25591,55 @@ async function reviewLegacy() {
   async function commit(merge) {
     const accepted = merge
       ? { ...before, [plansKey]: after[plansKey], [studiesKey]: after[studiesKey] }
-      : after
-    const buttons = state.parentNode.querySelectorAll('#legacyMerge, #legacyKeep')
+      : { ...after }
+    // Even a sequence of keep/merge decisions that returns to the same
+    // hashes invalidates previews opened before those decisions.
+    accepted.review = (before.review || 0) + 1
+    if (merge) {
+      for (const key of [plansKey, studiesKey]) {
+        const ids = result.changes.filter((change) => change.key === key).map(({ row }) => row.uid)
+        accepted[key] = { ...after[key] }
+        if (before[key].kept) accepted[key].kept = before[key].kept
+        if (ids.length) advanceRecords(accepted[key], ids)
+      }
+    }
+    const buttons = state.parentNode.querySelectorAll('#legacyMerge, #legacyKeep, #legacyRestore, #legacyRestoreAck')
     buttons.forEach((button) => (button.disabled = true))
     try {
-      await writeData(dataKeys, (latest) => {
+      if (!merge) {
+        // Acknowledging an old snapshot does not make it the installed one.
+        // Record the divergent local versions the user explicitly retained.
+        const local = await legacyIndex(new Map([plansKey, studiesKey].map((key) => [key, raw.get(key)])))
+        for (const key of [plansKey, studiesKey]) {
+          const old = new Map(after[key].rows)
+          const kept = local[key].rows?.filter(([id, hash]) => old.has(id) && old.get(id) !== hash)
+          if (kept?.length) accepted[key] = { ...after[key], kept }
+        }
+      }
+      await writeData(dataKeys, (latest, marker) => {
+        if (JSON.stringify(marker) !== JSON.stringify(before))
+          throw new StaleReview('其他页面已处理旧版数据，请关闭窗口后重新核对。')
         const previous = legacyData()
         if (dataKeys.some((k) => previous.get(k) !== legacy.get(k) || latest.get(k) !== raw.get(k)))
           throw new StaleReview('核对期间数据又有变化，请关闭窗口后重新核对。')
         return merge ? result.writes : new Map()
-      }, (marker) => {
-        if (JSON.stringify(marker) !== JSON.stringify(before))
-          throw new StaleReview('其他页面已处理旧版数据，请关闭窗口后重新核对。')
-        return accepted
-      })
+      }, () => accepted)
       checkLegacy()
-      const message = merge ? '已合并。请先保留本页未保存的内容，再刷新查看。' : '已保留新版，旧版原件未更改。'
+      const message = merge ? (restoring ? '已恢复历史版本。' : '已合并。') + '请先保留本页未保存的内容，再刷新查看。'
+        : '已保留新版，旧版原件未更改。'
       state.textContent = message
       toast(message)
     } catch (e) {
       if (e instanceof StaleReview) await checkLegacy()
-      else buttons.forEach((button) => (button.disabled = false))
+      else buttons.forEach((button) => (button.disabled = button.id === 'legacyRestore' && !ack.checked))
       state.textContent = e.name === 'Error' ? e.message : '保存失败，未合并。请检查浏览器存储。'
     }
+  }
+  const ack = $('legacyRestoreAck')
+  if (ack) {
+    const restore = $('legacyRestore')
+    ack.onchange = () => (restore.disabled = !ack.checked)
+    restore.onclick = () => { if (ack.checked) commit(true) }
   }
   if ($('legacyMerge')) $('legacyMerge').onclick = () => commit(true)
   $('legacyKeep').onclick = () => commit(false)

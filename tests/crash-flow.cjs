@@ -94,7 +94,10 @@ async function interrupt(p, crash, trigger, expected = [ideas, studies]) {
   const cdp = await p.context().newCDPSession(p)
   await cdp.send('Debugger.enable')
   const paused = once(cdp, 'Debugger.paused', { signal: AbortSignal.timeout(10000) })
-  const [[event]] = await Promise.all([paused, trigger()])
+  // A paused renderer may not finish dispatching the click until it resumes.
+  // Fail on an early trigger error, but let the verified breakpoint drive the crash.
+  const action = trigger()
+  const [event] = await Promise.race([paused, action.then(() => paused)])
   const { result } = await cdp.send('Debugger.evaluateOnCallFrame', {
     callFrameId: event.callFrames[0].callFrameId,
     expression: 'keys',
@@ -102,6 +105,7 @@ async function interrupt(p, crash, trigger, expected = [ideas, studies]) {
   })
   assert.deepEqual(result.value.sort(), expected)
   await crash()
+  await Promise.allSettled([action])
 }
 
 async function openApp(p) {

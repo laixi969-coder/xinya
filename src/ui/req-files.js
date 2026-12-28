@@ -304,6 +304,8 @@ function historyR() {
     const input = e.target
     const f = input.files[0]
     if (!f) return
+    $('backupChoices')?.remove()
+    $('historyMsg').textContent = '正在读取备份…'
     const selected = () => input.isConnected && $('modal').open && input.files[0] === f
     try {
       if (f.size > 8 * 1024 * 1024) {
@@ -311,28 +313,29 @@ function historyR() {
         input.value = ''
         return
       }
-      const text = await f.text()
+      const [{ baseline }, text] = await Promise.all([transact([]), f.text()])
       if (!selected()) return
       const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
       if (raw.format !== 'pinlei-req-1' || !Array.isArray(raw.records) || !raw.records.length)
         throw Error()
       const list = raw.records.map(readStudy)
       if (new Set(list.map((r) => r.uid)).size !== list.length) throw Error()
-      const existing = new Set(rBank.map((r) => r.uid))
-      const added = list.filter((r) => !existing.has(r.uid))
-      if (added.length) {
-        if (!(await saveWorkspace({ research: [...rBank, ...added] }))) {
-          if (!selected()) return
-          $('historyMsg').textContent = '没有导入。' + studyWarning
-          input.value = ''
-          return
-        }
-        if (!selected()) return
-        drawPlan()
+      const backup = {
+        records: list, selected, seen: new Map(baseline[RKEY]?.generations), added: 0, conflicts: [],
       }
+      const saved = await saveWorkspace({ backup })
+      if (!selected()) return
+      if (!saved) {
+        $('historyMsg').textContent = '没有导入。' + studyWarning
+        input.value = ''
+        return
+      }
+      drawPlan()
       historyR()
-      $('historyMsg').textContent =
-        '导入 ' + added.length + ' 份，跳过 ' + (list.length - added.length) + ' 份已有记录。'
+      const added = backup.added
+      $('historyMsg').textContent = '导入 ' + added + ' 份，跳过 ' + (list.length - added) + ' 份已有记录。'
+      if (backup.needsRefresh) $('historyMsg').textContent += ' 本页打开的研究已有变化，请保留草稿并刷新后查看。'
+      else if (backup.conflicts.length) reviewBackup(backup.conflicts)
     } catch {
       if (!selected()) return
       input.value = ''
@@ -340,6 +343,54 @@ function historyR() {
     }
   }
 }
+function reviewBackup(conflicts) {
+  const list = conflicts.map(({ saved, row }, index) => {
+    const title = '研究 · ' + (row.title || row.q || row.uid)
+    const item = changePreview({ key: RKEY, saved, row, title })
+    return `<li><label><input type="checkbox" value="${index}"> 选择恢复</label>　${item}</li>`
+  })
+  $('historyMsg').insertAdjacentHTML('afterend', `<div id="backupChoices">
+    <p>以下研究编号相同、内容不同，已保留当前记录。恢复会替换所选研究的全部内容，请先核对差异。可先下载当前研究备份。</p>
+    <ul>${list.join('')}</ul>
+    <button class="primary" id="backupRestore" disabled>确认恢复选中的研究</button></div>`)
+  const panel = $('backupChoices'), button = $('backupRestore')
+  const inputs = [...panel.querySelectorAll('input')]
+  const selected = () => panel.isConnected && $('modal').open && !$('restoreFile').files.length
+  panel.onchange = () => (button.disabled = !inputs.some((input) => input.checked))
+  button.onclick = async () => {
+    const replacements = inputs.filter((input) => input.checked).map((input) => conflicts[input.value])
+    if (!replacements.length || !selected()) return
+    button.disabled = true
+    inputs.forEach((input) => (input.disabled = true))
+    let displaced
+    try {
+      displaced = await Promise.all(replacements.map(({ saved }) => historyFingerprint(saved)))
+    } catch {
+      if (selected()) $('historyMsg').textContent = '无法核对当前版本，请重新选择备份。'
+      return
+    }
+    if (!selected()) return
+    const backup = { selected, replacements, displaced }
+    const saved = await saveWorkspace({ backup })
+    if (!selected()) return
+    if (!saved) {
+      $('historyMsg').textContent = '未恢复。' + studyWarning
+      if (backup.stale) return
+      inputs.forEach((input) => (input.disabled = false))
+      button.disabled = false
+      return
+    }
+    if (!backup.needsRefresh && replacements.some(({ row }) => row.uid === study?.uid)) {
+      selectStudy(rBank.find((r) => r.uid === study.uid))
+      renderR()
+    }
+    drawPlan()
+    historyR()
+    $('historyMsg').textContent = '已恢复 ' + replacements.length + ' 份研究。'
+    if (backup.needsRefresh) $('historyMsg').textContent += ' 请保留本页草稿并刷新后查看。'
+  }
+}
+
 function readStudy(raw) {
   if (
     !raw ||

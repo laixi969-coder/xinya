@@ -789,10 +789,12 @@ body:has(dialog[open]) {
   font-size: 14px;
   line-height: 1.75;
 }
-#legacyState + ul {
+#legacyState + ul,
+#backupChoices {
   overflow-wrap: anywhere;
 }
-#legacyState + ul summary {
+#legacyState + ul summary,
+#backupChoices summary {
   color: var(--primary);
   cursor: pointer;
 }

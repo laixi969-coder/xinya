@@ -1,4 +1,4 @@
-// Upgrade actual v1 and v2 databases in Chrome. The fixture tab represents an older
+// Upgrade actual v1, v2 and v3 databases in Chrome. The fixture tab represents an older
 // page on the same origin, with its own connection and localStorage writes.
 const { chromium } = require('playwright-core')
 const { test, before, after } = require('node:test')
@@ -104,7 +104,7 @@ async function verifySave(page, old) {
   await tryWrite(page)
   await page.locator(save).filter({ hasText: '更新方案' }).waitFor()
   const { version, documents } = await inspect(old)
-  assert.equal(version, 3)
+  assert.equal(version, 4)
   assert.equal(JSON.parse(documents[ideas]).length, 2)
   assert.match(documents[ideas], /已存方案/)
   assert.match(documents[ideas], /升级后的新方案/)
@@ -116,7 +116,7 @@ async function recover(page, old) {
   await verifySave(page, old)
 }
 
-test('升级 v2 后旧连接不能提交或重开，未核对的修改仍可合并且保留新版独有方案', async (t) => {
+for (const version of [2, 3]) test('升级 v' + version + ' 后旧连接不能提交或重开，未核对的修改仍可合并且保留新版独有方案', async (t) => {
   const [base] = JSON.parse(current[ideas])
   const extra = { ...base, uid: 'v2plan', temp: { name: '新版独有方案' } }
   const documents = { [ideas]: JSON.stringify([base, extra]) }
@@ -130,8 +130,12 @@ test('升级 v2 后旧连接不能提交或重开，未核对的修改仍可合�
     'category-room/llm-v1': { hash: null },
     'category-room/image-prefs-v1': { hash: null },
   }
-  await old.evaluate((marker) => new Promise((resolve, reject) => {
-    const request = indexedDB.open('xinya', 2)
+  if (version === 3) {
+    marker[ideas].removed = ['deleted1']
+    marker[ideas].replaced = [hash(plans('历史版本'))]
+  }
+  await old.evaluate(({ marker, version }) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('xinya', version)
     request.onupgradeneeded = () => request.result.createObjectStore('migration').put(marker, 'legacy')
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
@@ -140,18 +144,18 @@ test('升级 v2 后旧连接不能提交或重开，未核对的修改仍可合�
       window.commitOld = () => db.transaction('migration', 'readwrite').objectStore('migration').put({}, 'legacy')
       resolve()
     }
-  }), marker)
+  }), { marker, version })
   const page = await open()
   await page.waitForSelector(legacyAlert)
   assert.equal(await old.evaluate(() => {
     try { window.commitOld() } catch (e) { return e.name }
   }), 'InvalidStateError')
-  assert.equal(await old.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('xinya', 2)
+  assert.equal(await old.evaluate((version) => new Promise((resolve, reject) => {
+    const request = indexedDB.open('xinya', version)
     request.onerror = () => resolve(request.error.name)
     request.onsuccess = () => reject(Error('旧版仍可写入'))
-  })), 'VersionError')
-  assert.deepEqual(await inspect(old), { version: 3, documents, legacy })
+  }), version), 'VersionError')
+  assert.deepEqual(await inspect(old), { version: 4, documents, legacy })
   assert.deepEqual((await browserStorage(old)).marker, marker)
   await page.click('#legacyReview')
   await page.waitForSelector('#legacyMerge')
@@ -176,7 +180,7 @@ test('两页同时升级 v1，保留已存方案并提示旧存储冲突', async
     assert.match(await page.innerText('#mcontent'), /已存方案/)
     assert.doesNotMatch(await page.innerText('#mcontent'), /过时方案/)
   }
-  assert.deepEqual(await inspect(old), { version: 3, documents: current, legacy: obsolete })
+  assert.deepEqual(await inspect(old), { version: 4, documents: current, legacy: obsolete })
 })
 
 test('v1 已删方案不复活，旧页面后写的收藏也不会在刷新时重新导入', async (t) => {
@@ -190,7 +194,7 @@ test('v1 已删方案不复活，旧页面后写的收藏也不会在刷新时�
   await page.waitForSelector(legacyAlert)
   await page.click(archive)
   assert.equal(await page.locator('#mcontent .summary').count(), 0)
-  assert.deepEqual(await inspect(old), { version: 3, documents: deleted, legacy: { ...obsolete, [notes]: extra } })
+  assert.deepEqual(await inspect(old), { version: 4, documents: deleted, legacy: { ...obsolete, [notes]: extra } })
 })
 
 test('v1 中相同的旧快照不误报，升级后正常删除也不回填', async (t) => {
@@ -222,7 +226,7 @@ test('旧版资料损坏时可确认保留新版，同一差异不再提示，�
   await page.reload()
   await page.click(archive)
   assert.equal(await page.isVisible(legacyAlert), false)
-  assert.deepEqual(await inspect(old), { version: 3, documents: current, legacy: damaged })
+  assert.deepEqual(await inspect(old), { version: 4, documents: current, legacy: damaged })
   await old.evaluate(([key, raw]) => localStorage.setItem(key, raw), [ideas, obsolete[ideas]])
   await page.waitForSelector(legacyAlert)
   assert.deepEqual((await inspect(old)).documents, current)
@@ -232,7 +236,7 @@ test('旧标签页阻塞升级时提示只读，释放连接后刷新能继续�
   const { open, old } = await session(t, current, {}, true)
   const page = await open()
   await assertReadOnly(page)
-  assert.deepEqual(await old.evaluate(() => window.versions), [1, 3])
+  assert.deepEqual(await old.evaluate(() => window.versions), [1, 4])
   await old.evaluate(() => window.release())
   // A blocked request can still resume. It must not migrate in the background.
   assert.deepEqual(await inspect(old), { version: 1, documents: current, legacy: {} })
@@ -279,7 +283,7 @@ test('收到更高版本的升级请求后释放连接，即使对方回滚也�
   const { open, old } = await session(t)
   const page = await open()
   await old.evaluate(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('xinya', 4)
+    const request = indexedDB.open('xinya', 5)
     request.onblocked = () => reject(Error('旧页面未释放连接'))
     request.onupgradeneeded = () => request.transaction.abort()
     request.onerror = () => request.error.name === 'AbortError' ? resolve() : reject(request.error)

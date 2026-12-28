@@ -3,6 +3,7 @@
 const dataKeys = ['ideas-v1', 'req-1', 'v1', 'llm-v1', 'image-prefs-v1'].map((k) => 'category-room/' + k)
 const [plansKey, studiesKey] = dataKeys
 let startupData = new Map()
+let startupMarker = {}
 let startupError = ''
 let database
 
@@ -51,7 +52,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 3)
+    const open = indexedDB.open('xinya', 4)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -61,9 +62,9 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // Fence out v2 writers that would discard deletion and revision history.
+      // Older writers do not check restore generations or review sequence numbers.
       // Preserve their exact baseline, including any still unreviewed changes.
-      if (event.oldVersion === 2) return
+      if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()
       const docs = event.oldVersion ? tx.objectStore('documents') : open.result.createObjectStore('documents')
       const meta = open.result.createObjectStore('migration')
@@ -142,9 +143,9 @@ function transact(keys, update, updateMarker) {
         raw.set(key, request.result)
         if (!update || raw.size !== keys.length) return
         try {
+          const writes = update(raw, marker && marker.result)
           const nextMarker = updateMarker?.(marker.result)
-          const writes = update(raw)
-          if (updateMarker) tx.objectStore('migration').put(nextMarker, 'legacy')
+          if (nextMarker) tx.objectStore('migration').put(nextMarker, 'legacy')
           for (const [id, value] of writes) store.put(value, id)
         } catch (err) {
           failure = err
@@ -180,6 +181,7 @@ try {
   if (!dataKeys.every((key) => snapshot.baseline?.[key] && 'hash' in snapshot.baseline[key]))
     throw Error('无法确认迁移状态。')
   startupData = snapshot.raw
+  startupMarker = snapshot.baseline
 } catch (error) {
   storageFailure(error.name === 'Error' ? error.message : '无法打开浏览器存储或迁移旧数据。')
 } finally {

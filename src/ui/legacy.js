@@ -38,9 +38,18 @@ function legacyRows(raw, parse) {
   return byId
 }
 
+// Preserve array order (evidence, stages), ignoring only JSON object key order.
+function historyFingerprint(row) {
+  return fingerprint(JSON.stringify(row, (_, value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+  }))
+}
+
 // A later old tab can write an entire earlier snapshot. Remember displaced
 // fingerprints (which include the uid) and missing ids, never the old contents.
 function retainHistory(before, after) {
+  if (before.generations) after.generations = before.generations
   const next = new Map(after.rows)
   const removed = new Set(before.removed)
   const replaced = new Set(before.replaced)
@@ -67,24 +76,32 @@ async function planRecovery(before, after, current, legacy) {
     const old = legacyRows(legacy.get(key), parse)
     const base = new Map(before[key].rows)
     const next = new Map(after[key].rows)
+    const kept = new Map(before[key].kept)
     const removed = new Set(before[key].removed)
-    const replaced = new Set(before[key].replaced)
+    const replaced = new Set(after[key].replaced)
     for (const id of new Set([...base.keys(), ...next.keys()])) {
       if (base.get(id) === next.get(id)) continue
       const saved = rows.get(id)
       const currentHash = saved && await fingerprint(JSON.stringify(saved))
       if (currentHash === next.get(id)) continue
-      if (!old.has(id) || currentHash !== base.get(id) || (!saved && removed.has(id)))
+      if (!old.has(id) || (!saved && removed.has(id)))
         throw Error('同一记录在两边有修改或删除。为保留两个版本，本次不自动合并。')
       const row = old.get(id)
       const olderStudy = key === studiesKey && saved?.rev > 0 &&
         (!Number.isSafeInteger(row.rev) || row.rev < saved.rev)
-      if (olderStudy || replaced.has(next.get(id)))
-        throw Error('旧页写回了已被替换的历史版本，可能覆盖后续修改。本次不自动合并。')
+      // A deliberate revert and a stale writer can produce identical bytes.
+      // Only offer a separate, explicit restore for a still-current record.
+      const historic = !!saved && (olderStudy || replaced.has(next.get(id)) ||
+        (replaced.size > 0 && replaced.has(await historyFingerprint(row))))
+      const retained = !!saved && base.has(id) && currentHash !== base.get(id) && currentHash === kept.get(id)
+      if (currentHash !== base.get(id) && !retained)
+        throw Error('同一记录在两边有修改或删除。为保留两个版本，本次不自动合并。')
+      if (saved) replaced.add(await historyFingerprint(saved))
       rows.set(id, row)
       const title = key === plansKey ? '方案 · ' + (row.temp.name || row.brief.q) : '研究 · ' + (row.title || row.q)
-      changes.push({ key, title, saved, row })
+      changes.push({ key, title, saved, row, historic, retained })
     }
+    if (replaced.size) after[key].replaced = [...replaced]
     if (changes.length > start) writes.set(key, JSON.stringify([...rows.values()]))
   }
   const [plans, studies] = merged
@@ -108,8 +125,8 @@ async function planRecovery(before, after, current, legacy) {
   return { writes, changes }
 }
 
-function changePreview({ key, title, saved, row }) {
-  if (!saved) return '<li>新增' + safe(title) + '</li>'
+function changePreview({ key, title, saved, row, historic, retained }) {
+  if (!saved) return '新增' + safe(title)
   const labels = key === plansKey ? new Map(edits) : new Map(Object.entries(reqFields))
   labels.set('ev', '研究材料')
   labels.set('review', '关联研究')
@@ -127,8 +144,8 @@ function changePreview({ key, title, saved, row }) {
     }
   }
   compare(saved, row)
-  return `<li>替换${safe(title)}<details><summary>查看变更内容</summary>
-    ${fields.join('') || '仅字段顺序变化'}</details></li>`
+  return `${historic ? '恢复历史版本 · ' : '替换'}${safe(title)}<details ${historic || retained ? 'open' : ''}><summary>查看变更内容</summary>
+    ${fields.join('') || '仅字段顺序变化'}</details>`
 }
 
 async function reviewLegacy() {
@@ -155,13 +172,19 @@ async function reviewLegacy() {
   if (result) state.textContent = result.changes.length
     ? '可一起合并以下记录。'
     : '没有需要合并的方案或研究。'
-  const list = (result?.changes || []).map(changePreview).join('')
+  const restoring = result?.changes.some((change) => change.historic)
+  const confirmReplacement = restoring || result?.changes.some((change) => change.retained)
+  if (restoring) state.textContent = '检测到历史版本，可能覆盖后续修改。请对照内容，只有主动恢复时才确认替换。'
+  else if (confirmReplacement) state.textContent = '旧页又有改动。合并会替换上次保留的新版记录，请先核对。'
+  const list = (result?.changes || []).map((change) => '<li>' + changePreview(change) + '</li>').join('')
   state.insertAdjacentHTML('afterend', `
     ${list ? '<ul>' + list + '</ul>' : ''}
     <p>选题、收藏和模型设置请在新版手动核对。旧版副本含私人资料，仅供本地查阅，不能直接导入。</p>
     <p>「保留新版」只关闭这次差异提醒，旧版原件会保留。</p>
+    ${confirmReplacement ? '<label><input type="checkbox" id="legacyRestoreAck"> 我已核对，确认替换当前记录并应用上面列出的全部变更</label>' : ''}
     <div class="tools2"><button id="legacyExport" class="outlined">下载旧版副本</button>
-    ${list ? '<button id="legacyMerge" class="primary">合并方案和研究</button>' : ''}
+    ${confirmReplacement ? '<button id="legacyRestore" class="primary" disabled>' + (restoring ? '确认恢复历史版本' : '确认替换并合并') + '</button>'
+      : list ? '<button id="legacyMerge" class="primary">合并方案和研究</button>' : ''}
     <button id="legacyKeep" class="outlined">保留新版</button></div>`)
   $('legacyExport').onclick = () => {
     const data = Object.fromEntries(legacy)
@@ -170,29 +193,55 @@ async function reviewLegacy() {
   async function commit(merge) {
     const accepted = merge
       ? { ...before, [plansKey]: after[plansKey], [studiesKey]: after[studiesKey] }
-      : after
-    const buttons = state.parentNode.querySelectorAll('#legacyMerge, #legacyKeep')
+      : { ...after }
+    // Even a sequence of keep/merge decisions that returns to the same
+    // hashes invalidates previews opened before those decisions.
+    accepted.review = (before.review || 0) + 1
+    if (merge) {
+      for (const key of [plansKey, studiesKey]) {
+        const ids = result.changes.filter((change) => change.key === key).map(({ row }) => row.uid)
+        accepted[key] = { ...after[key] }
+        if (before[key].kept) accepted[key].kept = before[key].kept
+        if (ids.length) advanceRecords(accepted[key], ids)
+      }
+    }
+    const buttons = state.parentNode.querySelectorAll('#legacyMerge, #legacyKeep, #legacyRestore, #legacyRestoreAck')
     buttons.forEach((button) => (button.disabled = true))
     try {
-      await writeData(dataKeys, (latest) => {
+      if (!merge) {
+        // Acknowledging an old snapshot does not make it the installed one.
+        // Record the divergent local versions the user explicitly retained.
+        const local = await legacyIndex(new Map([plansKey, studiesKey].map((key) => [key, raw.get(key)])))
+        for (const key of [plansKey, studiesKey]) {
+          const old = new Map(after[key].rows)
+          const kept = local[key].rows?.filter(([id, hash]) => old.has(id) && old.get(id) !== hash)
+          if (kept?.length) accepted[key] = { ...after[key], kept }
+        }
+      }
+      await writeData(dataKeys, (latest, marker) => {
+        if (JSON.stringify(marker) !== JSON.stringify(before))
+          throw new StaleReview('其他页面已处理旧版数据，请关闭窗口后重新核对。')
         const previous = legacyData()
         if (dataKeys.some((k) => previous.get(k) !== legacy.get(k) || latest.get(k) !== raw.get(k)))
           throw new StaleReview('核对期间数据又有变化，请关闭窗口后重新核对。')
         return merge ? result.writes : new Map()
-      }, (marker) => {
-        if (JSON.stringify(marker) !== JSON.stringify(before))
-          throw new StaleReview('其他页面已处理旧版数据，请关闭窗口后重新核对。')
-        return accepted
-      })
+      }, () => accepted)
       checkLegacy()
-      const message = merge ? '已合并。请先保留本页未保存的内容，再刷新查看。' : '已保留新版，旧版原件未更改。'
+      const message = merge ? (restoring ? '已恢复历史版本。' : '已合并。') + '请先保留本页未保存的内容，再刷新查看。'
+        : '已保留新版，旧版原件未更改。'
       state.textContent = message
       toast(message)
     } catch (e) {
       if (e instanceof StaleReview) await checkLegacy()
-      else buttons.forEach((button) => (button.disabled = false))
+      else buttons.forEach((button) => (button.disabled = button.id === 'legacyRestore' && !ack.checked))
       state.textContent = e.name === 'Error' ? e.message : '保存失败，未合并。请检查浏览器存储。'
     }
+  }
+  const ack = $('legacyRestoreAck')
+  if (ack) {
+    const restore = $('legacyRestore')
+    ack.onchange = () => (restore.disabled = !ack.checked)
+    restore.onclick = () => { if (ack.checked) commit(true) }
   }
   if ($('legacyMerge')) $('legacyMerge').onclick = () => commit(true)
   $('legacyKeep').onclick = () => commit(false)

@@ -493,4 +493,166 @@ for (const url of [pathToFileURL(file).href, http]) {
     await conflict(p)
     assert.deepEqual((await browserStorage(await open())).documents, before)
   })
+
+  const studyBackup = (records = JSON.parse(legacy[studies])) => ({
+    name: '研究.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'pinlei-req-1', records })),
+  })
+  async function importFile(p, file) {
+    await p.setInputFiles('#restoreFile', file)
+    await p.locator('#historyMsg').filter({ hasText: /导入|跳过|失败|变化/ }).waitFor()
+    return p.innerText('#historyMsg')
+  }
+  async function dropStudy(p) {
+    await p.click('#mcontent [data-r=drop]')
+    await p.click('#mcontent [data-r=dropOK]')
+    await p.getByText('保存的研究会在这里显示。', { exact: true }).waitFor()
+  }
+  async function downloadBackup(p) {
+    const [file] = await Promise.all([p.waitForEvent('download'), p.click('#mcontent [data-r=backup]')])
+    return { ...studyBackup(), buffer: fs.readFileSync(await file.path()) }
+  }
+
+  run('另一页删除后旧页主动重新导入实备份，按已提交的内容判重', async (open) => {
+    const p = await open(seedLegacy, { [studies]: legacy[studies] })
+    await p.click(history)
+    const file = await downloadBackup(p)
+    const second = await open()
+    await second.click(history)
+    await dropStudy(second)
+    assert.match(await importFile(p, file), /导入 1 份/)
+    assert.match(await importFile(p, file), /导入 0 份，跳过 1/)
+    const reader = await open()
+    const { documents, marker } = await browserStorage(reader)
+    assert.deepEqual(JSON.parse(documents[studies]), JSON.parse(file.buffer).records)
+    assert.ok(!marker[studies].removed?.includes('study1'))
+    await reader.click(history)
+    await dropStudy(reader)
+    await second.evaluate(seedLegacy, { [studies]: JSON.stringify([{ ...JSON.parse(legacy[studies])[0], title: '迟到的旧页' }]) })
+    await conflict(await open())
+    assert.equal((await browserStorage(await open())).documents[studies], '[]')
+  })
+
+  run('删除后原样恢复同一研究，旧页先前点开的删除确认不能删掉恢复结果', async (open) => {
+    const p = await open(seedLegacy, { [ideas]: '[]' })
+    await p.click(history)
+    await importFile(p, studyBackup())
+    const file = await downloadBackup(p)
+    const original = (await browserStorage(p)).documents
+    const stale = await open()
+    await stale.click(history)
+    await stale.click('[data-r=drop]')
+    await dropStudy(p)
+    assert.match(await importFile(p, file), /导入 1 份/)
+    assert.deepEqual((await browserStorage(p)).documents, original)
+    await stale.click('[data-r=dropOK]')
+    await stale.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
+    assert.deepEqual((await browserStorage(await open())).documents, original)
+    assert.match(await stale.innerText('#historyMsg'), /另一页|变化|刷新/)
+  })
+
+  run('只明确恢复选中的同号备份，重复导入不覆盖，预览后修改会拦截', async (open) => {
+    const p = await open()
+    const base = JSON.parse(legacy[studies])[0]
+    const rows = [base, { ...base, uid: 'study2', title: '另一项' }]
+    const latest = rows.map((r) => ({ ...r, rev: 3, title: '较新' + r.title }))
+    await p.click(history)
+    assert.match(await importFile(p, studyBackup(latest)), /导入 2/)
+    const saved = (await browserStorage(p)).documents
+    assert.match(await importFile(p, studyBackup(rows)), /跳过 2/)
+    assert.deepEqual((await browserStorage(p)).documents, saved)
+    assert.ok(await p.isDisabled('#backupRestore'))
+    await p.locator('#backupChoices input').first().check()
+    await p.click('#backupRestore')
+    await p.locator('#historyMsg').filter({ hasText: '已恢复 1 份' }).waitFor()
+    const result = JSON.parse((await browserStorage(await open())).documents[studies])
+    assert.deepEqual(result.map((r) => r.title), ['试饮', '较新另一项'])
+    assert.equal(result[0].rev, 0)
+    assert.deepEqual(result[1], JSON.parse(saved[studies])[1])
+    await importFile(p, studyBackup(latest))
+    await p.locator('#backupChoices input').first().check()
+    const other = await open()
+    await other.click(history)
+    await other.locator('#mcontent [data-r=open]').first().click()
+    await other.click('[data-r=add]')
+    await other.fill('#recordR [name=text]', '核对期间补充的实测')
+    await other.fill('#recordR [name=via]', '试饮记录')
+    await other.click('#recordR [type=submit]')
+    await other.waitForSelector('.ecard')
+    const edited = (await browserStorage(other)).documents
+    await p.click('#backupRestore')
+    await p.locator('#historyMsg').filter({ hasText: /另一页|变化|刷新/ }).waitFor()
+    assert.ok(await p.isDisabled('#backupRestore'))
+    assert.deepEqual((await browserStorage(await open())).documents, edited)
+  })
+
+  run('读取备份时其他页删除，未重新选择文件前不能复活', async (open) => {
+    const p = await open(seedLegacy, { [studies]: legacy[studies] })
+    const other = await open()
+    await p.click(history)
+    await other.click(history)
+    await p.evaluate(() => {
+      const read = File.prototype.text
+      File.prototype.text = async function () {
+        File.prototype.text = read
+        await new Promise((resolve) => { window.releaseFile = resolve })
+        return read.call(this)
+      }
+    })
+    await p.setInputFiles('#restoreFile', studyBackup())
+    await p.waitForFunction(() => !!window.releaseFile)
+    await dropStudy(other)
+    await p.evaluate(() => window.releaseFile())
+    await p.locator('#historyMsg').filter({ hasText: /已删除|重新选择/ }).waitFor()
+    assert.equal((await browserStorage(p)).documents[studies], '[]')
+    assert.match(await importFile(p, studyBackup()), /导入 1/)
+    assert.equal(JSON.parse((await browserStorage(await open())).documents[studies]).length, 1)
+  })
+
+  run('已打开关联方案时另一页移除研究，主动恢复只导入研究，不重新挂回旧方案', async (open) => {
+    const p = await open(seedLegacy)
+    await p.click(archive)
+    await p.click('#mcontent [data-lab=load]')
+    await p.click(history)
+    const file = await downloadBackup(p)
+    const other = await open()
+    await other.click(history)
+    await dropStudy(other)
+    const afterDelete = (await browserStorage(other)).documents
+    assert.match(await importFile(p, file), /导入 1 份/)
+    const recovered = (await browserStorage(await open())).documents
+    assert.deepEqual(JSON.parse(recovered[studies]), JSON.parse(file.buffer).records)
+    assert.equal(recovered[ideas], afterDelete[ideas])
+    assert.equal(JSON.parse(recovered[ideas])[0].temp.review, undefined)
+  })
+
+  run('恢复事务中断不清除删除标记，两页重试同一个备份只导入一次', async (open) => {
+    const p = await open(seedLegacy, { [studies]: legacy[studies] })
+    await p.click(history)
+    const file = await downloadBackup(p)
+    await dropStudy(p)
+    const before = await browserStorage(p)
+    await p.evaluate((key) => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, id) {
+        const request = put.call(this, value, id)
+        if (id === key) {
+          IDBObjectStore.prototype.put = put
+          this.transaction.abort()
+        }
+        return request
+      }
+    }, studies)
+    assert.match(await importFile(p, file), /没有导入/)
+    assert.deepEqual(await browserStorage(p), before)
+    const second = await open()
+    await second.click(history)
+    const results = await Promise.all([importFile(p, file), importFile(second, file)])
+    assert.equal(results.filter((message) => message.includes('导入 1 份')).length, 1)
+    assert.equal(results.filter((message) => message.includes('跳过 1 份')).length, 1)
+    const { documents, marker } = await browserStorage(await open())
+    assert.deepEqual(JSON.parse(documents[studies]), JSON.parse(file.buffer).records)
+    assert.ok(!marker[studies].removed?.includes('study1'))
+    assert.deepEqual(marker[ideas], before.marker[ideas])
+  })
 }

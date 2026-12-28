@@ -5,11 +5,18 @@ const fs = require('node:fs')
 const source = fs.readFileSync('src/ui/storage.js', 'utf8')
 function memoryStorage() {
   const data = new Map()
+  let baseline = {}
   const api = {
     startupData: data,
-    async writeData(keys, update) {
-      const writes = update(new Map(keys.map((key) => [key, data.get(key)])))
+    get startupMarker() { return baseline },
+    async transact() { return { baseline } },
+    async writeData(keys, update, updateMarker) {
+      const marker = structuredClone(baseline)
+      for (const key of keys) marker[key] ??= {}
+      const writes = update(new Map(keys.map((key) => [key, data.get(key)])), marker)
+      const next = updateMarker?.(marker)
       if (data.full) throw Error('容量不足')
+      if (next) baseline = next
       for (const [key, value] of writes) data.set(key, value)
     },
   }

@@ -1,7 +1,60 @@
+// Keep the last lifecycle change per uid, not a copy of the record.
+// Reusing an id must never make an earlier edit or delete valid again.
+function advanceRecords(entry, ids, deleting = false) {
+  const generations = new Map(entry.generations)
+  const removed = new Set(entry.removed)
+  if (entry.kept) {
+    const changed = new Set(ids)
+    entry.kept = entry.kept.filter(([id]) => !changed.has(id))
+    if (!entry.kept.length) delete entry.kept
+  }
+  for (const id of ids) {
+    generations.set(id, (generations.get(id) || 0) + 1)
+    if (deleting) removed.add(id)
+    else removed.delete(id)
+  }
+  entry.generations = [...generations]
+  if (removed.size) entry.removed = [...removed]
+  else delete entry.removed
+}
+
+// Import only missing ids. Replacements require a second transaction
+// against the exact records the user selected in the differences view.
+function stageBackup(backup, entry, versions, stored, normalized) {
+  if (!backup.selected()) throw Error('已取消导入。')
+  const incoming = new Map()
+  if (backup.replacements) {
+    for (const { row, saved, generation } of backup.replacements) {
+      if (versions.get(row.uid) !== generation ||
+          JSON.stringify(stored.get(row.uid)) !== JSON.stringify(saved)) {
+        backup.stale = true
+        throw Error('核对后记录已有变化，请重新导入备份并核对。')
+      }
+      incoming.set(row.uid, row)
+    }
+    entry.replaced = [...new Set([...(entry.replaced || []), ...backup.displaced])]
+  } else {
+    for (const row of backup.records) {
+      const generation = versions.get(row.uid)
+      if (stored.has(row.uid)) {
+        if (normalized.get(row.uid) !== JSON.stringify(row))
+          backup.conflicts.push({ saved: stored.get(row.uid), row, generation })
+        continue
+      }
+      if (generation !== backup.seen.get(row.uid))
+        throw Error('读取备份期间另一页面已删除记录，请重新选择文件。')
+      incoming.set(row.uid, row)
+    }
+    backup.added = incoming.size
+  }
+  return incoming
+}
+
 // Compare the records we edited with the last data actually read. A stale
 // tab can add another record but must not undo a change or deletion elsewhere.
 function recordStore(key, parse) {
   let snapshot = new Map()
+  let generations
   let source = startupData.get(key) ?? undefined
   let damaged = false
   const byUid = (rows) => new Map(rows.map((row) => [row.uid, row]))
@@ -32,70 +85,94 @@ function recordStore(key, parse) {
   }
   let rows = []
   try {
+    generations = new Map(startupMarker[key]?.generations)
     rows = decode(JSON.parse(source ?? '[]'))
     snapshot = index(rows)
   } catch {
     damaged = true
   }
-  function stage(rows, raw, prior, originals) {
-    const state = index(rows)
-    let payload
-    if (originals) {
-      // Readers supply defaults. Re-encoding an untouched row would change its
-      // legacy fingerprint and could discard fields unknown to this reader.
-      payload = JSON.stringify(rows.map((row) =>
-        state.get(row.uid) === prior.get(row.uid) ? originals.get(row.uid) : row))
-    }
-    return {
-      rows,
-      payload,
-      accept() {
-        source = payload ?? raw
-        snapshot = state
-      },
-    }
-  }
-  function edit(next, editing, write = true) {
-    // Capture the baseline before queuing. An earlier save in this tab may
-    // finish while this command is waiting for its transaction.
-    const base = snapshot, original = source
-    const ids = write && new Set(next.map((row) => row.uid))
+  function edit(next, editing, write = true, backup) {
+    // Capture the baseline before queuing. A delete followed by a restore
+    // can bring back byte-identical JSON while invalidating an open form.
+    const base = snapshot, original = source, seen = generations
     return {
       key,
-      removed: write ? [...base.keys()].filter((id) => !ids.has(id)) : [],
-      prepare(raw) {
-        if (damaged && !write && !editing) return { rows: next }
+      prepare(raw, entry) {
+        if (damaged && !write && !editing && !backup) return { rows: next }
         if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
-        // An unchanged companion document needs no parsing or serialization.
-        if (raw === original) {
-          if (!write) return { rows: next }
-          return stage(next, raw, base, byUid(JSON.parse(raw ?? '[]')))
+        const currentVersions = new Map(entry.generations)
+        const check = (id) => {
+          if (currentVersions.get(id) !== seen.get(id))
+            throw Error('另一页面已删除或恢复此记录，请先保留输入并刷新。')
         }
-        const stored = JSON.parse(raw ?? '[]')
-        const current = decode(stored)
-        if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
-        const previous = byUid(JSON.parse(original ?? '[]')), latest = byUid(stored), local = byUid(next)
-        const mine = index(next),
-          theirs = index(current),
-          changed = new Set()
+        if (editing) {
+          if (backup) backup.needsRefresh = currentVersions.get(editing) !== seen.get(editing)
+          else check(editing)
+        }
+        if (raw === original && !write && !backup) return { rows: next }
+        const mine = index(next), changed = new Set(), removed = []
         for (const id of new Set([...base.keys(), ...mine.keys()])) {
-          const dirty = base.get(id) !== mine.get(id)
-          if (dirty && !write) throw Error('本页有未保存的记录，请先导出备份。')
-          if (!dirty && id !== editing) continue
-          // A legacy merge can change fields the editor does not display.
-          const saved = JSON.stringify(latest.get(id))
-          if (saved !== JSON.stringify(previous.get(id)) && saved !== JSON.stringify(local.get(id)))
-            throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
-          if (dirty) changed.add(id)
+          if (base.get(id) === mine.get(id)) continue
+          if (!write) throw Error('本页有未保存的记录，请先导出备份。')
+          check(id)
+          changed.add(id)
+          if (!mine.has(id)) removed.push(id)
         }
-        // Preserve references held by open forms and pending analyses only
-        // when the stored record still matches what the editor has seen.
-        const merged = next.filter((x) => changed.has(x.uid))
-        for (const row of current) {
-          if (changed.has(row.uid)) continue
-          merged.push(mine.get(row.uid) === theirs.get(row.uid) ? local.get(row.uid) : row)
+
+        const stored = JSON.parse(raw ?? '[]')
+        const current = raw === original ? null : decode(stored)
+        if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
+        const originals = byUid(stored)
+        let rows = next, prior = base
+        if (current) {
+          const previous = byUid(JSON.parse(original ?? '[]')), local = byUid(next)
+          const guarded = new Set(changed)
+          if (editing) guarded.add(editing)
+          for (const id of guarded) {
+            // A legacy merge can change fields the editor does not display.
+            const saved = JSON.stringify(originals.get(id))
+            if (saved === JSON.stringify(previous.get(id))) continue
+            if (backup) backup.needsRefresh = true
+            else if (saved !== JSON.stringify(local.get(id)))
+              throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
+          }
+          prior = index(current)
+          rows = next.filter((row) => changed.has(row.uid))
+          for (const row of current) {
+            if (changed.has(row.uid)) continue
+            rows.push(mine.get(row.uid) === prior.get(row.uid) ? local.get(row.uid) : row)
+          }
         }
-        return stage(merged, raw, theirs, changed.size ? latest : null)
+
+        if (removed.length) advanceRecords(entry, removed, true)
+        if (backup) {
+          const incoming = stageBackup(backup, entry, currentVersions, originals, prior)
+          if (incoming.size) {
+            rows = backup.replacements
+              ? rows.map((row) => incoming.get(row.uid) || row)
+              : [...rows, ...incoming.values()]
+            advanceRecords(entry, [...incoming.keys()])
+            for (const id of incoming.keys()) changed.add(id)
+          }
+        }
+        const state = rows === next ? mine : index(rows)
+        let payload
+        if ((write && raw === original) || changed.size) {
+          // Reader defaults must not change an untouched row's fingerprint.
+          payload = JSON.stringify(rows.map((row) =>
+            state.get(row.uid) === prior.get(row.uid) ? originals.get(row.uid) : row))
+        }
+        return {
+          rows,
+          payload,
+          markerChanged: removed.length || (backup && changed.size),
+          accept() {
+            if (backup?.needsRefresh) return
+            source = payload ?? raw
+            snapshot = state
+            generations = new Map(entry.generations)
+          },
+        }
       },
     }
   }
@@ -104,25 +181,17 @@ function recordStore(key, parse) {
 
 async function saveRecords(edits, validate) {
   let staged
-  const deletions = edits.filter((edit) => edit.removed.length)
-  function rememberDeletions(marker) {
-    for (const { key, removed } of deletions) {
-      const entry = marker[key]
-      entry.removed = [...new Set([...(entry.removed || []), ...removed])]
-    }
-    return marker
-  }
   try {
-    await writeData(edits.map((edit) => edit.key), (raw) => {
+    await writeData(edits.map((edit) => edit.key), (raw, marker) => {
       const writes = new Map()
       staged = edits.map((edit) => {
-        const result = edit.prepare(raw.get(edit.key))
+        const result = edit.prepare(raw.get(edit.key), marker[edit.key])
         if (result.payload !== undefined) writes.set(edit.key, result.payload)
         return result
       })
       validate?.(...staged.map((result) => result.rows))
       return writes
-    }, deletions.length ? rememberDeletions : undefined)
+    }, (marker) => staged.some((result) => result.markerChanged) ? marker : undefined)
   } catch (e) {
     return { error: e.name === 'Error' && e.message ? e.message : '无法写入浏览器存储，请先导出备份。' }
   }

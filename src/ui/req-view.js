@@ -242,15 +242,16 @@ let studyWarning = ''
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
-async function saveWorkspace({ plans, research, linked = temp.review, removing, auto = false, publish }) {
-  // A newly merged plan may refer to a study this tab has never seen.
-  // Refresh the pair even when only one document is being written.
-  const edits = [
-    projectShelf.edit(plans || projects, active, !!plans),
-    researchShelf.edit(research || rBank, linked, !!research),
-  ]
+async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, publish }) {
+  // A research backup carries no plan links. Importing it must neither
+  // resurrect an old link nor advance the baseline of an open plan editor.
+  const edits = backup
+    ? [researchShelf.edit(rBank, linked, false, backup)]
+    : [projectShelf.edit(plans || projects, active, !!plans),
+       researchShelf.edit(research || rBank, linked, !!research)]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
+    if (backup) return
     if (removing && saved.some((p) => p.temp.review === removing))
       throw Error('另一页面已关联此研究，请刷新后再移除。')
     if (linked && linked !== removing && (
@@ -265,12 +266,16 @@ async function saveWorkspace({ plans, research, linked = temp.review, removing, 
     document.documentElement?.removeAttribute('data-saving')
   }
   if (plans) storageOK = !result.error
-  if (research) rStored = !result.error
+  if (research || backup) rStored = !result.error
   studyWarning = result.error || ''
   if (result.error) {
     publish?.(false)
     toast(result.error)
     return false
+  }
+  if (backup) {
+    if (!backup.needsRefresh) rBank = result.rows[0]
+    return true
   }
   ;[projects, rBank] = result.rows
   const counter = document.querySelector('.labtitle [data-lab=archive]')
