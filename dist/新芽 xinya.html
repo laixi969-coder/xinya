@@ -5624,7 +5624,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 6)
+    const open = indexedDB.open('xinya', 7)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -5634,8 +5634,8 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // v5 does not advance versions on ordinary edits or pin removal prompts.
-      // Preserve their exact baseline, including any still unreviewed changes.
+      // v6 can detach a newly linked plan through an old removal prompt.
+      // Retire those writers without rewriting any data or pending reviews.
       if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()
       const docs = event.oldVersion ? tx.objectStore('documents') : open.result.createObjectStore('documents')
@@ -6813,7 +6813,7 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function edit(next, editing, write = true, backup) {
+  function edit(next, editing, { write = true, backup, changesOnly } = {}) {
     // Capture the baseline before queuing. A delete followed by a restore
     // can bring back byte-identical JSON while invalidating an open form.
     const base = snapshot, original = source, seen = generations
@@ -6823,46 +6823,61 @@ function recordStore(key, parse) {
         if (damaged && !write && !editing && !backup) return { rows: next }
         if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
         const currentVersions = new Map(entry.generations)
-        const check = (id) => {
-          if (currentVersions.get(id) !== seen.get(id))
-            throw Error('另一页面已更改、删除或核对此记录，请先保留输入并刷新。')
-        }
-        if (editing) {
-          if (backup) backup.needsRefresh = currentVersions.get(editing) !== seen.get(editing)
-          else check(editing)
-        }
-        if (raw === original && !write && !backup) return { rows: next }
+        const sameVersion = (id) => currentVersions.get(id) === seen.get(id)
+        const staleEditor = editing && !sameVersion(editing)
+        if (raw === original && !write && !backup && !staleEditor) return { rows: next }
         const mine = index(next), changed = new Set(), removed = []
         for (const id of new Set([...base.keys(), ...mine.keys()])) {
           if (base.get(id) === mine.get(id)) continue
           if (!write) throw Error('本页有未保存的记录，请先导出备份。')
-          check(id)
           changed.add(id)
           if (!mine.has(id)) removed.push(id)
         }
 
         const stored = JSON.parse(raw ?? '[]')
-        const current = raw === original ? null : decode(stored)
+        // A restored row can have exactly the old bytes. Never reuse its old
+        // object (including pending analyses and drafts) across versions.
+        const current = raw !== original || staleEditor || next.some((row) => !sameVersion(row.uid))
+          ? decode(stored) : null
         if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
         const originals = byUid(stored)
-        let rows = next, prior = base
-        if (current) {
-          const previous = byUid(JSON.parse(original ?? '[]')), local = byUid(next)
-          const guarded = new Set(changed)
-          if (editing) guarded.add(editing)
-          for (const id of guarded) {
-            // A legacy merge can change fields the editor does not display.
-            const saved = JSON.stringify(originals.get(id))
-            if (saved === JSON.stringify(previous.get(id))) continue
-            if (backup) backup.needsRefresh = true
-            else if (saved !== JSON.stringify(local.get(id)))
-              throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
+        const prior = current ? index(current) : base
+        const guarded = new Set(changed), alreadySaved = new Set()
+        if (editing && !changesOnly) guarded.add(editing)
+        const previous = current && byUid(JSON.parse(original ?? '[]'))
+        const local = current && byUid(next)
+        for (const id of guarded) {
+          if (!sameVersion(id)) {
+            if (backup) {
+              backup.needsRefresh = true
+              continue
+            }
+            // Only acknowledge the same edit to an existing row in the
+            // immediate successor. Deletion and restoration take two versions.
+            if (!changesOnly && changed.has(id) && base.has(id) && mine.has(id) &&
+                currentVersions.get(id) === (seen.get(id) ?? 0) + 1 && prior.get(id) === mine.get(id)) {
+              changed.delete(id)
+              alreadySaved.add(id)
+              continue
+            }
+            throw Error('另一页面已更改、删除或核对此记录，请先保留输入并刷新。')
           }
-          prior = index(current)
+          // A legacy merge can change fields the editor does not display.
+          if (!current) continue
+          const saved = JSON.stringify(originals.get(id))
+          if (saved === JSON.stringify(previous.get(id))) continue
+          if (backup) backup.needsRefresh = true
+          else if (saved !== JSON.stringify(local.get(id)))
+            throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
+        }
+        let rows = next
+        if (current) {
           rows = next.filter((row) => changed.has(row.uid))
           for (const row of current) {
             if (changed.has(row.uid)) continue
-            rows.push(mine.get(row.uid) === prior.get(row.uid) ? local.get(row.uid) : row)
+            const reuse = alreadySaved.has(row.uid) ||
+              (sameVersion(row.uid) && mine.get(row.uid) === prior.get(row.uid))
+            rows.push(reuse ? local.get(row.uid) : row)
           }
         }
 
@@ -6876,12 +6891,20 @@ function recordStore(key, parse) {
           }
         }
         if (changed.size) advanceRecords(entry, changed, removed)
+        // Validate against the committed rows, but update a stale page only
+        // for the changes it made. Its open form must keep its old baseline.
+        const retainEditor = changesOnly && staleEditor && !changed.has(editing)
+        if (retainEditor && !changed.size) return { rows, accept: () => next }
         const state = rows === next ? mine : index(rows)
-        let payload
-        if ((write && raw === original) || changed.size) {
-          // Reader defaults must not change an untouched row's fingerprint.
-          payload = JSON.stringify(rows.map((row) =>
-            state.get(row.uid) === prior.get(row.uid) ? originals.get(row.uid) : row))
+        // Reader defaults must not change an untouched row's fingerprint.
+        const payload = changed.size ? JSON.stringify(rows.map((row) =>
+          changed.has(row.uid) ? row : originals.get(row.uid))) : undefined
+        const committed = new Map(entry.generations)
+        let viewed = payload ?? raw, versions = committed
+        if (retainEditor) {
+          versions = new Map(seen)
+          for (const id of changed) versions.set(id, committed.get(id))
+          viewed = JSON.stringify(next.map((row) => changed.has(row.uid) ? row : previous.get(row.uid)))
         }
         return {
           rows,
@@ -6889,9 +6912,10 @@ function recordStore(key, parse) {
           markerChanged: changed.size > 0,
           accept() {
             if (backup?.needsRefresh) return
-            source = payload ?? raw
-            snapshot = state
-            generations = new Map(entry.generations)
+            source = viewed
+            snapshot = retainEditor ? mine : state
+            generations = versions
+            return retainEditor ? next : rows
           },
         }
       },
@@ -6929,8 +6953,7 @@ async function saveRecords(edits, validate) {
   } catch (e) {
     return { error: e.name === 'Error' && e.message ? e.message : '无法写入浏览器存储，请先导出备份。' }
   }
-  for (const result of staged) result.accept?.()
-  return { rows: staged.map((result) => result.rows) }
+  return { rows: staged.map((result) => result.accept?.() ?? result.rows) }
 }
 
 ;
@@ -17016,7 +17039,7 @@ function editPlan() {
       '</div></div>',
   )
 }
-async function savePlan({ message = '已保存到「我的方案」', research, draft = temp } = {}) {
+async function savePlan({ message = '已保存到「我的方案」', research, draft = temp, proofOnly = false } = {}) {
   const editor = temp
   const q = {
     uid: active || crypto.randomUUID().replaceAll('-', ''),
@@ -17026,7 +17049,7 @@ async function savePlan({ message = '已保存到「我的方案」', research, 
     date: new Date().toLocaleDateString('zh-CN'),
   }
   const plans = [q, ...projects.filter((x) => x.uid !== active)]
-  if (!(await saveWorkspace({ plans, research, linked: draft.review }))) return false
+  if (!(await saveWorkspace({ plans, research, linked: draft.review, proofOnly }))) return false
   // A type or focus change can start another design while this save is queued.
   // The commit belongs in the archive, but cannot resume actions in the new editor.
   if (temp !== editor) {
@@ -17264,7 +17287,14 @@ document.addEventListener('click', async (e) => {
     return
   }
   if (!lab) return
-  let z = projects.find((x) => x.uid === id)
+  const z = projects.find((x) => x.uid === id)
+  // An autosave may have accepted a removal while the list was open.
+  if ((!z && ['load', 'collaborate', 'stage', 'progress', 'onefile'].includes(lab)) ||
+      (['contrast', 'pairfile'].includes(lab) && checked.some((uid) => !projects.some((p) => p.uid === uid)))) {
+    archive()
+    toast('方案已移除，请重新选择。')
+    return
+  }
   switch (lab) {
     case 'experiment':
       experimentForm()
@@ -17406,7 +17436,9 @@ document.addEventListener('click', async (e) => {
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'
       } else temp.verdict = $('verdict').value
-      if (await savePlan()) $('modal').close()
+      const proofOnly = temp.proof !== old.proof && temp.verdict === old.verdict &&
+        edits.every(([key]) => key === 'proof' || old[key] === temp[key])
+      if (await savePlan({ proofOnly })) $('modal').close()
       else {
         ;({ temp, active } = before)
         drawPlan()
@@ -17462,7 +17494,7 @@ document.addEventListener('click', async (e) => {
         toast('方案已变化，未移除。请重新核对。')
         break
       }
-      if (!(await saveWorkspace({ plans: projects.filter((x) => x.uid !== id) }))) break
+      if (!(await saveWorkspace({ plans: projects.filter((x) => x.uid !== id), removing: { plan: id } }))) break
       if (active === id) active = ''
       archive()
       drawPlan()
@@ -18275,12 +18307,15 @@ function downloadStudies(records, label) {
 async function exportStudies(button) {
   // A download must never advance the editor's baseline or a pending choice.
   button.disabled = true
+  const message = $('downloadMsg')
+  message.textContent = '正在读取已保存的研究…'
+  $('backupLocal')?.remove()
   try {
     const { raw, baseline } = await transact([RKEY])
     if (!button.isConnected || !$('modal').open) return
     const rows = readStudies(JSON.parse(raw.get(RKEY) ?? '[]'))
     if (!rows.length) {
-      $('historyMsg').textContent = '当前已没有保存的研究，未下载。'
+      message.textContent = '当前已没有保存的研究，未下载。'
       return
     }
     const versions = new Map(baseline[RKEY].generations)
@@ -18290,10 +18325,11 @@ async function exportStudies(button) {
         Object.assign(row, analysisDrafts.get(local.get(row.uid)))
     }
     downloadStudies(rows, '真需求研究')
+    message.textContent = ''
   } catch {
     if (!button.isConnected || !$('modal').open) return
-    $('historyMsg').textContent = '无法读取最新研究，未下载。可重试或单独保留本页副本。'
-    if (!$('backupLocal')) button.insertAdjacentHTML('afterend',
+    message.textContent = '无法读取最新研究，未下载。请重试。'
+    if ((historySnapshot || rBank).length) button.insertAdjacentHTML('afterend',
       '<button type="button" class="outlined" id="backupLocal" data-r="backupLocal">下载本页副本（可能已过期）</button>')
   } finally {
     button.disabled = false
@@ -18304,13 +18340,13 @@ function historyR(fileRows) {
   modal(
     '历史依据 · 打开对应方案',
     '<div class="rform"><small>研究备份（JSON）仅含验证材料、成本及试销记录，不含品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。导入文件会直接补回缺失的研究，包括已删除的研究。</small><div class="tools2">' +
-      (records.length ? rbutton('backup', '下载研究备份', 'outlined') : '') +
+      rbutton('backup', '下载研究备份', 'outlined') +
       rbutton('restore', '导入备份', 'outlined') +
       '<button type="button" class="outlined" id="backupRetry" hidden>重试导入，跳过期间删除的研究</button>' +
       (fileRows ? '<button type="button" class="outlined" id="backupRecheck">重新核对，不补回已删除的研究</button>' : '') +
       '<input type="file" id="restoreFile" accept=".json" hidden>' +
       rbutton('coffee', '看咖啡示例', 'linkbtn') +
-      '</div><p id="historyMsg" role="status"></p>' +
+      '</div><div id="downloadMsg" role="status"></div><p id="historyMsg" role="status"></p>' +
       (historySnapshot ? '<p>本页打开的研究已有变化。下方为已保存的记录，请保留本页草稿并刷新后再编辑。</p>' : '') +
       (records.length
         ? records
@@ -18350,36 +18386,44 @@ function historyR(fileRows) {
     retry.hidden = true
     retry.onclick = null
     $('backupChoices')?.remove()
-    $('historyMsg').textContent = '正在读取备份…'
     const selected = () => input.isConnected && $('modal').open && input.files[0] === f
-    try {
-      if (f.size > 8 * 1024 * 1024) {
-        $('historyMsg').textContent = '没有导入。研究备份不能超过 8 MB。'
-        input.value = ''
-        return
-      }
-      const [{ baseline }, text] = await Promise.all([transact([]).catch(() => ({})), f.text()])
+    // Pin versions at file selection, even while waiting for a large-file warning.
+    const snapshot = transact([]).catch(() => ({}))
+    if (f.size > 8 * 1024 * 1024) {
+      $('historyMsg').innerHTML = '备份超过 8 MB，读取可能占用较多内存。请确认文件来源可信。' +
+        '<button type="button" id="readLargeBackup" class="outlined">继续读取</button>'
+      $('readLargeBackup').onclick = readFile
+      return
+    }
+    return readFile()
+
+    async function readFile() {
       if (!selected()) return
-      if (!baseline) {
+      $('historyMsg').textContent = '正在读取备份…'
+      try {
+        const [{ baseline }, text] = await Promise.all([snapshot, f.text()])
+        if (!selected()) return
+        if (!baseline) {
+          input.value = ''
+          $('historyMsg').textContent = '没有导入。无法读取最新记录，请检查浏览器存储并刷新。'
+          return
+        }
+        const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
+        if (raw.format !== 'pinlei-req-1' || !raw.records?.length) throw Error()
+        const list = readStudies(raw.records)
+        // Only a new file selection can authorize restoring a later deletion.
+        const seen = new Map(baseline[RKEY]?.generations)
+        retry.onclick = () => {
+          retry.disabled = true
+          $('historyMsg').textContent = '正在重试…'
+          return compareBackup(list, () => retry.isConnected && !retry.hidden && $('modal').open, seen, 'retry')
+        }
+        await compareBackup(list, selected, seen, 'import')
+      } catch {
+        if (!selected()) return
         input.value = ''
-        $('historyMsg').textContent = '没有导入。无法读取最新记录，请检查浏览器存储并刷新。'
-        return
+        $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
       }
-      const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
-      if (raw.format !== 'pinlei-req-1' || !raw.records?.length) throw Error()
-      const list = readStudies(raw.records)
-      // Only a new file selection can authorize restoring a later deletion.
-      const seen = new Map(baseline[RKEY]?.generations)
-      retry.onclick = () => {
-        retry.disabled = true
-        $('historyMsg').textContent = '正在重试…'
-        return compareBackup(list, () => retry.isConnected && !retry.hidden && $('modal').open, seen, 'retry')
-      }
-      await compareBackup(list, selected, seen, 'import')
-    } catch {
-      if (!selected()) return
-      input.value = ''
-      $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
     }
   }
 }
@@ -19092,10 +19136,16 @@ const rbutton = (act, text, cls = 'outlined', key = '') =>
   act +
   '" data-rkey="' +
   safe(key) +
-  (act === 'drop' ? '" data-version="' + Number(researchShelf.version(key)) : '') +
+  (act === 'drop' ? '" data-version="' + safe(removalVersion(key)) : '') +
   '">' +
   text +
   '</button>'
+function removalVersion(id) {
+  // Removing a study also detaches every plan currently using it.
+  const links = projects.filter((p) => p.temp.review === id)
+    .map((p) => p.uid + ':' + projectShelf.version(p.uid)).sort()
+  return [researchShelf.version(id), ...links].join(',')
+}
 const selectR = (id, opts, val, label) =>
   '<select id="' +
   id +
@@ -19295,20 +19345,28 @@ let historySnapshot
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
-async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, publish }) {
+async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, proofOnly, publish }) {
+  // Recording a direct observation or autosaving a study only depends on
+  // the other side remaining linked. Joint edits still guard both versions.
+  const planId = active
+  const checkLink = !!((auto || proofOnly) && planId && linked && linked === temp.review)
   // A research backup carries no plan links. Importing it must neither
   // resurrect an old link nor advance the baseline of an open plan editor.
   const edits = backup
-    ? [researchShelf.edit(rBank, linked, false, backup)]
-    : [projectShelf.edit(plans || projects, active, !!plans),
-       researchShelf.edit(research || rBank, linked, !!research)]
+    ? [researchShelf.edit(rBank, linked, { write: false, backup })]
+    : [projectShelf.edit(plans || projects, planId, { write: !!plans, changesOnly: !!removing || (checkLink && !plans) }),
+       researchShelf.edit(research || rBank, linked, { write: !!research, changesOnly: !!removing || (checkLink && !research) })]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
     if (backup) return
-    if (removing && saved.some((p) => p.temp.review === removing))
-      throw Error('另一页面已关联此研究，请刷新后再移除。')
-    if (linked && linked !== removing && (
+    if (removing) {
+      if (removing.study && saved.some((p) => p.temp.review === removing.study))
+        throw Error('另一页面已关联此研究，请刷新后再移除。')
+      return
+    }
+    if (linked && (
       !studies.some((r) => r.uid === linked) ||
+      (checkLink && !saved.some((p) => p.uid === planId && p.temp.review === linked)) ||
       saved.filter((p) => p.temp.review === linked).length > 1
     )) throw Error('另一页面已更改研究关联，请刷新后再核对。')
   })
@@ -19891,8 +19949,8 @@ document.addEventListener('click', async (e) => {
       button.dataset.r = 'dropOK'
       break
     case 'dropOK': {
-      if (Number(button.dataset.version) !== researchShelf.version(key)) {
-        $('historyMsg').textContent = '研究已变化，未移除。请重新打开历史依据并核对。'
+      if (button.dataset.version !== removalVersion(key)) {
+        $('historyMsg').textContent = '研究已变化或方案关联已更新，未移除。请重新打开历史依据并核对。'
         button.disabled = true
         break
       }
@@ -19903,7 +19961,7 @@ document.addEventListener('click', async (e) => {
         return { ...p, temp: draft }
       })
       const research = rBank.filter((x) => x.uid !== key)
-      if (!(await saveWorkspace({ plans, research, removing: key }))) {
+      if (!(await saveWorkspace({ plans, research, removing: { study: key } }))) {
         $('historyMsg').textContent = studyWarning
         break
       }

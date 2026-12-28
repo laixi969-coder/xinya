@@ -186,8 +186,8 @@ document.addEventListener('click', async (e) => {
       button.dataset.r = 'dropOK'
       break
     case 'dropOK': {
-      if (Number(button.dataset.version) !== researchShelf.version(key)) {
-        $('historyMsg').textContent = '研究已变化，未移除。请重新打开历史依据并核对。'
+      if (button.dataset.version !== removalVersion(key)) {
+        $('historyMsg').textContent = '研究已变化或方案关联已更新，未移除。请重新打开历史依据并核对。'
         button.disabled = true
         break
       }
@@ -198,7 +198,7 @@ document.addEventListener('click', async (e) => {
         return { ...p, temp: draft }
       })
       const research = rBank.filter((x) => x.uid !== key)
-      if (!(await saveWorkspace({ plans, research, removing: key }))) {
+      if (!(await saveWorkspace({ plans, research, removing: { study: key } }))) {
         $('historyMsg').textContent = studyWarning
         break
       }

@@ -938,23 +938,120 @@ for (const url of [pathToFileURL(file).href, http]) {
     assert.deepEqual(await browserStorage(await open()), before)
   })
 
+  run('下载排在修改和删除之间，文件完整反映前一次提交，再下载只含剩余记录', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first, second))
+    const writer = await open(), remover = await open()
+    await preview(p, [variant(first, '待核对的版本')])
+    await preview(writer, [variant(first, '排在下载前的版本')])
+    await remover.click(history)
+    await remover.locator('[data-r=drop]').last().click()
+    const release = await browserStorage.holdWrites(p)
+    const file = p.waitForEvent('download')
+    try {
+      await writer.click('#backupRestore')
+      await writer.waitForSelector('html[data-saving]')
+      await p.click('#mcontent [data-r=backup]')
+      await p.waitForSelector('#mcontent [data-r=backup]:disabled')
+      await remover.click('[data-r=dropOK]')
+      await remover.waitForSelector('html[data-saving]')
+    } finally {
+      await release.evaluate((unlock) => unlock())
+    }
+    await remover.waitForFunction(() => document.querySelectorAll('#mcontent .summary').length === 1)
+    const rows = (bytes) => JSON.parse(bytes).records.map(({ uid, title }) => [uid, title])
+    const latest = [[first.uid, '排在下载前的版本']]
+    assert.deepEqual(rows(fs.readFileSync(await (await file).path())), [...latest, [second.uid, second.title]])
+    assert.deepEqual(rows((await downloadBackup(p)).buffer), latest)
+    assert.match(await restore(p), /未恢复/)
+    assert.deepEqual(await titles(open), latest)
+  })
+
+  run('下载读取中断可重试，清除过期副本入口且保留原核对结果', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first))
+    await preview(p, [variant(first, '待确认')])
+    const before = await p.innerText('#historyMsg')
+    await p.evaluate((key) => {
+      const get = IDBObjectStore.prototype.get
+      IDBObjectStore.prototype.get = function (id) {
+        const request = get.call(this, id)
+        if (id === key) {
+          IDBObjectStore.prototype.get = get
+          request.addEventListener('success', () => this.transaction.abort())
+        }
+        return request
+      }
+    }, studies)
+    await p.click('[data-r=backup]')
+    await p.waitForSelector('#backupLocal')
+    assert.equal(JSON.parse((await downloadBackup(p)).buffer).records[0].title, first.title)
+    assert.equal(await p.locator('#backupLocal').count(), 0)
+    assert.doesNotMatch(await p.innerText('#mcontent'), /未下载/)
+    assert.equal(await p.innerText('#historyMsg'), before)
+    assert.ok(await p.isChecked('#backupChoices input'))
+    assert.match(await restore(p), /已恢复 1/)
+  })
+
+  async function changeProof(page, text) {
+    await page.click('#plan [data-lab=edit]')
+    await page.fill('#edit-proof', text)
+    await page.click('[data-lab=edited]')
+    await page.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
+    assert.equal(await page.isVisible('#edit-proof'), false)
+  }
+
+  run('两页保存相同方案修改只提交一次，后提交的页面能继续编辑', async (open) => {
+    const p = await open(seedLegacy)
+    const q = await open()
+    for (const page of [p, q]) {
+      await page.click(archive)
+      await page.click('[data-lab=load]')
+    }
+    await changeProof(p, '共同结论')
+    const once = await browserStorage(p)
+    assert.equal(JSON.parse(once.documents[ideas])[0].temp.proof, '共同结论')
+    await changeProof(q, '共同结论')
+    assert.deepEqual(await browserStorage(p), once)
+    await changeProof(q, '再次修订')
+    const { documents } = await browserStorage(await open())
+    assert.deepEqual(JSON.parse(documents[ideas]).map((row) => row.temp.proof), ['再次修订'])
+  })
+
+  run('创建页与重开页自动保存相同研究阶段只提交一次，重开页能继续修改', async (open) => {
+    const p = await open()
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    const q = await open()
+    await q.click(archive)
+    await q.click('[data-lab=load]')
+    await q.click(research)
+    await q.waitForSelector('#rDoc')
+    async function setStage(page, stage) {
+      await page.selectOption('#rStage', stage)
+      await page.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
+      assert.equal(await page.inputValue('#rStage'), stage)
+      assert.equal(await page.innerText('#rSaved'), '已存本机')
+    }
+    await setStage(p, 'quick')
+    const once = await browserStorage(p)
+    assert.equal(JSON.parse(once.documents[studies])[0].stage, 'quick')
+    await setStage(q, 'quick')
+    assert.deepEqual(await browserStorage(p), once)
+    await setStage(q, 'check')
+    const { documents } = await browserStorage(await open())
+    assert.deepEqual(JSON.parse(documents[studies]).map((row) => row.stage), ['check'])
+  })
+
   run('方案编辑再改回原文，旧的删除确认仍然失效', async (open) => {
     const writer = await open(seedLegacy)
     await writer.click(archive)
     await writer.click('[data-lab=load]')
-    async function change(text) {
-      await writer.click('#plan [data-lab=edit]')
-      await writer.fill('#edit-proof', text)
-      await writer.click('[data-lab=edited]')
-      await writer.waitForSelector('#modal', { state: 'hidden' })
-    }
-    await change('已核对的结论')
+    await changeProof(writer, '已核对的结论')
     const before = await browserStorage(writer)
     const stale = await open()
     await stale.click(archive)
     await stale.click('#mcontent [data-lab=forget]')
-    await change('另一次修改')
-    await change('已核对的结论')
+    await changeProof(writer, '另一次修改')
+    await changeProof(writer, '已核对的结论')
     const after = await browserStorage(writer)
     assert.deepEqual(after.documents, before.documents)
     await stale.click('#mcontent [data-lab=erase]')

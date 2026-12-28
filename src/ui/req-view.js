@@ -43,10 +43,16 @@ const rbutton = (act, text, cls = 'outlined', key = '') =>
   act +
   '" data-rkey="' +
   safe(key) +
-  (act === 'drop' ? '" data-version="' + Number(researchShelf.version(key)) : '') +
+  (act === 'drop' ? '" data-version="' + safe(removalVersion(key)) : '') +
   '">' +
   text +
   '</button>'
+function removalVersion(id) {
+  // Removing a study also detaches every plan currently using it.
+  const links = projects.filter((p) => p.temp.review === id)
+    .map((p) => p.uid + ':' + projectShelf.version(p.uid)).sort()
+  return [researchShelf.version(id), ...links].join(',')
+}
 const selectR = (id, opts, val, label) =>
   '<select id="' +
   id +
@@ -246,20 +252,28 @@ let historySnapshot
 // Keep a plan and its linked study in one transaction. Reading the unchanged
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
-async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, publish }) {
+async function saveWorkspace({ plans, research, backup, linked = temp.review, removing, auto = false, proofOnly, publish }) {
+  // Recording a direct observation or autosaving a study only depends on
+  // the other side remaining linked. Joint edits still guard both versions.
+  const planId = active
+  const checkLink = !!((auto || proofOnly) && planId && linked && linked === temp.review)
   // A research backup carries no plan links. Importing it must neither
   // resurrect an old link nor advance the baseline of an open plan editor.
   const edits = backup
-    ? [researchShelf.edit(rBank, linked, false, backup)]
-    : [projectShelf.edit(plans || projects, active, !!plans),
-       researchShelf.edit(research || rBank, linked, !!research)]
+    ? [researchShelf.edit(rBank, linked, { write: false, backup })]
+    : [projectShelf.edit(plans || projects, planId, { write: !!plans, changesOnly: !!removing || (checkLink && !plans) }),
+       researchShelf.edit(research || rBank, linked, { write: !!research, changesOnly: !!removing || (checkLink && !research) })]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
     if (backup) return
-    if (removing && saved.some((p) => p.temp.review === removing))
-      throw Error('另一页面已关联此研究，请刷新后再移除。')
-    if (linked && linked !== removing && (
+    if (removing) {
+      if (removing.study && saved.some((p) => p.temp.review === removing.study))
+        throw Error('另一页面已关联此研究，请刷新后再移除。')
+      return
+    }
+    if (linked && (
       !studies.some((r) => r.uid === linked) ||
+      (checkLink && !saved.some((p) => p.uid === planId && p.temp.review === linked)) ||
       saved.filter((p) => p.temp.review === linked).length > 1
     )) throw Error('另一页面已更改研究关联，请刷新后再核对。')
   })

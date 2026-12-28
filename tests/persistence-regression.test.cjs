@@ -56,6 +56,31 @@ test('拒绝把重复编号写入存储，原数据仍可打开并继续编辑',
   assert.ok((await shelf.save([{ ...a, value: '编辑' }])).rows)
 })
 
+test('重复提交已保存的修改不使刚打开的页面失效，不同内容仍受版本保护', async () => {
+  const { open, saved } = fixture([{ uid: 'a', value: '初稿' }])
+  const second = open()
+  const changed = { uid: 'a', value: '修订稿' }
+  assert.ok((await open().save([changed], 'a')).rows)
+  const reader = open()
+  assert.ok((await second.save([changed], 'a')).rows)
+  const latest = { ...changed, value: '定稿' }
+  assert.ok((await reader.save([latest], 'a')).rows)
+  assert.match((await second.save([{ ...changed, value: '并发修改' }], 'a')).error, /另一页面/)
+  assert.deepEqual(saved(), [latest])
+})
+
+test('删除后原样恢复，即使与过期表单的目标相同也不能自动接管恢复的记录', async () => {
+  const { open, saved } = fixture([{ uid: 'a', value: '初稿' }])
+  const stale = open()
+  const writer = open()
+  const changed = { uid: 'a', value: '修订稿' }
+  assert.ok((await writer.save([changed], 'a')).rows)
+  assert.ok((await writer.save([], 'a')).rows)
+  assert.ok((await writer.save([changed], 'a')).rows)
+  assert.match((await stale.save([changed], 'a')).error, /另一页面/)
+  assert.deepEqual(saved(), [changed])
+})
+
 test('合并其他页面的独立修改后，打开的研究继续接收分析结果', async () => {
   const { open } = fixture([{ uid: 'a' }, { uid: 'b' }])
   const first = open()

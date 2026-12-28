@@ -5,6 +5,7 @@ const { pathToFileURL } = require('node:url')
 const { test, before, after } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
+const browserStorage = require('./browser-storage.cjs')
 
 const file = 'dist/新芽 xinya.html'
 const http = 'http://127.0.0.1:17361/'
@@ -18,6 +19,8 @@ const edited = '[data-lab=edited]'
 const research = '#basis [data-r=fromPlan]'
 const history = '#basis [data-r=history]'
 const submit = '#recordR [type=submit]'
+const plansKey = 'category-room/ideas-v1'
+const studiesKey = 'category-room/req-1'
 let browser
 before(async () => { browser = await chromium.launch({ executablePath }) })
 after(async () => browser.close())
@@ -181,6 +184,36 @@ for (const url of [pathToFileURL(file).href, http]) {
     assert.equal(await reader.locator('#mcontent .summary').count(), 0)
   })
 
+  for (const first of ['方案实测记录', '研究阶段']) {
+    run(first + '先保存，另一页独立修改也生效，旧表单仍受保护', async (open) => {
+      const [p, q] = await sameStudy(open)
+      const proof = async () => {
+        await p.click(edit)
+        await p.fill('#edit-proof', '杯底有划痕')
+        await p.click(edited)
+        await p.waitForSelector('html:not([data-saving])')
+        assert.equal(await p.isVisible('#edit-proof'), false)
+      }
+      const stage = async () => {
+        await q.selectOption('#rStage', 'quick')
+        await q.waitForSelector('html:not([data-saving])')
+        assert.equal(await q.inputValue('#rStage'), 'quick')
+      }
+      for (const submit of first === '研究阶段' ? [stage, proof] : [proof, stage]) await submit()
+      const saved = await browserStorage(await open())
+      assert.deepEqual(JSON.parse(saved.documents[plansKey]).map((r) => r.temp.proof), ['杯底有划痕'])
+      assert.deepEqual(JSON.parse(saved.documents[studiesKey]).map((r) => r.stage), ['quick'])
+      await q.click(edit)
+      await q.fill('#edit-proof', '旧表单的输入')
+      await q.click(edited)
+      await q.locator('#mcontent .rdError').filter({ hasText: '未保存' }).waitFor()
+      assert.equal(await q.inputValue('#edit-proof'), '旧表单的输入')
+      await p.selectOption('#rStage', 'check')
+      await p.waitForSelector('html:not([data-saving])')
+      assert.deepEqual(await browserStorage(p), saved)
+    })
+  }
+
   run('同一方案另一页已修改，提交小试数据失败时证据和成本也应保持原状', async (open) => {
     const p = await open()
     await draft(p, '茶杯')
@@ -330,5 +363,141 @@ for (const url of [pathToFileURL(file).href, http]) {
     const reader = await open()
     await reader.click(history)
     assert.equal(await reader.locator('#mcontent [data-r=open]').count(), 1)
+  })
+}
+
+// Hold a real background save until a second tab has changed the displayed list.
+async function pendingAnalysis(p) {
+  await draft(p, '雨伞')
+  await p.click(research)
+  await p.waitForSelector('#rDoc')
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  await p.route('**/analyze', async (route) => {
+    await gate
+    return route.fulfill({ json: { texts: Array(6).fill('雨伞分析完成'), model: 'fixture', used: [] } })
+  })
+  const request = p.waitForRequest('**/analyze')
+  await p.click('.askAI')
+  await request
+  return async () => {
+    release()
+    await p.locator('#rDoc').filter({ hasText: '雨伞分析完成' }).waitFor()
+    const saved = await browserStorage(p)
+    assert.match(saved.documents[studiesKey], /雨伞分析完成/)
+    return saved
+  }
+}
+
+for (const link of [true, false]) {
+  test('本机 · 后台保存合入' + (link ? '新关联，旧确认不能删除研究' : '无关方案，仍可确认删除研究'), async (t) => {
+    const open = await session(t, http)
+    const p = await open()
+    const records = [{ uid: 'study2', q: '茶杯', title: '茶杯', stage: 'blind', kind: 'goods', ev: [] }]
+    await p.click(history)
+    await p.setInputFiles('#restoreFile', {
+      name: '茶杯.json', mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ format: 'pinlei-req-1', records })),
+    })
+    await p.locator('#historyMsg').filter({ hasText: '导入 1' }).waitFor()
+    await p.keyboard.press('Escape')
+    const finish = await pendingAnalysis(p)
+    await p.click(history)
+    await p.click('[data-r=drop][data-rkey=study2]')
+    const confirm = p.locator('[data-r=dropOK][data-rkey=study2]:enabled')
+    await confirm.waitFor()
+    const q = await open()
+    if (link) {
+      await q.click(history)
+      await q.click('[data-r=open][data-rkey=study2]')
+      await q.waitForSelector('#rDoc')
+    } else {
+      await draft(q, '耳机')
+      await save(q)
+    }
+    const before = await finish()
+    const plans = JSON.parse(before.documents[plansKey])
+    const studies = JSON.parse(before.documents[studiesKey])
+    assert.equal(plans.length, 2)
+    assert.equal(studies.length, 2)
+    assert.equal(plans.some((x) => x.temp.review === 'study2'), link)
+    if (!link || await confirm.isVisible()) await confirm.click()
+    await p.waitForSelector('html:not([data-saving])')
+    const after = await browserStorage(await open())
+    if (link) {
+      assert.deepEqual(after.documents, before.documents)
+      assert.deepEqual(after.marker, before.marker)
+    } else {
+      assert.deepEqual(JSON.parse(after.documents[plansKey]), plans)
+      assert.deepEqual(JSON.parse(after.documents[studiesKey]), studies.filter((x) => x.uid !== 'study2'))
+    }
+  })
+}
+
+for (const action of ['load', 'onefile']) {
+  test('本机 · 后台保存合入方案删除，旧列表不能' + (action === 'load' ? '打开' : '导出') + '已删除方案', async (t) => {
+    const open = await session(t, http)
+    const p = await open()
+    await draft(p, '茶杯')
+    await save(p)
+    const finish = await pendingAnalysis(p)
+    const q = await open()
+    const cup = (page) => page.locator('#mcontent .summary').filter({ hasText: '茶杯' })
+    await p.click(archive)
+    const button = cup(p).locator('[data-lab=' + action + ']:enabled')
+    await button.waitFor()
+    await q.click(archive)
+    await cup(q).locator('[data-lab=forget]').click()
+    await cup(q).locator('[data-lab=erase]').click()
+    await cup(q).waitFor({ state: 'hidden' })
+    const before = await finish()
+    const downloads = []
+    p.on('download', (d) => downloads.push(d.suggestedFilename()))
+    if (await button.isVisible()) await button.click()
+    await button.waitFor({ state: 'hidden' })
+    assert.deepEqual((await browserStorage(await open())).documents, before.documents)
+    assert.deepEqual(downloads, [])
+  })
+}
+
+for (const plan of [true, false]) {
+  test('本机 · 无关研究更新后仍可删除' + (plan ? '方案' : '研究') + '，旧编辑器仍不能覆盖更新', async (t) => {
+    const open = await session(t, http)
+    const p = await open()
+    for (const product of ['茶杯', '雨伞']) {
+      await draft(p, product)
+      await p.click(research)
+      await p.waitForSelector('#rDoc')
+    }
+    const q = await open()
+    await load(q, '雨伞')
+    await q.click(research)
+    await q.waitForSelector('#rDoc')
+    await p.click(plan ? archive : history)
+    const cup = p.locator('#mcontent .summary').filter({ hasText: '茶杯' })
+    await cup.locator(plan ? '[data-lab=forget]' : '[data-r=drop]').click()
+    await q.selectOption('#rStage', 'quick')
+    await q.waitForSelector('html:not([data-saving])')
+    const { documents } = await browserStorage(q)
+    const studies = JSON.parse(documents[studiesKey])
+    const plans = JSON.parse(documents[plansKey])
+    assert.equal(studies.find((x) => x.q === '雨伞').stage, 'quick')
+    await cup.locator(plan ? '[data-lab=erase]' : '[data-r=dropOK]').click()
+    await p.waitForSelector('html:not([data-saving])')
+    const saved = await browserStorage(q)
+    if (plan) {
+      assert.deepEqual(JSON.parse(saved.documents[plansKey]), plans.filter((x) => x.brief.q !== '茶杯'))
+      assert.deepEqual(JSON.parse(saved.documents[studiesKey]), studies)
+    } else {
+      delete plans.find((x) => x.brief.q === '茶杯').temp.review
+      assert.deepEqual(JSON.parse(saved.documents[plansKey]), plans)
+      assert.deepEqual(JSON.parse(saved.documents[studiesKey]), studies.filter((x) => x.q !== '茶杯'))
+    }
+    await p.keyboard.press('Escape')
+    await add(p, '雨伞旧稿新增的材料')
+    await p.click(submit)
+    await p.locator('#eHint').filter({ hasText: /另一页|冲突|修改/ }).waitFor()
+    assert.equal(await p.inputValue('#recordR [name=text]'), '雨伞旧稿新增的材料')
+    assert.deepEqual((await browserStorage(await open())).documents, saved.documents)
   })
 }

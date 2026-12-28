@@ -552,7 +552,7 @@ function editPlan() {
       '</div></div>',
   )
 }
-async function savePlan({ message = '已保存到「我的方案」', research, draft = temp } = {}) {
+async function savePlan({ message = '已保存到「我的方案」', research, draft = temp, proofOnly = false } = {}) {
   const editor = temp
   const q = {
     uid: active || crypto.randomUUID().replaceAll('-', ''),
@@ -562,7 +562,7 @@ async function savePlan({ message = '已保存到「我的方案」', research, 
     date: new Date().toLocaleDateString('zh-CN'),
   }
   const plans = [q, ...projects.filter((x) => x.uid !== active)]
-  if (!(await saveWorkspace({ plans, research, linked: draft.review }))) return false
+  if (!(await saveWorkspace({ plans, research, linked: draft.review, proofOnly }))) return false
   // A type or focus change can start another design while this save is queued.
   // The commit belongs in the archive, but cannot resume actions in the new editor.
   if (temp !== editor) {
@@ -800,7 +800,14 @@ document.addEventListener('click', async (e) => {
     return
   }
   if (!lab) return
-  let z = projects.find((x) => x.uid === id)
+  const z = projects.find((x) => x.uid === id)
+  // An autosave may have accepted a removal while the list was open.
+  if ((!z && ['load', 'collaborate', 'stage', 'progress', 'onefile'].includes(lab)) ||
+      (['contrast', 'pairfile'].includes(lab) && checked.some((uid) => !projects.some((p) => p.uid === uid)))) {
+    archive()
+    toast('方案已移除，请重新选择。')
+    return
+  }
   switch (lab) {
     case 'experiment':
       experimentForm()
@@ -942,7 +949,9 @@ document.addEventListener('click', async (e) => {
         if (old.proof === temp.proof) temp.proof = ''
         temp.verdict = '尚未实测'
       } else temp.verdict = $('verdict').value
-      if (await savePlan()) $('modal').close()
+      const proofOnly = temp.proof !== old.proof && temp.verdict === old.verdict &&
+        edits.every(([key]) => key === 'proof' || old[key] === temp[key])
+      if (await savePlan({ proofOnly })) $('modal').close()
       else {
         ;({ temp, active } = before)
         drawPlan()
@@ -998,7 +1007,7 @@ document.addEventListener('click', async (e) => {
         toast('方案已变化，未移除。请重新核对。')
         break
       }
-      if (!(await saveWorkspace({ plans: projects.filter((x) => x.uid !== id) }))) break
+      if (!(await saveWorkspace({ plans: projects.filter((x) => x.uid !== id), removing: { plan: id } }))) break
       if (active === id) active = ''
       archive()
       drawPlan()

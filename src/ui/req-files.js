@@ -282,12 +282,15 @@ function downloadStudies(records, label) {
 async function exportStudies(button) {
   // A download must never advance the editor's baseline or a pending choice.
   button.disabled = true
+  const message = $('downloadMsg')
+  message.textContent = '正在读取已保存的研究…'
+  $('backupLocal')?.remove()
   try {
     const { raw, baseline } = await transact([RKEY])
     if (!button.isConnected || !$('modal').open) return
     const rows = readStudies(JSON.parse(raw.get(RKEY) ?? '[]'))
     if (!rows.length) {
-      $('historyMsg').textContent = '当前已没有保存的研究，未下载。'
+      message.textContent = '当前已没有保存的研究，未下载。'
       return
     }
     const versions = new Map(baseline[RKEY].generations)
@@ -297,10 +300,11 @@ async function exportStudies(button) {
         Object.assign(row, analysisDrafts.get(local.get(row.uid)))
     }
     downloadStudies(rows, '真需求研究')
+    message.textContent = ''
   } catch {
     if (!button.isConnected || !$('modal').open) return
-    $('historyMsg').textContent = '无法读取最新研究，未下载。可重试或单独保留本页副本。'
-    if (!$('backupLocal')) button.insertAdjacentHTML('afterend',
+    message.textContent = '无法读取最新研究，未下载。请重试。'
+    if ((historySnapshot || rBank).length) button.insertAdjacentHTML('afterend',
       '<button type="button" class="outlined" id="backupLocal" data-r="backupLocal">下载本页副本（可能已过期）</button>')
   } finally {
     button.disabled = false
@@ -311,13 +315,13 @@ function historyR(fileRows) {
   modal(
     '历史依据 · 打开对应方案',
     '<div class="rform"><small>研究备份（JSON）仅含验证材料、成本及试销记录，不含品类研究、技术路线、任务书、样品、报价、品类实验、项目评审、团队协作和创新资产。单独导入后，绑定样品的交易仅供参照。完整内容可在「我的方案」导出为文档。导入文件会直接补回缺失的研究，包括已删除的研究。</small><div class="tools2">' +
-      (records.length ? rbutton('backup', '下载研究备份', 'outlined') : '') +
+      rbutton('backup', '下载研究备份', 'outlined') +
       rbutton('restore', '导入备份', 'outlined') +
       '<button type="button" class="outlined" id="backupRetry" hidden>重试导入，跳过期间删除的研究</button>' +
       (fileRows ? '<button type="button" class="outlined" id="backupRecheck">重新核对，不补回已删除的研究</button>' : '') +
       '<input type="file" id="restoreFile" accept=".json" hidden>' +
       rbutton('coffee', '看咖啡示例', 'linkbtn') +
-      '</div><p id="historyMsg" role="status"></p>' +
+      '</div><div id="downloadMsg" role="status"></div><p id="historyMsg" role="status"></p>' +
       (historySnapshot ? '<p>本页打开的研究已有变化。下方为已保存的记录，请保留本页草稿并刷新后再编辑。</p>' : '') +
       (records.length
         ? records
@@ -357,36 +361,44 @@ function historyR(fileRows) {
     retry.hidden = true
     retry.onclick = null
     $('backupChoices')?.remove()
-    $('historyMsg').textContent = '正在读取备份…'
     const selected = () => input.isConnected && $('modal').open && input.files[0] === f
-    try {
-      if (f.size > 8 * 1024 * 1024) {
-        $('historyMsg').textContent = '没有导入。研究备份不能超过 8 MB。'
-        input.value = ''
-        return
-      }
-      const [{ baseline }, text] = await Promise.all([transact([]).catch(() => ({})), f.text()])
+    // Pin versions at file selection, even while waiting for a large-file warning.
+    const snapshot = transact([]).catch(() => ({}))
+    if (f.size > 8 * 1024 * 1024) {
+      $('historyMsg').innerHTML = '备份超过 8 MB，读取可能占用较多内存。请确认文件来源可信。' +
+        '<button type="button" id="readLargeBackup" class="outlined">继续读取</button>'
+      $('readLargeBackup').onclick = readFile
+      return
+    }
+    return readFile()
+
+    async function readFile() {
       if (!selected()) return
-      if (!baseline) {
+      $('historyMsg').textContent = '正在读取备份…'
+      try {
+        const [{ baseline }, text] = await Promise.all([snapshot, f.text()])
+        if (!selected()) return
+        if (!baseline) {
+          input.value = ''
+          $('historyMsg').textContent = '没有导入。无法读取最新记录，请检查浏览器存储并刷新。'
+          return
+        }
+        const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
+        if (raw.format !== 'pinlei-req-1' || !raw.records?.length) throw Error()
+        const list = readStudies(raw.records)
+        // Only a new file selection can authorize restoring a later deletion.
+        const seen = new Map(baseline[RKEY]?.generations)
+        retry.onclick = () => {
+          retry.disabled = true
+          $('historyMsg').textContent = '正在重试…'
+          return compareBackup(list, () => retry.isConnected && !retry.hidden && $('modal').open, seen, 'retry')
+        }
+        await compareBackup(list, selected, seen, 'import')
+      } catch {
+        if (!selected()) return
         input.value = ''
-        $('historyMsg').textContent = '没有导入。无法读取最新记录，请检查浏览器存储并刷新。'
-        return
+        $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
       }
-      const raw = JSON.parse(text.replace(/^\uFEFF/, ''))
-      if (raw.format !== 'pinlei-req-1' || !raw.records?.length) throw Error()
-      const list = readStudies(raw.records)
-      // Only a new file selection can authorize restoring a later deletion.
-      const seen = new Map(baseline[RKEY]?.generations)
-      retry.onclick = () => {
-        retry.disabled = true
-        $('historyMsg').textContent = '正在重试…'
-        return compareBackup(list, () => retry.isConnected && !retry.hidden && $('modal').open, seen, 'retry')
-      }
-      await compareBackup(list, selected, seen, 'import')
-    } catch {
-      if (!selected()) return
-      input.value = ''
-      $('historyMsg').textContent = '没有导入。请使用本工具导出的研究备份。'
     }
   }
 }

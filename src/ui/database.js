@@ -52,7 +52,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 6)
+    const open = indexedDB.open('xinya', 7)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -62,8 +62,8 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // v5 does not advance versions on ordinary edits or pin removal prompts.
-      // Preserve their exact baseline, including any still unreviewed changes.
+      // v6 can detach a newly linked plan through an old removal prompt.
+      // Retire those writers without rewriting any data or pending reviews.
       if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()
       const docs = event.oldVersion ? tx.objectStore('documents') : open.result.createObjectStore('documents')
