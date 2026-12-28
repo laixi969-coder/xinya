@@ -1,0 +1,123 @@
+.pyrPanel {
+  margin: 14px 0 20px;
+  padding: 14px;
+  background: var(--light);
+  border-radius: 6px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.pyrPanel p,
+.pyrPanel details,
+.pyrItem p {
+  margin: 8px 0;
+}
+.pyrPanel summary,
+.pyrItem summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.pyrRow {
+  margin: 8px 0;
+  padding: 10px;
+  background: white;
+  border-radius: 5px;
+}
+.pyrBar {
+  display: grid;
+  height: 6px;
+  margin: 7px 0 3px;
+  background: var(--light);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pyrBar > * {
+  grid-area: 1/1;
+  background: var(--accent);
+}
+.pyrBar > i {
+  opacity: 0.28;
+}
+.pyrLevel {
+  text-align: center;
+}
+.pyrLevel .pyrBar > * {
+  justify-self: center;
+}
+#pyramidForm p,
+#pyrSources,
+#pyrGroups {
+  font-size: 13px;
+}
+#pyramidForm p {
+  margin: 0;
+}
+#pyrSources:empty {
+  display: none;
+}
+.pyrItem {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pyrItem + .pyrItem,
+.pyrItem details {
+  margin-top: 10px;
+}
+.pyrInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#pyramidForm .pyrItem p {
+  margin: 8px 0;
+  color: var(--sub);
+}
+@media (max-width: 650px) {
+  .pyrInputs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pyrInputs label:first-child {
+    grid-column: 1/-1;
+  }
+}
+#pyrOrder {
+  min-width: 0;
+  padding: 12px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#pyrOrder:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+.pyrPair + .pyrPair {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pyrCells {
+  display: grid;
+  grid-template-columns: 76px repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 13px;
+  margin-top: 12px;
+}
+#modal #pyramidForm .pyrCells input {
+  padding-inline: 4px;
+}
+.pyrTest {
+  white-space: pre-line;
+}
+.pyrBrief summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+@media (max-width: 440px) {
+  .pyrCells {
+    gap: 4px;
+    grid-template-columns: 59px repeat(3, minmax(0, 1fr));
+  }
+}

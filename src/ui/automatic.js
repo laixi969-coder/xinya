@@ -85,6 +85,12 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     own?.title &&
     own.alt.trim() !== own.title.trim() &&
     own.ev?.find((e) => e.kind === 'old' && observedEvidence(e))
+  const needs = own?.pyramid ? own : !outdated && prior?.pyramid ? prior : null
+  const priority = needs ? (needs !== own ? '前版参考，按新客群复测。' : '') + pyramidFocus(needs) : ''
+  const revision = t.commercial && own?.kind !== 'internal' && own?.batches?.length ?
+    trialRevision(t,scopedSales(own,t)) : null
+  const horizon = (own?.kind==='subscription' && subscriptionRisk(scopedSales(own,t))) ||
+    (own?.cohorts?.length ? cohortsRisk(scopedSales(own,t),t) : '')
   const gap = x
     ? '待验证 · ' + state.title + '。观察' + metric
     : old
@@ -103,9 +109,13 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
             ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标人数？'
             : ''
   return {
-    source,
+    source, priority, revision, horizon,
+    priceTest: t.commercial && t.landscape && own?.kind!=='internal' ?
+      priceStress(t.commercial,t.commercial.index,landState(t,own).current.filter(x=>x.topic==='competitor' && x.price)) : '',
     kind: own?.kind ?? source?.kind,
-    salesWarning: t.commercial && own?.kind !== 'internal' && lossWarning(scopedSales(own,t)),
+    salesWarning: own?.kind !== 'internal' && [...new Set([
+      t.commercial && lossWarning(scopedSales(own,t)), revision?.hold, horizon,
+    ].filter(Boolean))].join('。'),
     states,
     usable,
     state,
@@ -115,7 +125,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     scope,
     metric,
     old,
-    gap: gap.slice(0, 160),
+    gap: (gap || priority).slice(0, 160),
   }
 }
 function demandReading(d) {
@@ -145,18 +155,28 @@ function nextExperiment(t, m, d) {
         stage: 1,
         hypothesis: d.gap,
         method:
-          '针对旧做法记录 ' + d.old.id + ' 复现同一任务，允许沿用旧办法或放弃，再观察切换后的任务去向。',
+          ('针对旧做法记录 ' + d.old.id + ' 复现同一任务，允许沿用旧办法或放弃，再观察切换后的任务去向。' + (d.priority||'')).slice(0,800),
         metric: '实际切换人数、仍沿用旧办法的人数和两版各自完成的任务量。',
         threshold: '如果原有任务与投入没有转移，先核实是否只是额外使用。',
       }
-    if (!hypothesis) return null
+    if (!hypothesis) return d.priority ? {stage:1,hypothesis:d.priority.slice(0,800),
+      method:'同一人同一次选择，记录不买、替代以及缺少单项时能否补偿。',metric:'同人同时要求、实际放弃、付款率和新增贡献。',
+      threshold:'与可行简化版和现状复测，优势不足以覆盖投入就暂缓。'} : null
+    if (d.priority) hypothesis.method = (d.priority+' '+hypothesis.method).slice(0,800)
     if (d.fromPrior) hypothesis.hypothesis = '前版参考，需重新验证。' + hypothesis.hypothesis
     return hypothesis
   }
   const c = t.comparison && contribution(t)
   const business = t.commercial && d.kind !== 'internal' && routeExperiment(t.commercial)
+  if (business && d.revision?.calc) {
+    business.threshold = d.revision.threshold + '。原方案已保留，复测销量与实际支出，未胜过对照前暂停扩大。'
+    business.metric = t.commercial.period + ' · 最近完整一期实交未退 ' + d.revision.units +
+      selectedRoute(t).unit + '，同口径复测实际结余、退款与获客。'
+  }
   const measure = [
     business?.metric,
+    d.priceTest && '市场对照 · '+d.priceTest+'。单独验证价格变化后的真实销量。',
+    business && t.commercial.portfolio && '同一周期跟踪老款、竞品、未购买及全产品线净增，记录竞争者是否跟进。',
     m.goal && '原目标　' + m.goal,
     m.metric,
     d.metric,
@@ -183,12 +203,12 @@ function nextExperiment(t, m, d) {
   return {
     stage: c ? 7 : (hypothesis?.stage ?? 1),
     hypothesis: [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800),
-    method: [d.salesWarning, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
+    method: [d.salesWarning, d.priority, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
       .slice(0, 800),
     metric: [...new Set(measure.filter(Boolean))].join('　').slice(0, 800),
-    threshold: [business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
+    threshold: [d.horizon, business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
       .filter(Boolean)
       .join(' ').slice(0, 800),
   }

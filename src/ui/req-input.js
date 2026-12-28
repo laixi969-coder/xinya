@@ -467,13 +467,14 @@ function marketSignals(r) {
   const price = rows.filter((e) =>
     /[¥￥$₩€]\s*[\d,.]+|[\d,.]+\s*(?:元|日元|美元|韩元|欧元|港币|円|원|USD|JPY)/i.test(e.text),
   )
+  const rejected = /(?:未|不|没有|拒绝|放弃|停止|取消|不再|不会|没再|不想|不愿)(?:再|有|考虑|继续|打算|想|愿意)?\s*(?:复购|续约|多次购买|再次购买|重复购买|回购|转介绍)|(?:no|not|never|won.t)\s+(?:repurchas|buy again)/i
   const friction = rows.filter(
     (e) =>
       /坏了|开裂|太贵|麻烦|不方便|卡住|异味|退货|退款|投诉|差评|放弃|一星|两星|broken|refund|expensive|doesn.t work|crack|불편|壊れ|面倒/i.test(
         e.text,
-      ) || /· [12] 星/.test(e.via),
+      ) || rejected.test(e.text) || /· [12] 星/.test(e.via),
   )
-  const repeat = rows.filter((e) =>
+  const repeat = rows.filter((e) => !rejected.test(e.text) &&
     /复购|续约|多次购买|再次购买|重复购买|转介绍|买了第二|回购|repurchas|bought again|リピート|재구매/i.test(
       e.text,
     ),

@@ -1,0 +1,53 @@
+.trialScope,
+.marketNote,
+.revision {
+  border-left: 3px solid var(--primary);
+  background: var(--wash);
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.lineInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 12px;
+}
+.lineInputs input {
+  display: block;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.lineInputs label {
+  min-width: 0;
+}
+#marketStrip:empty {
+  display: none;
+}
+#receiptPreview {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#receiptForm textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 115px;
+  font-size: 14px;
+}
+.businessReview p {
+  white-space: pre-line;
+}
+.lineEdit {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lineEdit[open] summary {
+  margin-bottom: 10px;
+}
+.lineEdit [aria-invalid='true'] {
+  background: #fff2ee;
+}

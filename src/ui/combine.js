@@ -204,7 +204,7 @@ function needCheck(r, comparison) {
   const [problem, adoption, business] = j.items
   const risk =
     !j.noncommercial &&
-    (business.tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over || j.cost.conflict)
+    (j.sales.risk || business.tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over || j.cost.conflict)
   const weak = weakMix(comparison)
   const stage =
     problem.tag === '有反证'

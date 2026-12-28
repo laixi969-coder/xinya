@@ -14,7 +14,7 @@ PAGE = "新芽 xinya.html"
 LAUNCHER = "启动新芽.command"
 STYLES = [
     "app", "lab", "req", "studio", "layout", "explore", "commercial", "development", "spec",
-    "sales", "landscape", "supply", "gates", "project", "technology", "team", "assets", "exchange", "art-reference",
+    "sales", "pyramid", "cohorts", "validation", "landscape", "supply", "gates", "project", "technology", "team", "assets", "exchange", "art-reference",
 ]
 SCRIPTS = [
     "storage",
@@ -38,10 +38,15 @@ SCRIPTS = [
     "exchange",
     "project",
     "development",
+    "validation",  # commercial portfolio validator runs as the project shelf opens
     "lab",
     "analog",
     "req-core",
     "relations",
+    "order",
+    "pyramid",
+    "cohorts",
+    "receipts",
     "automatic",
     "req-files",
     "req-input",
@@ -85,7 +90,18 @@ def document():
         entry.append(picture(key))
     for key, entry in kit["external"].items():
         entry["img"] = picture(key)
-    scripts = "\n;\n".join(read(UI / (name + ".js")) for name in SCRIPTS)
+    # The offline app shares a lexical scope. Duplicate declarations would
+    # silently redirect callers to the last implementation in the bundle.
+    functions = {}
+    sources = []
+    for name in SCRIPTS:
+        body = read(UI / (name + ".js"))
+        for function in re.findall(r"^(?:async )?function[ ]+([\w$]+)\(", body, re.MULTILINE):
+            if function in functions:
+                raise ValueError(f"Duplicate function {function} in {functions[function]} and {name}")
+            functions[function] = name
+        sources.append(body)
+    scripts = "\n;\n".join(sources)
     app = (
         read(UI / "app.js")
         .replace("__DATABASE__", read(UI / "database.js"))

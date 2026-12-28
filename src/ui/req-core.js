@@ -57,7 +57,7 @@ function costValue(key, raw) {
     throw Error('订单、产能和人数必须为整数。')
   return n
 }
-function economics(f = {}) {
+function economics(f = {}, ledger) {
   let invalid = false
   const number = (k) => {
     try {
@@ -80,22 +80,31 @@ function economics(f = {}) {
     buyers = number('buyers'),
     cash = money('cash'),
     burn = money('burn')
-  const contribution = got !== null && cost !== null ? got - cost : null
-  const breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
-  let surplus =
-    qty !== null && contribution !== null && fixed !== null ? qty * contribution - fixed - (spend ?? 0) : null
-  const overflow =
-    surplus !== null && (!Number.isSafeInteger(qty * contribution) || !Number.isSafeInteger(surplus))
+  // Never reconstruct a bill from displayed unit averages. Keep the exact
+  // contribution as a fraction of cents per order for the break-even ceiling.
+  const margin = ledger ? ledger.revenue - ledger.variable
+    : got !== null && cost !== null ? got - cost : null
+  const denominator = ledger ? ledger.orders : 1
+  const contribution = ledger ? Math.sign(margin) * averageCents(Math.abs(margin), denominator) : margin
+  const breakEven = margin > 0 && fixed !== null
+    ? Number((BigInt(fixed + (spend ?? 0)) * BigInt(denominator) + BigInt(margin) - 1n) / BigInt(margin))
+    : null
+  let surplus = ledger ? ledger.balance :
+    qty !== null && margin !== null && fixed !== null ? qty * margin - fixed - (spend ?? 0) : null
+  const overflow = surplus !== null &&
+    (!Number.isSafeInteger(surplus) || (!ledger && !Number.isSafeInteger(qty * margin)))
   if (overflow) surplus = null
   const out = []
-  if (contribution != null) out.push(['每单贡献', saleMoney(contribution)])
+  if (contribution != null) out.push([ledger ? '单均贡献（约）' : '每单贡献',
+    !contribution && margin ? (margin < 0 ? '亏损不足 1 分' : '盈利不足 1 分') : saleMoney(contribution)])
   if (spend !== null && buyers > 0) out.push(['每位新客获取成本', saleMoney(averageCents(spend, buyers))])
   if (spend > 0 && buyers === 0) out.push(['获客成本', '无新增付费客户，无法计算'])
-  if (contribution <= 0 && contribution != null) out.push(['回本单量', '当前贡献不足'])
+  if (margin <= 0 && margin != null) out.push(['回本单量', '当前贡献不足'])
   if (breakEven !== null)
-    out.push([spend === null ? '固定费用回本量 · 未计获客' : '含本期获客的回本量', breakEven + ' 单'])
+    out.push([spend === null ? '固定费用回本量 · 未计获客' : '含本期获客的回本量',
+      Number.isSafeInteger(breakEven) ? breakEven + ' 单' : '超出可录入产能'])
   if (surplus != null)
-    out.push([spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', saleMoney(surplus)])
+    out.push([ledger ? '匹配批次经营结余' : spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', saleMoney(surplus)])
   if (cash !== null && burn > 0)
     out.push(['现金缓冲 · 假设消耗稳定', (cash / burn).toFixed(1) + ' 个月'])
   const issue = invalid
@@ -106,7 +115,7 @@ function economics(f = {}) {
         ? '实交单量高于填写的产能，先统一周期和单位。'
         : ''
   if (issue) out.unshift(['口径待核对', issue])
-  const loss = contribution !== null && contribution <= 0,
+  const loss = margin !== null && margin <= 0,
     over = breakEven !== null && cap !== null && cap < breakEven,
     low = surplus !== null && surplus < 0,
     conflict = !!issue
@@ -144,10 +153,10 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
   adverse = ['noNeed', 'reject', 'unsustainable']
 function judge(r) {
   const all = r.ev || [],
-    cost = economics(r.cost),
+    sales = salesEvidence(r),
+    cost = economics(r.cost, sales.matched),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
-    sales = salesEvidence(r),
     prior = match('old'),
     tested = match('use'),
     delivered = !!match('paid', 'cycle').length || sales.paid,
@@ -162,12 +171,16 @@ function judge(r) {
     hot = match('commit'),
     moneySupported =
       cost.covered &&
-      r.actual &&
+      sales.confirmed &&
       sales.complete &&
       !!r.payer?.trim() &&
       !!r.period?.trim() &&
       !!r.book?.trim(),
     economicsRisk = cost.loss || cost.over || cost.low || cost.conflict
+  if (r.batches?.length && r.kind !== 'internal') {
+    const total = saleTotals(r.batches)
+    cost.out.unshift(['本版全批次累计结余', total.valid ? saleMoney(total.balance) : '金额超限'])
+  }
   const verdict = (i, yes, no, why) => ({
     tag: no ? '有反证' : yes ? '有支持' : '待验证',
     why,
@@ -212,8 +225,8 @@ function judge(r) {
     verdict(
       2,
       moneySupported,
-      neg[2].length || !!(economicsRisk && r.actual && r.period?.trim() && r.book?.trim() && !cost.conflict),
-      cost.conflict
+      neg[2].length || !!(economicsRisk && sales.confirmed && r.period?.trim() && r.book?.trim() && !cost.conflict),
+      sales.risk || (cost.conflict
         ? cost.issue
         : cost.loss
           ? '按现有输入，每单贡献不为正。先核对价格和随单成本。'
@@ -225,7 +238,7 @@ function judge(r) {
                 ? '已记录交付、资金或激励方面的反证。'
                 : moneySupported
                   ? '有多批正常价交付和同期正结余记录。仍要检查获客可复制性、回款与关键依赖。'
-                  : sales.summary,
+                  : sales.summary),
     ),
   ]
   if (noncommercial) {
@@ -237,7 +250,7 @@ function judge(r) {
     }
     if (tested.length && !neg[1].length) items[1].why = '有实际使用记录。下一步对比结果质量和总耗时。'
   }
-  if (!noncommercial && economicsRisk && (!r.actual || !r.period?.trim() || !r.book?.trim()))
+  if (!noncommercial && economicsRisk && (!sales.confirmed || !r.period?.trim() || !r.book?.trim()))
     items[2].why += ' 目前按情景测算，未作为经营反证。'
 
   const stop = items.map((x) => x.tag === '有反证'),
@@ -248,7 +261,14 @@ function judge(r) {
     scene = r.scene || '上次使用的现场',
     old = r.alt || '原来的处理方式',
     plan = r.title || r.q || '当前方案'
-  if (!noncommercial && (stop[2] || economicsRisk)) {
+  if (!noncommercial && r.saleRestriction) {
+    resource = '先核对试销口径'
+    why = sales.summary
+    what = '核对当前验收样品、目标顾客、成交价、渠道及完整周期。另组交易单列，重新核账。'
+    measure = '与当前方案匹配的独立客源批次、实际交付和退款。'
+    goOn = '同口径实账支持原方案，再复核投入。'
+    halt = '缺少对应批次时暂停扩大。'
+  } else if (!noncommercial && (stop[2] || economicsRisk || sales.risk)) {
     resource = '先修补成本与交付'
     why = items[2].why
     what = '挑同一周期的一批订单，逐单对齐实收、退款、交付和获客支出，向供应方确认可承受的交付上限。'
@@ -320,8 +340,8 @@ function judge(r) {
     halt = '若单位贡献不为正或回本靠不可达产能，停止扩量。'
   }
   const gap =
-    !noncommercial && (stop[2] || economicsRisk)
-      ? '在同一周期和实际产能内，净实收能否覆盖交付与获客成本？'
+    !noncommercial && (stop[2] || economicsRisk || sales.risk)
+      ? sales.risk || '在同一周期和实际产能内，净实收能否覆盖交付与获客成本？'
       : stop[0]
         ? '哪些人反复遇到这个问题，哪些人在相同场景里没有遇到？'
         : stop[1]

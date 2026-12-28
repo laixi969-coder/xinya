@@ -307,6 +307,7 @@ function relationPanel(r) {
   return `<div class="rrow">${rbutton('relation', '＋ 判断需求关系', 'primary')}
     <small>${rows.length} / ${relationLimit}</small></div>
     <p class="guideR">一次只比较两个对象。按当时的角色、场景和选择阶段记录。假设不增加实测证据。</p>
+    ${pyramidPanel(r,rows,suggestions)}
     ${suggestions
       .map((x) => {
         const source = r.ev.find((e) => e.id === x.refs[0].id)

@@ -10,7 +10,7 @@ const businessScope = '按同一周期、同一计量单位比较。按单生产
 function validCommercial(t, main) {
   const c = t.commercial
   const text = (s, max) => typeof s === 'string' && !!s.trim() && s.length <= max
-  if (!teamKeys(c, ['index','routes','period','context']) ||
+  if (!teamKeys(c, ['index','routes','period','context', ...(c.portfolio !== undefined ? ['portfolio'] : [])]) ||
       !teamKeys(c.context,['scene','pain','old']) ||
       !Object.values(c.context).every(v => typeof v === 'string' && v.length <= 1800) || ![0,1,2].includes(c.index) || !text(c.period, 32) ||
       !Array.isArray(c.routes) || c.routes.length !== 3 || !t.alternative) return false
@@ -18,7 +18,8 @@ function validCommercial(t, main) {
   if (![...c.routes].every(r =>
       teamKeys(r, [...fields,'steps','row']) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
       validEconomics(r.row) && validRouteSteps(r.steps,main))) return false
-  if (new Set(c.routes.map(r => norm(r.title))).size !== 3) return false
+  if (new Set(c.routes.map(r => norm(r.title))).size !== 3 ||
+      (c.portfolio !== undefined && !validLine(c.portfolio,c.routes))) return false
   const route = c.routes[c.index]
   return c.routes.every(r => r.unit === route.unit) && t.layers?.length === route.steps.length &&
     route.steps.every(({id,action},i) => id === t.layers[i] && t.moves?.[id] === action) &&
@@ -39,9 +40,10 @@ function routeThreshold(c, i, results) {
   if (x.reason) return x.reason
   const n = v => v === null ? '产能内不可达' : v + unit
   const extra = i && !results[0].reason ? ' · 超过 A 需 ' + n(x.beat) : ''
-  const warning = negativeUnitMargin(row)
+  const warning = (x.negative ?? negativeUnitMargin(row))
     ? ' · 超过备量后增售会亏损' : ''
-  return '保本 ' + n(x.breakEven) + extra + warning
+  return (x.negative && x.breakEven===0 ? '零销量才保本，增加销量会亏损' : '保本 ' + n(x.breakEven)) +
+    extra + warning + (x.limit < row.capacity ? ' · 按退款比例最多保留 '+n(x.limit) : '')
 }
 function routeVerdict(c, calc) {
   const {leaders, results} = calc
@@ -78,8 +80,7 @@ function routeSummary(c) {
 // Observations remain scoped to the current version. A sale is not necessarily
 // one modeled unit, so do not subtract these totals from a hypothetical period.
 function lossWarning(study) {
-  return study?.batches?.some(b => b.bias === 'regular' && b.delivered > 0 && saleTotals([b]).balance <= 0)
-    ? '本版有正常价交付批次未获正结余，先复核成本与周期' : ''
+  return ledgerRisk(study) || study?.saleRestriction || ''
 }
 function commercialEvidence(t) {
   const own = linkName(t)
@@ -92,7 +93,8 @@ function commercialEvidence(t) {
     : rows.length ? '试销金额合计超限，分批核对。' : '暂无本版试销批次。'
   const status = salesStatus(current)
   const review = t.comparison && contribution(t)
-  return [ledger, lossWarning(current), status.blocked && status.detail, review?.title || review?.note].filter(Boolean).join('。')
+  return [...new Set([ledger, lossWarning(current), status.blocked && status.detail, review?.title || review?.note,
+    ...trialReviewLines(t,current), cohortsRisk(current,t), subscriptionRisk(current), pyramidSummary(effectiveNeeds(t,own))].filter(Boolean))].join('。')
 }
 function commercialDetails(c) {
   const {results} = compareEconomics(c.routes.map(r => r.row))
@@ -108,13 +110,14 @@ function commercialDetails(c) {
       !results[i].reason && routeDrivers(c,i,results),
       '风险　' + r.risk + '。验证　' + r.test,
     ].filter(Boolean).join('\n')),
+    c.portfolio ? lineReport(c) : '尚未输入老款与竞争情景，仅比较本品结余。',
     businessFormula, businessScope,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
 function commercialReport(t) {
   const c = t.commercial
   return ['## 商业方案推演 · 假设，非实账', routeSummary(c), commercialDetails(c),
-    '本版复核　' + commercialEvidence(t)].join('\n\n')
+    marketContext(t,linkName(t),c), '本版复核　' + commercialEvidence(t)].filter(Boolean).join('\n\n')
 }
 function commercialReview(t) {
   if (!t.commercial) return ''
@@ -123,6 +126,8 @@ function commercialReview(t) {
   return `<div class="businessReview"><b>经营假设　${safe(routeSummary(c))}</b>
     <p>${safe(routeThreshold(c,c.index,results))}。先核实${safe(r.resource)}。</p>
     <p>本版复核　${safe(commercialEvidence(t))}</p>
+    ${marketStrip(t,linkName(t),c)}
+    <div class="rdActions">${rdButton('sales','查看试销与修订 →')}${rbutton('basis','核对需求金字塔','linkbtn','relations')}</div>
     <details><summary>复查三套经营假设</summary><div>${safe(commercialDetails(c))}</div></details>
     </div>`
 }
@@ -144,11 +149,12 @@ function businessDraft(check) {
   const routes = c ? structuredClone(c.routes) : commercialRoutes(b, choice, {stage:check.stage})
   const period = {app:'一个账期',event:'一场活动',content:'一期发行',solution:'一个试点周期'}
   const draft = { key, stage:check.stage, goal, context:{scene,pain,old}, routes,
-    period: c?.period || period[b.t] || '一个营业日' }
-  draft.baseline = JSON.stringify([draft.period,draft.context,draft.routes])
+    portfolio:structuredClone(c?.portfolio), period: c?.period || period[b.t] || '一个营业日' }
+  draft.baseline = businessKey(draft)
   // New evidence can change the test protocol without changing the modeled quantities.
   if (previous?.key === key) {
     draft.period = previous.period
+    draft.portfolio = previous.portfolio
     draft.open = previous.open
     draft.edited = previous.edited
     draft.routes = routes.map((r,i) => previous.edited?.includes(i) ? previous.routes[i] : {...r,row:previous.routes[i].row})
@@ -186,6 +192,8 @@ function businessPanel(check) {
   return `<section class="business" aria-label="商业方案推演">
     <div class="bizHead"><h3>商业方案推演</h3><span>${safe(c.context.scene)} · ${safe(c.goal)}</span><b>模拟假设 · 未验证</b></div>
     ${limits.length ? '<small>验证条件　' + safe(limits.join(' · ')) + '。请核对周期和单位后调整下方假设。</small>' : ''}
+    <div id="marketStrip">${marketStrip(temp,own,c)}</div>
+    <div class="rdActions">${rbutton('basis','需求金字塔','linkbtn','relations')}${rdButton('landscape','核对市场报价')}${rdButton('sales','导入试销与自动复核')}</div>
     <div class="bizCards">${c.routes.map((r,i) => `<article data-business-route="${i}">
       <div class="bizType">${routeNames[i]}<span>${r.steps.length} 项联动</span></div>
       <h4>${safe(r.title)}</h4>
@@ -215,15 +223,16 @@ function businessPanel(check) {
         ).join('')}
       </div><small>${businessFormula} ${businessScope} 门槛为产能内首次达到的销量，未计需求随价格变化。A 为试算基准。</small>
     </details>
+    ${linePanel(c)}
     <small>起始数字为演示假设，调整后也不计入实账。选定一路时保存三套假设和原单一版，另开版本验证，未选定的修改只在本页暂存。</small>
   </section>`
 }
 function refreshBusiness(c, check) {
   const scope = $('bizResult')
   if (!scope) return
-  const draft = JSON.stringify([c.period.trim(), c.context, c.routes])
+  const draft = businessKey(c)
   const saved = temp.commercial
-  const baseline = saved ? JSON.stringify([saved.period,saved.context,saved.routes]) : c.baseline
+  const baseline = saved ? businessKey(saved) : c.baseline
   const pending = draft !== baseline
   $('bizPending').hidden = !pending
   // A comparison is meaningful only for the exact saved design.
@@ -231,22 +240,35 @@ function refreshBusiness(c, check) {
     for (const el of document.querySelectorAll('.mixReview [data-mix], .mixSteps [data-mix=compare], .mixSteps [data-mix=trim]'))
       el.disabled = pending || (el.dataset.mix === 'trim' && !temp.comparison)
   }
-  const valid = c.period.trim() && c.routes.every(r => validEconomics(r.row))
+  const lineOK = !c.portfolio || validLine(c.portfolio,c.routes)
+  const valid = lineOK && c.period.trim() && c.routes.every(r => validEconomics(r.row))
   const calc = valid && compareEconomics(c.routes.map(r => r.row))
   const limit = temp.comparison && contribution(temp)
-  const caution = lossWarning(scopedSales(linkName(temp),temp)) || limit?.title || (check.stage === 'cost' || check.stage === 'repair' ? check.label : '')
-  scope.textContent = calc ? [caution, c.period.trim() + ' · ' + routeVerdict(c,calc)].filter(Boolean).join('。')
-    : '请补齐周期和高亮输入。数量填非负整数，金额和费率最多两位小数，费率不超过 100%。'
-  scope.classList.toggle('bizWarning', !calc || !!caution || !calc.leaders.length)
+  const current = scopedSales(linkName(temp),temp)
+  const revision = !pending && saved ? trialRevision(temp,current) : {}
+  const line = revision.line || (calc && productLine(c,calc))
+  const leaders = revision.leaders || line?.leaders || calc?.leaders || []
+  const caution = lossWarning(current) || revision.hold || subscriptionRisk(current) || (current?.cohorts && cohortsRisk(current,temp)) ||
+    limit?.title || (check.stage === 'cost' || check.stage === 'repair' ? check.label : '')
+  const verdict = revision.calc ? revision.text : line ? line.verdict : calc && routeVerdict(c,calc)
+  scope.textContent = calc ? [...new Set([caution, c.period.trim() + ' · ' + verdict,line?.detail].filter(Boolean))].join('。')
+    : !lineOK ? '请补齐产品线基准与三条路径老款余单。跟进销量成对填写且不得超过产能，覆盖填 0–100。' :
+      '请补齐周期和高亮输入。数量填非负整数，金额和费率最多两位小数，费率不超过 100%。'
+  scope.classList.toggle('bizWarning', !calc || !!caution || !leaders.length)
+  if (calc) $('marketStrip').innerHTML = marketStrip(temp,linkName(temp),c)
   document.querySelectorAll('.bizCards [data-business-route]').forEach((card,i) => {
     const x = calc && calc.results[i]
     const r = c.routes[i]
     card.querySelector('[data-model]').textContent = valid ? r.row.price + ' 元 / ' + r.unit + '　预计 ' + r.row.volume + r.unit : ''
-    card.querySelector('[data-drivers]').textContent = x && !x.reason ? routeDrivers(c,i,calc.results) : ''
-    const leader = x && calc.leaders.includes(i) && x.net > 0 && !caution
+    card.querySelector('[data-drivers]').textContent = x && !x.reason ?
+      (revision.calc ? '原试算 · ' : '') + routeDrivers(c,i,calc.results) +
+      (revision.calc && saved.index===i ? ' 试销实测 · '+revision.breakdown : '') : ''
+    const leader = x && leaders.includes(i) && (line || x.net > 0) && !caution
     card.classList.toggle('leading', !!leader)
-    card.querySelector('[data-net]').textContent = x && !x.reason ? saleMoney(x.net) : '—'
-    card.querySelector('[data-limit]').textContent = x ? routeThreshold(c,i,calc.results) : '输入待核对'
+    const amount = line ? line.rows[i]?.weighted : x && (revision.calc || calc).results[i].net
+    card.querySelector('.bizFigure span').textContent = line ? '产品线净增' : revision.calc && saved.index===i ? '实测结余' : '试算结余'
+    card.querySelector('[data-net]').textContent = x && !x.reason && amount != null ? saleMoney(amount) : '—'
+    card.querySelector('[data-limit]').textContent = x ? (line ? '本品 ' : '') + routeThreshold(c,i,(revision.calc||calc).results) : '输入待核对'
     const button = card.querySelector('[data-mix=route]')
     const current = saved?.index === i && !pending
     button.disabled = !!(!x || x.reason || current || c.busy)
@@ -259,14 +281,15 @@ function bindBusiness(check) {
   const box = document.querySelector('#explorer .business')
   if (!box) return
   const c = explorer.business
-  for (const el of box.querySelectorAll('.bizGrid input')) {
+  for (const el of box.querySelectorAll('.bizGrid input[data-field]')) {
     if (typeof c.routes[el.dataset.i].row[el.dataset.field] !== 'number') el.setAttribute('aria-invalid', 'true')
   }
   box.querySelector('.bizEdit').ontoggle = e => { c.open = e.target.open }
   box.oninput = e => {
     const field = e.target
     const {field:k,i} = field.dataset
-    if (field.id === 'bizPeriod') {
+    if (field.id === 'lineEnabled' || field.dataset.line) readLineDraft(c)
+    else if (field.id === 'bizPeriod') {
       c.period = field.value
       field.setAttribute('aria-invalid', String(!c.period.trim()))
     } else if (k === 'available') c.routes[i].row.available = field.checked
@@ -288,6 +311,10 @@ async function chooseBusiness(index) {
   const check = currentNeed()
   if (state.mode !== 'business' || !c || c.busy || businessBlocked(check) || c !== businessDraft(check)) return
   const commercial = {index, period:c.period.trim(), routes:structuredClone(c.routes), context:c.context}
+  if (c.portfolio) {
+    if (!validLine(c.portfolio,c.routes)) return
+    commercial.portfolio = structuredClone(c.portfolio)
+  }
   const r = commercial.routes[index]
   if (!r || !commercial.period || !commercial.routes.every(x => validEconomics(x.row))) return
   if (temp.commercial?.index === index && $('bizPending').hidden) return
@@ -317,7 +344,7 @@ async function chooseBusiness(index) {
   try {
     if (!await saveWorkspace({plans, linked:temp.review, priorId:priorStudy(temp)?.uid})) return
     if (temp !== editor || explorer !== state || state.mode !== 'business' || c !== state.business ||
-        c.period.trim() !== commercial.period || JSON.stringify(c.routes) !== JSON.stringify(commercial.routes)) {
+        businessKey(c) !== businessKey(commercial)) {
       toast('验证方案已另存。当前页面未切换。')
       return
     }

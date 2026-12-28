@@ -1,0 +1,305 @@
+// Normalized UTF-8 snapshots, not payment notices. A row replaces the previous
+// state for that reference, never increments a running refund counter.
+const receiptHeaders = {
+  market: '日期,来源,产品,渠道,规格,整份报价,观察,链接',
+  sales:
+    '日期,凭据,客源,渠道,样本,独立,触达,付款,交付,全退,每单价,变动成本,获客,固定费,未退件数,部分退款,到期,复购,完整一期,同期老款单量,缺货未付,原来不买,跨品类替代,同类竞品转入,自家旧品转入',
+}
+function receiptRows(text, mode) {
+  if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split(/\r?\n/)
+  const header = receiptHeaders[mode]
+  if (lines.shift() !== header) throw Error('列名或顺序不符，请下载模板。')
+  if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
+  const size = header.split(',').length
+  return lines.map((line, i) => {
+    const cells = []
+    const read = /(?:"((?:[^"]|"")*)"|([^",]*))(?:,|$)/y
+    let start = 0
+    do {
+      const part = read.exec(line)
+      if (!part || cells.length >= size) throw Error('第 ' + (i + 2) + ' 行列数或引号有误。')
+      cells.push((part[1]?.replaceAll('""', '"') ?? part[2]).trim())
+      start = read.lastIndex
+    } while (start < line.length)
+    if (line.endsWith(',')) cells.push('')
+    if (cells.length !== size) throw Error('第 ' + (i + 2) + ' 行应有 ' + size + ' 列，不支持单元格内换行。')
+    return cells
+  })
+}
+function receiptDraft(mode, text, t, study) {
+  const sales = mode === 'sales'
+  const original = sales ? study?.batches : t.landscape?.rows
+  const rows = [...(original || [])]
+  const sample = sales && currentSaleSample(t)
+  const key = (x) =>
+    sales
+      ? saleReferenceKey(x.proof)
+      : JSON.stringify([x.date, x.source, x.product, x.channel, x.unit].map(landNorm))
+  const known = new Map()
+  rows.forEach((x, i) => {
+    if (!sales && x.topic !== 'competitor') return
+    const k = key(x)
+    known.set(k, known.has(k) ? -1 : i)
+  })
+  const seen = new Set(),
+    changes = []
+  let added = 0,
+    updated = 0
+  for (const [i, cells] of receiptRows(text, mode).entries()) {
+    try {
+      const bool = (s) => {
+        if (!['是', '否'].includes(s)) throw Error('独立与完整一期均需填是或否。')
+        return s === '是'
+      }
+      const n = (s, optional = false) => {
+        if (s === '' && optional) return null
+        if (!/^\d+(\.\d{1,2})?$/.test(s)) throw Error('金额或计数无效，请用非负数字。')
+        return Number(s)
+      }
+      let item
+      if (sales) {
+        const [
+          date,
+          proof,
+          source,
+          channel,
+          label,
+          unique,
+          reach,
+          paid,
+          delivered,
+          refunded,
+          price,
+          variable,
+          spend,
+          fixed,
+          units,
+          partial,
+          mature,
+          repeat,
+          period,
+          oldOrders,
+          stockouts,
+          newUse,
+          switched,
+          competitor,
+          own,
+        ] = cells
+        const bias = Object.keys(saleConditions).find((k) => saleConditions[k] === label)
+        if (!bias) throw Error('样本条件应为 ' + Object.values(saleConditions).join('、') + '。')
+        if (sample && date < sample.date) throw Error('试销早于当前样品登记日。')
+        item = {
+          date,
+          proof,
+          source,
+          channel,
+          bias,
+          independent: bool(unique),
+          sampleId: sample?.id || '',
+          sampleName: sample?.name || '',
+          reach: n(reach),
+          paid: n(paid),
+          delivered: n(delivered),
+          refunded: n(refunded),
+          price: n(price),
+          variable: n(variable),
+          spend: n(spend),
+          fixed: n(fixed),
+          units: n(units, true),
+          partial: n(partial, true),
+          mature: n(mature, true),
+          repeat: n(repeat, true),
+          oldOrders: n(oldOrders, true),
+          stockouts: n(stockouts, true),
+          newUse: n(newUse, true),
+          switched: n(switched, true),
+          competitor: n(competitor, true),
+          own: n(own, true),
+        }
+        if (bool(period)) {
+          if (!t.commercial) throw Error('完整一期需要已选择的商业方案。')
+          item.scope = trialScope(t.commercial)
+        }
+      } else {
+        const [date, source, product, channel, unit, price, observation, url] = cells
+        if (!price) throw Error('请提供实际观察到的报价。')
+        item = {
+          date,
+          source,
+          product,
+          channel,
+          unit,
+          price,
+          text: observation,
+          url,
+          topic: 'competitor',
+          gap: '',
+          market: null,
+        }
+        const issue = landRowError(item)
+        if (issue) throw Error(issue)
+      }
+      const k = key(item)
+      if (!k || seen.has(k)) throw Error('同一文件含重复或空凭据，报价请区分门店与规格。')
+      seen.add(k)
+      const index = known.get(k)
+      const old = rows[index]
+      if (index === -1 || old?.market) throw Error('与已关联的来源或多条旧记录冲突，请单独编辑。')
+      item.id = old?.id || crypto.randomUUID()
+      if (sales) {
+        if (
+          old &&
+          (old.sampleId !== item.sampleId ||
+            old.date !== item.date ||
+            old.sampleName !== item.sampleName ||
+            saleReferenceKey(old.channel) !== saleReferenceKey(item.channel))
+        )
+          throw Error('相同凭据的样品、渠道或日期冲突。')
+        // Missing follow-up columns do not reverse an already confirmed refund.
+        if (old)
+          for (const k of [...Object.keys(saleOrigins), ...Object.keys(saleOptional), 'repeat', 'oldOrders'])
+            if (item[k] == null && old[k] != null) item[k] = old[k]
+        item = readBatches([item])[0]
+        if (old && saleBinding([item]) === saleBinding([old])) continue
+      } else {
+        item.gap = old?.gap || ''
+        if (old && Object.keys(item).every((a) => item[a] === old[a])) continue
+        item.rev = (old?.rev || 0) + 1
+      }
+      if (old) {
+        rows[index] = item
+        updated++
+      } else {
+        rows.push(item)
+        added++
+      }
+      if (changes.length < 6)
+        changes.push(
+          [
+            old ? '更正' : '新增',
+            sales ? item.proof : item.product,
+            sales ? saleMoney(saleTotals([item]).balance) : '¥' + item.price,
+          ].join(' · '),
+        )
+    } catch (e) {
+      throw Error('第 ' + (i + 2) + ' 行 · ' + e.message)
+    }
+  }
+  let patch
+  if (sales) {
+    const batches = readBatches(rows)
+    const issue = saleReferenceIssue(batches)
+    if (issue) throw Error(issue)
+    const current = scopedSales({ ...study, batches }, t)
+    const totals = saleTotals(current.batches)
+    if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
+    changes.push(
+      '本版导入后结余 ' + saleMoney(totals.balance),
+      ledgerRisk(current) || assessBusinessScope(current, t),
+    )
+    patch = { batches }
+  } else {
+    const landscape = { ...t.landscape, rows }
+    if (!validLandscape(landscape)) throw Error('请核对重复观察与原始资料。')
+    patch = { landscape }
+  }
+  return {
+    patch,
+    added,
+    updated,
+    description: ['新增 ' + added + ' 条 · 更正 ' + updated + ' 条，未列出的旧记录保持原样。', ...changes]
+      .filter(Boolean)
+      .join('\n'),
+  }
+}
+function receiptForm(mode) {
+  const t = temp,
+    r = linkName(t),
+    sales = mode === 'sales'
+  const header = receiptHeaders[mode]
+  const sample = sales && currentSaleSample(t)
+  const hint = sales
+    ? '当前样品 · ' +
+      (sample?.name || '未绑定，仅作参考') +
+      '。同价独立首购批次一行，用不含隐私的唯一凭据，输入完整最新状态。只填成功退款总额，不重复计全退。件数、部分退款、到期、复购、同期老款单量、缺货未付人数和原选择未追踪留空，更正时空白保留原值，清零请填 0。独立、完整一期填是或否。样本填' +
+      Object.values(saleConditions).join('、') +
+      '。'
+    : '每个日期、来源门店、产品、渠道与规格一条。报价按整份人民币，链接可空。更正会使原机会假设待复核。'
+  modal(
+    sales ? '导入试销与退款' : '导入市场报价',
+    `<form class="rdForm" id="receiptForm">
+    <p class="rdNote">${safe(hint)}</p>
+    ${sales && t.commercial ? '<div class="trialScope">' + scopeCaption(t) + '完整一期指上述客群、周期和费用全部可比。自定义期长请自行核对不重叠。</div>' : ''}
+    <div class="rdActions"><button type="button" class="linkbtn" id="receiptTemplate">下载空白模板 ↓</button>
+      <input type="file" accept=".csv,.txt" aria-label="选择 CSV" id="receiptFile"></div>
+    <label>UTF-8 文件或粘贴表格（含表头）<textarea required id="receiptInput" maxlength="2000000">${header}\n</textarea></label>
+    <p id="receiptPreview" role="status"></p><div class="rdError" role="alert"></div>
+    <button type="submit" class="primary">检查并预览</button></form>`,
+  )
+  const f = $('receiptForm'),
+    box = $('receiptInput'),
+    preview = $('receiptPreview'),
+    submit = f.querySelector('[type=submit]')
+  const error = f.querySelector('.rdError')
+  let pending
+  const reset = () => {
+    pending = null
+    preview.textContent = ''
+    error.textContent = ''
+    submit.textContent = '检查并预览'
+  }
+  box.oninput = reset
+  $('receiptTemplate').onclick = () =>
+    downloadR('\uFEFF' + header + '\r\n', sales ? '试销台账.csv' : '市场报价.csv', 'text/csv')
+  const upload = $('receiptFile')
+  upload.onchange = async () => {
+    reset()
+    const file = upload.files[0]
+    if (!file) return
+    box.value = ''
+    try {
+      if (file.size > 2000000) throw Error('每次限 2 MB。')
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      if (file === upload.files[0] && f.isConnected) {
+        reset()
+        box.value = text
+      }
+    } catch {
+      error.textContent = '请使用 2 MB 内的 UTF-8 CSV 文件。'
+    }
+  }
+  f.onsubmit = async (e) => {
+    e.preventDefault()
+    try {
+      if (temp !== t || linkName(t) !== r) throw Error('方案或研究已更新，请重新打开导入。')
+      if (!pending || pending.text !== box.value) {
+        const draft = receiptDraft(mode, box.value, t, r)
+        preview.textContent = draft.description
+        if (!draft.added && !draft.updated) {
+          preview.textContent += '\n没有变更，不重复写入。'
+          return
+        }
+        pending = { ...draft, text: box.value }
+        submit.textContent = draft.updated ? '确认更正并复核' : '确认导入'
+        return
+      }
+      submit.disabled = true
+      if (sales) await saveSales(pending.patch, '试销已导入并复核')
+      else await commitRD(pending.patch, '已更新市场报价')
+    } catch (err) {
+      reset()
+      error.textContent = err.message
+    } finally {
+      submit.disabled = false
+    }
+  }
+}
+if (typeof document !== 'undefined')
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-receipt]')
+    if (b && !b.disabled) receiptForm(b.dataset.receipt)
+  })

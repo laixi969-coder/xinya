@@ -302,6 +302,7 @@ function landscapePanel(t, m, r) {
   })
   return `<div class="rdHead"><div><h3>品类如何变化</h3><p>${safe(status.detail)}</p></div>
     <div class="rdActions">${landButton('add', '添加观察', 'primary')}
+    <button type="button" class="outlined" data-receipt="market">导入报价 CSV</button>
     <button type="button" class="linkbtn" data-rd="market">市场资料${markets ? ' · ' + markets : ''} ↗</button></div></div>
     <div class="landTopics">${topics}</div>
     <p class="rdNote">点击主题补录。数字为可用观察条数，同一来源可能多次出现。研究材料不会写入需求判断或交易。</p>

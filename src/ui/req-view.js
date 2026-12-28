@@ -304,6 +304,12 @@ async function saveWorkspace({ plans, research, backup, linked = temp.review, pr
 }
 function revisedStudy(r, changes) {
   const next = { ...r, ...changes, rev: r.rev + 1, date: dayR() }
+  // All ledger writes, including imports, revoke only the confirmation. Keep
+  // the user's cost inputs so the difference can be reviewed before replacing.
+  if (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches)) {
+    next.actual = false
+    delete next.saleBinding
+  }
   // A removed or edited excerpt may have been quoted in either summary.
   if (changes.ev && r.ev.some((e, i) => e !== next.ev[i])) {
     delete next.ai
@@ -549,6 +555,8 @@ function rReport() {
       (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
       (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :
         rbutton('tab', '查看关系与反例 →', 'linkbtn', 'relations'))) : '') +
+    (r.pyramid ? section('需求金字塔','<p>'+safe(pyramidSummary(r))+'</p>') : '') +
+    (demand.revision?.text ? section('本版试销修订','<p>'+safe(demand.revision.text)+'</p>') : '') +
     (temp.comparison ? '<details class="rLayers"><summary>查看组合贡献与对照</summary>' +
       contributionPanel(temp, false) + '</details>' : '') +
     fullDetail +
@@ -562,7 +570,7 @@ function rReport() {
           '经营边界',
           rMetrics(cost) +
             '<p class="smallr">' +
-            safe(r.actual && r.period && r.book ? '实账 · ' + r.book : '情景测算') +
+            safe(j.sales.confirmed && r.period && r.book ? '实账 · ' + r.book : '情景测算') +
             ' ' +
             rbutton('tab', '编辑测算 →', 'linkbtn', 'cost') +
             '</p>',
@@ -637,6 +645,7 @@ function rMetrics(cost) {
 }
 function rCosts() {
   const r = study
+  const sales = salesEvidence(scopedSales(r, temp))
   return (
     '<div class="rdHead"><p class="guideR">单位为元，未知请留空。</p>' +
     rdButton('supply', deliveryProfile(brief) ? '容量与资金 →' : '供应链与资金 →') +
@@ -648,6 +657,7 @@ function rCosts() {
         specCost(temp.spec.bom).toFixed(2) +
         '。请分开核算预留支出和逐单履约费，实账按实际支出填写。</p>'
       : '') +
+    (sales.risk ? '<p class="rdNote">' + safe(sales.risk) + '</p>' : '') +
     '<form id="rNumbers">' +
     '<label>统计周期<input maxlength="50" name="period" placeholder="如 2026 年 11 月" value="' +
     safe(r.period) +
@@ -671,8 +681,8 @@ function rCosts() {
     '<label>数据出处与限制<input name="book" maxlength="240" placeholder="例如对账单，剔除退款与内部单" value="' +
     safe(r.book) +
     '"></label><label class="checkR"><input type="checkbox" name="actual" ' +
-    (r.actual ? 'checked' : '') +
+    (sales.confirmed ? 'checked' : '') +
     '> 来自同一周期的实际经营记录</label><button type="submit" class="primary">更新判断</button></form>' +
-    '<details class="rLayers"><summary>计算口径</summary><p>每单贡献为净实收减变动成本。获客费用单列，避免重复。回本单量为本期固定费用与获客投入之和除以正的每单贡献，向上取整。同期经营结余用单量乘贡献，再扣两项支出。未填获客费用时另行标记。该结果未考虑其他未列项目。</p><p>获取一个新付费客户的成本为同渠道同期获客支出除以新增付费人数。现金缓冲为可用现金除以稳定的月净消耗，不适用于明显季节性业务。</p></details>'
+    '<details class="rLayers"><summary>计算口径</summary><p>匹配试销时，使用净实收与变动成本的批次总额，单均金额仅展示。手工情景用单量乘每单贡献，再扣固定费用和获客费用。回本单量为两项费用之和除以正的单均贡献，向上取整。未填获客费用时另行标记。该结果未考虑其他未列项目。</p><p>获取一个新付费客户的成本为同渠道同期获客支出除以新增付费人数。现金缓冲为可用现金除以稳定的月净消耗，不适用于明显季节性业务。</p></details>'
   )
 }

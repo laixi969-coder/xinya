@@ -9,7 +9,7 @@ function priorStudy(t) {
 function priorReference(q) {
   const own = linkName(temp)
   const prior = priorStudy(temp)
-  const r = own && (own.ev.length || own.relations?.length || own.batches?.length || !prior) ? own : prior
+  const r = own && (own.ev.length || own.pyramid || own.relations?.length || own.batches?.length || !prior) ? own : prior
   if (!r || (r === prior && temp.originRev !== r.rev) || (r.subject && r.subject !== brief.t)) return {}
   return norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
 }
@@ -29,7 +29,7 @@ function basisBar() {
       : labButton('revise', b.match || b.custom ? '修改条件' : '通用方案 · 补充条件', 'linkbtn')
   return `<div class="basisText"><div class="resultTitle"><h2>${demo ? '<small>示例</small>' : ''}${safe(b.q)}</h2><small>${types[b.t][0]}</small>${adjust}</div>
  ${r ? '<span>' + safe(basisStatus(r)) + '</span>' : ''}</div>
- <div class="rbuttons">${rbutton('basis', '市场分析', 'outlined', 'market')}${rbutton('fromPlan', '真需求验证')}${rbutton('basis', '成本测算', 'outlined', 'cost')}${rbutton('history', '历史依据', 'linkbtn')}</div>`
+ <div class="rbuttons">${rbutton('basis', '市场分析', 'outlined', 'market')}${rbutton('fromPlan', '真需求验证')}${rbutton('basis', '需求金字塔', 'linkbtn', 'relations')}${rbutton('basis', '成本测算', 'outlined', 'cost')}${rbutton('history', '历史依据', 'linkbtn')}</div>`
 }
 function planLink() {
   const r = linkName(temp),
@@ -129,7 +129,7 @@ function nextDirection(r, d, previous) {
   const j = judge(scopedSales(r, temp)),
     markets = r.ev.filter((e) => e.kind === 'market')
   const pick = (ids, reason) => ({ id: ids.find((id) => id !== previous), reason, j })
-  if (!j.noncommercial && (j.items[2].tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over))
+  if (!j.noncommercial && (j.sales.risk || j.items[2].tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over))
     return pick(['15F', '16D'], '交付或成本风险')
   if (j.items[0].tag === '有反证') return pick(['01A', '02A'], '需求反证，缩小人群或场景')
   const sample = latestSample(temp)

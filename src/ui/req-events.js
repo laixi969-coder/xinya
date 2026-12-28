@@ -7,13 +7,29 @@ async function saveCosts(form) {
     if (!field.validity.valid) return
     if (values[name] !== '') values[name] = String(field.valueAsNumber)
   }
+  const confirmed = salesEvidence(scopedSales(study, temp)).confirmed
   const changed =
     Object.keys(values).some((k) => (study.cost[k] ?? '') !== values[k]) ||
     (study.period || '') !== period.trim() ||
     (study.book || '') !== book.trim() ||
-    !!study.actual !== !!actual
+    confirmed !== !!actual
   if (!changed) return
-  const saved = await storeR({ cost: values, period: period.trim(), book: book.trim(), actual: !!actual }, true)
+  const changes = { cost: values, period: period.trim(), book: book.trim(), actual: !!actual }
+  if (confirmed && changes.actual && study.batches?.length) {
+    form.elements.actual.checked = false
+    changes.actual = false
+  }
+  if (changes.actual && study.batches?.length) {
+    const current = scopedSales({ ...study, ...changes, actual: false }, temp)
+    const matched = salesGroups(current).find((g) => g.aligned)
+    if (!matched) {
+      form.elements.actual.checked = false
+      toast('未唯一匹配当前试销组，请从试销台账带入并核实对应批次。')
+      return
+    }
+    changes.saleBinding = saleBinding(matched.rows)
+  }
+  const saved = await storeR(changes, true)
   if (saved && !queuedClick) rReport()
 }
 

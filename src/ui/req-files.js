@@ -217,7 +217,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
     '运营　' + reqPurposes[r.kind][1],
     ...(c.out.length
       ? [
-          '## 同期经济估算 · ' + (r.actual && r.period && r.book ? '用户实账' : '情景，未核对实账'),
+          '## 同期经济估算 · ' + (j.sales.confirmed && r.period && r.book ? '用户实账' : '情景，未核对实账'),
           ...Object.keys(reqNum)
             .filter((k) => r.cost[k] !== '' && r.cost[k] != null)
             .map((k) => reqNum[k] + '　' + r.cost[k]),
@@ -226,6 +226,9 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
         ]
       : []),
     salesReport(r, t),
+    r.pyramid && pyramidReport(r),
+    t && cohortsSummary(scopedSales(r, t), t),
+    includeMix && t?.commercial && trialReviewLines(t, scopedSales(r,t)).join('\n'),
     ...marketSignals(r).map(
       ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
     ),
@@ -514,6 +517,16 @@ function readStudy(raw) {
     const n = costValue(k, raw.cost?.[k])
     if (n !== null) r.cost[k] = String(n)
   }
+  if (raw.saleBinding !== undefined) {
+    if (typeof raw.saleBinding !== 'string') throw Error('试销核账依据无效。')
+    if (salesGroups(r).some(g => saleBinding(g.rows) === raw.saleBinding)) r.saleBinding = raw.saleBinding
+    else r.actual = false
+  }
+  if (r.actual && r.batches.length) {
+    const match = salesGroups(r).find(g => g.aligned)
+    if (match) r.saleBinding = saleBinding(match.rows)
+    else r.actual = false
+  }
   const ids = new Set()
   let used = 0
   r.ev = raw.ev.map((e) => {
@@ -545,11 +558,13 @@ function readStudy(raw) {
   })
   if (Number.isSafeInteger(raw.cursor) && raw.cursor <= maxEvidenceId + 1)
     r.cursor = Math.max(r.cursor, raw.cursor)
-  if (raw.relations !== undefined) {
-    r.relations = readRelations(raw.relations)
+  if (raw.cohorts !== undefined) r.cohorts = readCohorts(raw.cohorts)
+  if (raw.pyramid !== undefined) r.pyramid = readPyramid(raw.pyramid)
+  if (raw.relations !== undefined || r.pyramid) {
+    if (raw.relations !== undefined) r.relations = readRelations(raw.relations)
     // Neither a future id nor a future edit may resurrect an invalid citation.
     const edits = new Map(r.ev.map(e => [e.id, e.edit || 0]))
-    for (const x of r.relations)
+    for (const x of [...(r.relations || []), ...(r.pyramid ? [r.pyramid] : [])])
       for (const ref of x.refs)
         if (Number(ref.id.slice(1)) >= r.cursor || (edits.has(ref.id) && ref.edit > edits.get(ref.id))) throw Error()
   }

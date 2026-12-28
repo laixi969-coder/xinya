@@ -146,6 +146,7 @@ function renderDevelopment(m) {
       const origins = buyerOrigins(scopedSales(r, temp)?.batches || [])
       return (
         categoryPanel(temp, m, r) +
+        (r?.batches?.length || r?.cohorts ? `<div class="rdSection"><b>复购与新增消费复核</b><p>${safe(cohortsSummary(scopedSales(r,temp),temp))}</p>${rdButton('sales','核对各期对照 →')}</div>` : '') +
         (origins
           ? `<div class="rdSection"><b>试销时顾客原来的选择</b><p>${safe(origins)}</p>
           <p class="rdNote">按当前版本各批首单汇总，包含特殊样本，可能跨批重复。用来找访谈对象，不能单独证明品类增量。</p>
@@ -157,6 +158,7 @@ function renderDevelopment(m) {
       ${rdButton(target, '去' + names[target] + ' →', 'primary')}</div>
       ${temp.comparison ? contributionPanel(temp) : ''}
       ${linkedDemandPanel(temp, r)}
+      ${temp.commercial ? commercialReview(temp) : ''}
       <div class="rdList">${Object.entries(checks)
         .map(
           ([key, x]) =>

@@ -27,7 +27,7 @@ const body = [
   .join('\n')
 const lib = vm.runInNewContext(
   body +
-    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview, salesStatus, salesReport, saleDraft, salesGroups, scopedSales, validStart, opportunityRoutes, gateChecks, projectGroups, projectJudgement, projectBranch, relationState, relationSummary, contribution, specDraft, autoDemand, nextExperiment, relationFeedback})',
+    '\n;({choose, design, judge, economics, readStudy, identify, experimentStats, validSet, layerAction, candidatePairs, needCheck, compareResult, layerReview, salesStatus, salesReport, saleDraft, salesGroups, scopedSales, validStart, opportunityRoutes, gateChecks, gatesStatus, projectGroups, projectJudgement, projectBranch, relationState, relationSummary, contribution, specDraft, autoDemand, nextExperiment, relationFeedback})',
   {
     kit,
     document: { addEventListener() {} },
@@ -1054,4 +1054,24 @@ test('普通旧做法生成去向实验，关系改变推演排序，撤回关�
   const ordered = candidates({ ...relation, a: id + ' 挂仓' })
   assert.equal(ordered[0][0].ids[1], id)
   assert.deepEqual(candidates(), initial)
+})
+
+test('已签 G7 的结论随交易更正、移除和需求反证暂停，签字记录保持原样', () => {
+  const { t, study, s } = pilotFixture()
+  s.budget = 120
+  const decision = { stage: 7, to: 7, decision: '继续投入', snapshot: '此前依据' }
+  t.gates = { history: [decision], cards: [] }
+  assert.equal(lib.gatesStatus(t, study).done, true)
+  for (const changes of [
+    { actual: false },
+    { batches: [] },
+    { ev: [...study.ev, { ...cycle, id: 'E2', kind: 'noNeed' }] },
+    { batches: [firstBatch, { ...secondBatch, partial: 1 }] },
+  ]) {
+    const updated = { ...study, ...changes }
+    assert.equal(lib.gateChecks(t, {}, updated)[7].done, false)
+    assert.equal(lib.gatesStatus(t, updated).stale, true)
+    assert.doesNotMatch(lib.projectJudgement(updated, t).resource, /扩大/)
+  }
+  assert.deepEqual(t.gates.history, [decision])
 })

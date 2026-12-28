@@ -559,15 +559,21 @@ function supplyQuoteForm(data, old, copy) {
     saveSupply({ ...data, quotes }, capacity ? '已保存容量报价' : '已保存供应商报价')
   }
 }
+// A per-unit production scenario only models full returns. A group with
+// partial refunds or multi-item orders cannot be recovered from order averages.
+function needsSupplyConversion(b) {
+  return b.partial > 0 || (b.units != null && b.units !== b.delivered - b.refunded)
+}
 function supplyPresets(t, r) {
   const capacity = supplyCapacity(t.supply)
   const presets = []
-  for (const group of salesGroups(scopedSales(r, t))) {
+  const current = scopedSales(r, t)
+  for (const group of salesGroups(current)) {
     const { orders, retained, spend } = group.total
-    if (!group.total.valid || !orders) continue
+    if (!group.total.valid || !orders || orders > supplyPlanFields.sales[2] || group.rows.some(needsSupplyConversion)) continue
     const price = group.rows[0].price
     presets.push({
-      label: '试销 ' + group.period + ' · ¥' + price + ' · ' + orders + ' 单',
+      label: '试销 ' + group.period + ' · ' + (group.rows[0].channel || '渠道待核') + ' · ¥' + price + ' · ' + orders + ' 单',
       values: {
         price,
         sales: orders,
@@ -576,6 +582,8 @@ function supplyPresets(t, r) {
       },
     })
   }
+  // Do not reintroduce an incompatible group via the rounded cost fields.
+  if (current?.batches?.some(needsSupplyConversion)) return presets
   const c = r?.cost || {}
   const values = {}
   if (Number(c.revenue) > 0) {
@@ -602,7 +610,9 @@ function supplyScenarioForm(data, old, preferred, copy) {
   const quote = quotes.find((q) => q.id === (preferred || old?.quote.id)) || quotes[0]
   if (!quote) return toast('请先补充当前规格的报价')
   const capacity = !!quote.capacity
-  const presets = supplyPresets(temp, linkName(temp))
+  const study = linkName(temp)
+  const presets = supplyPresets(temp, study)
+  const conversion = scopedSales(study, temp)?.batches?.some(needsSupplyConversion)
   const initial = old || { production: quote.moq, returns: 0, fee: 0, cac: 0, days: 0, collection: 0 }
   modal(
     capacity
@@ -616,6 +626,7 @@ function supplyScenarioForm(data, old, preferred, copy) {
     <label>情境名称<input name="name" required maxlength="100" value="${safe(old ? old.name + (copy ? ' · 复核' : '') : '')}" placeholder="${capacity ? '如首月预留 100 份' : '如首批 1000 件'}"></label>
     <label>供应商报价<select name="quoteId">${quotes.map((q) => '<option value="' + safe(q.id) + '"' + (quote.id === q.id ? ' selected' : '') + '>' + safe(q.name) + (capacity ? ' · 最低预留 ' + q.moq + ' 份' : ' · 起订 ' + q.moq + ' 件') + '</option>').join('')}</select></label></div>
     <p class="rdNote" id="supplyTerms"></p>
+    ${conversion ? '<p class="rdNote">有部分退款或一单多件的批次，未带入这些组和单均测算。请按商品明细核对实收、退货件数与逐件履约成本。</p>' : ''}
     ${presets.length ? '<div class="rdActions"><label>带入参考数据<select id="supplyPreset">' + presets.map((p, i) => '<option value="' + i + '">' + safe(p.label) + '</option>').join('') + '</select></label>' + supplyButton('preset', '填入参考值', '', 'outlined') + '</div><p class="rdNote">只替换已有参考值，不改写原记录。试销全退率按百分比向下保留四位小数，退款单数向上取整。成本净实收不重复扣退和渠道费。获客支出按已交付单量分摊，每单四舍五入至分，合计可能有尾差。</p>' : ''}
     ${supplyInputs(supplyFields(supplyPlanFields, capacity), initial)}
     <label>数据来源与假设（选填）<input maxlength="400" name="source" value="${safe(old?.source)}" placeholder="订单依据或特殊合同条款"></label>

@@ -14,6 +14,12 @@ const saleAmounts = {
   spend: '获客支出合计',
   fixed: '分摊固定费用',
 }
+const saleOptional = {
+  units: '交付未退商品总量',
+  stockouts: '缺货或满额未付款',
+  mature: '已到复购观察期',
+  partial: '部分退款成功合计',
+}
 const saleOrigins = {
   newUse: '原来不买',
   switched: '跨品类替代',
@@ -35,7 +41,8 @@ function saleProofCounts(rows) {
 function saleReferenceIssue(rows, counts = saleProofCounts(rows)) {
   for (const b of rows) {
     const proof = saleReferenceKey(b.proof)
-    if (!proof || !saleReferenceKey(b.source)) return '请填写可辨认的客源和凭据索引。'
+    if (!proof || !saleReferenceKey(b.source) || !saleReferenceKey(b.channel))
+      return '请填写可辨认的客源、渠道和凭据索引。'
     if (counts.get(proof) > 1) return '凭据索引重复，请核对订单范围和不可见字符。'
   }
   return ''
@@ -49,6 +56,28 @@ function averageCents(total, count) {
 function saleMoney(cents) {
   const digits = String(Math.abs(cents)).padStart(3, '0')
   return '¥' + (cents < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+}
+
+function readSaleScope(b) {
+  const extra = {}
+  if (b.oldOrders != null) {
+    if (!Number.isInteger(b.oldOrders) || b.oldOrders < 0 || b.oldOrders > 1e6)
+      throw Error('同期老款单量应为 0 至 100 万的整数。')
+    extra.oldOrders = b.oldOrders
+  }
+  if (b.scope === undefined) return extra
+  const s = b.scope
+  if (
+    !teamKeys(s, ['index', 'period', 'unit', 'customer']) ||
+    ![0, 1, 2].includes(s.index) ||
+    ![
+      ['period', 32],
+      ['unit', 8],
+      ['customer', 160],
+    ].every(([k, n]) => typeof s[k] === 'string' && s[k].trim() && s[k].length <= n)
+  )
+    throw Error('试销口径无效，请核实路径、周期、单位和顾客。')
+  return { ...extra, scope: { index: s.index, period: s.period, unit: s.unit, customer: s.customer } }
 }
 
 function readBatches(rows = []) {
@@ -83,8 +112,9 @@ function readBatches(rows = []) {
       throw Error('请核对样本条件。')
     const row = { id, date, sampleId, sampleName, bias, independent }
     for (const [k, label] of Object.entries(saleSources)) {
-      if (typeof item[k] !== 'string' || !item[k].trim() || item[k].length > 120)
-        throw Error('请填写' + label + '，限 120 字。')
+      const max = k === 'channel' ? 160 : 120
+      if (typeof item[k] !== 'string' || !item[k].trim() || item[k].length > max)
+        throw Error('请填写' + label + '，限 ' + max + ' 字。')
       row[k] = item[k].trim()
     }
     const proof = saleKey(row.proof)
@@ -127,6 +157,27 @@ function readBatches(rows = []) {
     }
     if (known > row.delivered - row.refunded)
       throw Error('购买来源合计不能超过交付未退人数，每人只选一个原有做法。')
+    const retained = row.delivered - row.refunded
+    for (const k of Object.keys(saleOptional)) {
+      const value = item[k]
+      if (value == null) continue
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 999999999 ||
+        (k === 'partial' ? value !== saleCents(value) / 100 : !Number.isInteger(value))
+      )
+        throw Error('请核对' + saleOptional[k] + '，金额最多两位小数，人数和商品量必须为非负整数。')
+      row[k] = value
+    }
+    if (row.stockouts > row.reach - row.paid) throw Error('因缺货未付款人数不能超过收到报价但未付款的人数。')
+    if (row.units != null && (row.units < retained || (!retained && row.units)))
+      throw Error('交付未退商品量应覆盖每笔保留订单，没有保留订单时应为零。')
+    if (row.mature != null && (row.mature > retained || row.repeat > row.mature))
+      throw Error('复购人数不能超过已到期人数，已到期人数不能超过交付未退人数。')
+    if (row.partial && saleCents(row.partial) > (saleCents(row.price) - 1) * retained)
+      throw Error('部分退款只计交付后仍有实收的订单，每单至少保留 1 分，全退订单请单列。')
+    Object.assign(row, readSaleScope(item))
     if (!saleTotals([row]).valid) throw Error('金额合计超出精确到分的范围，请拆分批次。')
     return row
   })
@@ -139,33 +190,87 @@ function saleTotals(rows) {
     revenue = 0,
     variable = 0,
     spend = 0,
-    fixed = 0
+    fixed = 0,
+    safeGross = true
   for (const b of rows) {
     orders += b.delivered
     retained += b.delivered - b.refunded
     buyers += b.paid
-    revenue += saleCents(b.price) * (b.delivered - b.refunded)
+    const gross = saleCents(b.price) * (b.delivered - b.refunded)
+    if (!Number.isSafeInteger(gross)) safeGross = false
+    revenue += gross - saleCents(b.partial ?? 0)
     variable += saleCents(b.variable)
     spend += saleCents(b.spend)
     fixed += saleCents(b.fixed)
   }
   const balance = revenue - variable - spend - fixed
-  const valid = [revenue, variable, spend, fixed, balance].every(Number.isSafeInteger)
+  const valid = safeGross && [revenue, variable, spend, fixed, balance].every(Number.isSafeInteger)
   return { orders, retained, buyers, revenue, variable, spend, fixed, balance, valid }
 }
 
-// Compare like with like. A second channel is unnecessary if separately recruited
-// cohorts have distinct dates, voucher references and a confirmed lack of overlap.
+// Keep exact batch identity. Identical rounded averages can hide refunds,
+// a new channel, a different price or an entirely different set of orders.
+function saleBinding(rows) {
+  return JSON.stringify(rows, (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((k) => [k, value[k]]),
+        )
+      : value,
+  )
+}
+
+// A group can support its own channel. Project exposure includes every current
+// batch, even special samples and campaigns with costs but no completed sales.
+function ledgerRisk(r, groups) {
+  const rows = r?.batches || []
+  if (!rows.length) return ''
+  if (!saleTotals(rows).valid) return '试销合计超出精确到分的范围，请分期核对。'
+  if (rows.some((b) => b.paid > b.delivered)) return '尚有付款未交付的订单，先核对履约及退款。'
+  for (const b of rows) {
+    const balance = saleTotals([b]).balance
+    if (!b.delivered && balance < 0) return '有批次零交付仍产生支出，先核对获客与备货损失。'
+    if (b.stockouts && !b.paid) return '本批缺货或满额且零成交，补足供给后再验证付款意愿。'
+    if (!b.paid && b.reach) return '有批次真实触达后没有购买，先核对拒绝原因、报价和客群。'
+    if (b.delivered && b.delivered === b.refunded) return '有交付后全部退款的批次，先核对退款与履约。'
+    if (b.delivered && balance <= 0 && b.bias === 'regular')
+      return '本版有正常价交付批次未获正结余，先复核成本与周期'
+    if (balance < 0) return '特殊样本存在亏损，先核对试销预算与项目总支出。'
+  }
+  // Changing the price doesn't create more capacity. Include promotional
+  // and refunded deliveries that shared the audited window and channel.
+  const limit = Number(r.cost?.capacity)
+  if (r.cost?.capacity !== '' && Number.isFinite(limit)) {
+    const match = (groups || salesGroups(r)).find((g) => g.aligned)
+    if (match) {
+      const { sampleId, channel } = match.rows[0]
+      const key = saleReferenceKey(channel)
+      const same = rows.filter(
+        (b) =>
+          b.sampleId === sampleId &&
+          saleReferenceKey(b.channel) === key &&
+          (match.month ? b.date.startsWith(match.month) : b.date >= match.start && b.date <= match.end),
+      )
+      const total = same.reduce((n, b) => n + b.delivered, 0)
+      if (total > limit && total > match.total.orders)
+        return '同期同渠道含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。'
+    }
+  }
+  return ''
+}
+
 function salesGroups(r) {
   const groups = new Map()
   const proofCounts = r?.proofCounts || saleProofCounts(r?.batches || [])
   for (const b of r?.batches || []) {
     if (b.bias !== 'regular') continue
-    const k = b.sampleId + '/' + b.price
+    const k = JSON.stringify([b.sampleId, saleReferenceKey(b.channel), b.price])
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(b)
   }
-  return Array.from(groups.values(), (rows) => {
+  const entries = Array.from(groups.values(), (rows) => {
     const dates = rows.map((b) => b.date).sort(),
       start = dates[0],
       end = dates.at(-1)
@@ -198,18 +303,40 @@ function salesGroups(r) {
       (month &&
         start.slice(0, 7) === end.slice(0, 7) &&
         start.slice(0, 7) === month[1] + '-' + month[2].padStart(2, '0'))
+    // A legacy "actual" flag only attests to the old cost fields. Require
+    // fresh confirmation when they cannot recover the exact gross and cost.
+    const legacyExact =
+      !r.actual ||
+      (cost &&
+        !rows.some((b) => b.refunded || b.partial) &&
+        saleCents(cost.revenue) * orders === revenue &&
+        saleCents(cost.variable) * orders === variable)
     const aligned =
       !!cost &&
       !!samePeriod &&
+      (r.saleBinding === undefined ? legacyExact : r.saleBinding === saleBinding(rows)) &&
       Object.entries(cost).every(([k, n]) => r.cost?.[k] !== '' && Number(r.cost?.[k]) === n)
     const repeatable =
       independent >= 2 &&
       rows.every(
-        (b) =>
-          b.independent && b.delivered > b.refunded && b.paid === b.delivered && saleTotals([b]).balance > 0,
+        (b) => b.independent && b.delivered > b.refunded && b.paid === b.delivered && saleTotals([b]).balance > 0,
       )
-    return { rows, period, independent, total, cost, aligned, repeatable }
+    return {
+      rows,
+      period,
+      start,
+      end,
+      month: month && start.slice(0, 7),
+      independent,
+      total,
+      cost,
+      aligned,
+      repeatable,
+    }
   })
+  // A hand-entered or legacy estimate may coincide with multiple groups.
+  if (entries.filter((g) => g.aligned).length > 1) for (const group of entries) group.aligned = false
+  return entries
 }
 
 // A study can be opened from the lab, a saved project or a standalone backup.
@@ -226,12 +353,20 @@ function currentSaleSample(t) {
 function scopedSales(r, t, type) {
   if (!r?.batches?.length) return r
   // A detached study (e.g. a research-only backup) has no sample to verify a binding against.
-  if (!t?.spec) return { ...r, batches: r.batches.filter((b) => !b.sampleId) }
-  const sample = currentSaleSample(t)
-  const batches = (r.batches || []).filter(
-    (b) => sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date,
+  const sample = t?.spec && currentSaleSample(t)
+  const batches = r.batches.filter((b) =>
+    t?.spec
+      ? sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date
+      : !b.sampleId,
   )
-  if (!batches.length) return { ...r, batches }
+  if (!batches.length)
+    return {
+      ...r,
+      batches,
+      actual: false,
+      saleRestriction: '尚无当前验收样品的有效批次。历史试销和原测算仅供参照，请按当前版本重新核账。',
+    }
+  if (!t?.spec) return { ...r, batches }
   // Keep provisional sales for costing. Only a deliverable version supports scaling.
   // Older studies may not specify the product type, but still name the sample stage.
   if (!type && typeof temp !== 'undefined' && temp === t && typeof brief !== 'undefined') type = brief?.t
@@ -248,36 +383,50 @@ function scopedSales(r, t, type) {
     ? ''
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
   // A proof must be unique across the original ledger, including archived samples.
-  return { ...r, batches, saleRestriction, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
+  const scope = { ...r, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
+  scope.saleRestriction = saleRestriction || (t.commercial ? assessBusinessScope(scope, t) : '')
+  return scope
 }
 
 function salesEvidence(r) {
   const rows = r.batches || []
   const paid = rows.some((b) => b.delivered > b.refunded)
   const sold = rows.some((b) => b.paid > b.delivered)
-  if (r.saleRestriction) return { paid, sold, complete: false, summary: r.saleRestriction }
   const groups = salesGroups(r)
-  const complete = groups.some((g) => g.rows[0].sampleId && g.repeatable && g.aligned)
-  const summary = !rows.length
-    ? '请按独立批次补录试销，自报多批交付只作线索。'
-    : !rows.some((b) => b.sampleId)
-      ? '未绑定样品的试销可核算收入和成本。评估扩量前，请先验收样品或对应试点，再核实对应批次。'
-      : !groups.length
-        ? '只有特殊样本，需补正常价交付。'
-        : !groups.some((g) => g.independent >= 2)
-          ? saleReferenceIssue(rows, r.proofCounts) || '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
-          : !groups.some((g) => g.repeatable)
-            ? '请复核独立客源、未交付、全退或未获正结余的批次。'
-            : !complete
-              ? '核对试销与实账的周期、实收、订单和支出。周期填下方日期范围或对应月份，也可从试销带入测算。'
-              : '已匹配独立试销批次。还需核实付款方、产能和同期实账。'
-  return { paid, sold, complete, summary }
+  const matched = groups.find((g) => g.aligned)
+  const risk = ledgerRisk(r, groups) || r.saleRestriction || ''
+  const confirmed = !!r.actual && (!rows.length || !!matched)
+  const complete = !risk && !!matched?.rows[0].sampleId && matched.repeatable
+  const summary =
+    risk ||
+    (!rows.length
+      ? '请按独立批次补录试销，自报多批交付只作线索。'
+      : !rows.some((b) => b.sampleId)
+        ? '未绑定样品的试销可核算收入和成本。评估扩量前，请先验收样品或对应试点，再核实对应批次。'
+        : !groups.length
+          ? '只有特殊样本，需补正常价交付。'
+          : !groups.some((g) => g.independent >= 2)
+            ? saleReferenceIssue(rows, r.proofCounts) ||
+              '同一样品、同一渠道、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
+            : !groups.some((g) => g.repeatable)
+              ? '请复核独立客源、未交付、全退或未获正结余的批次。'
+              : !complete
+                ? '核对试销与实账的周期、实收、订单和支出。周期填下方日期范围或对应月份，也可从试销带入测算。'
+                : !confirmed
+                  ? '测算数值匹配，尚未确认当前批次。请核对总额后在成本测算中确认实账。'
+                  : '已匹配独立试销批次。还需核实付款方、产能和同期实账。')
+  return { paid, sold, complete, confirmed, summary, risk, matched: matched?.total }
 }
 
 function salesStatus(r, j = judge(r || { ev: [] })) {
   if (j.noncommercial) return { label: '按使用目标评估', detail: j.items[2].why, done: false, blocked: false }
   const blocked =
-    j.items.some((x) => x.tag === '有反证') || j.cost.conflict || j.cost.loss || j.cost.low || j.cost.over
+    !!j.sales.risk ||
+    j.items.some((x) => x.tag === '有反证') ||
+    j.cost.conflict ||
+    j.cost.loss ||
+    j.cost.low ||
+    j.cost.over
   const done = j.items.every((x) => x.tag === '有支持')
   return {
     label: done
@@ -309,20 +458,28 @@ function buyerOrigins(rows) {
 }
 function saleSummary(b) {
   const total = saleTotals([b])
-  const rate = (n, d) => (n === null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
+  const rate = (n, d) => (n == null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
   return [
-    [b.date, b.source, b.channel, saleConditions[b.bias], b.independent ? '独立招募' : '客源待核'].join(
-      ' · ',
-    ),
+    [b.date, b.source, b.channel, saleConditions[b.bias], b.independent ? '独立招募' : '客源待核'].join(' · '),
     Object.entries(saleCounts)
       .map(([k, label]) => label.replace('（选填）', '') + ' ' + (b[k] ?? '未追踪'))
       .join(' / '),
+    '报价后未付款 ' +
+      (b.reach - b.paid) +
+      ' 人，因缺货或满额未付款 ' +
+      (b.stockouts == null ? '未追踪' : b.stockouts + ' 人') +
+      '。其余原因需核实。',
     '报价后交付未退 ' +
       rate(total.retained, b.reach) +
       '　交付后全退 ' +
       rate(b.refunded, b.delivered) +
-      '　交付未退者复购 ' +
-      rate(b.repeat, total.retained),
+      (b.mature == null
+        ? '　交付未退者复购 未测（到期人数未核）'
+        : '　已到复购期 ' + b.mature + ' 人，到期复购率 ' + rate(b.repeat, b.mature)),
+    b.units != null && '交付未退商品总量 ' + b.units + (b.scope?.unit || ' 件'),
+    b.oldOrders != null && '同期老款实销 ' + b.oldOrders + ' 单',
+    b.scope && '完整一期 · ' + b.scope.period + ' · ' + b.scope.customer,
+    b.partial != null && '成功部分退款 ' + saleMoney(saleCents(b.partial)) + '（已扣除）',
     '净收入 ' +
       saleMoney(total.revenue) +
       '　变动成本 ' +
@@ -337,20 +494,29 @@ function saleSummary(b) {
     '凭据 ' + b.proof,
   ].filter(Boolean)
 }
+function ledgerSummary(r) {
+  if (!r?.batches?.length) return ''
+  const amount = saleTotals(r.batches)
+  return (
+    '当前样品全批次（含特殊样本） · ' +
+    r.batches.length +
+    ' 批 · ' +
+    (amount.valid
+      ? '净收入 ' + saleMoney(amount.revenue) + ' · 累计结余 ' + saleMoney(amount.balance)
+      : '合计金额超限')
+  )
+}
 function salesReport(r, t = salesPlan(r)) {
   if (!r?.batches?.length) return ''
   const current = scopedSales(r, t)
   return [
     '## 试销台账 · 本版',
     salesStatus(current).detail,
+    ledgerSummary(current),
     '首单一人一单。交付含交付后全退，复购单独追踪。金额单位为元，按用户所填凭据核对。',
     ...r.batches.map((b, i) =>
       [
-        '第 ' +
-          (i + 1) +
-          ' 批 · ' +
-          saleLabel(b) +
-          (current.batches.includes(b) ? '' : ' · 历史参照，未计入判断'),
+        '第 ' + (i + 1) + ' 批 · ' + saleLabel(b) + (current.batches.includes(b) ? '' : ' · 历史参照，未计入判断'),
         ...saleSummary(b),
       ].join('\n'),
     ),
@@ -374,12 +540,16 @@ function salesPanel(r) {
   const rows = r?.batches || []
   const current = scopedSales(r, temp)
   const sample = currentSaleSample(temp)
-  const status = salesStatus(current)
+  const judgement = judge(current || { ev: [] })
+  const status = salesStatus(current, judgement)
+  const confirmed = judgement.sales.confirmed
   const groups = salesGroups(current)
   return `<div class="rdHead"><div><h3>试销台账</h3><p>${safe(status.detail)}</p></div>
     ${saleButton('add', '＋ 记录试销', '', 'primary')}</div>
+    ${salesExtras(r, temp, current)}
+    ${current?.batches?.length ? '<p class="saleTotal">' + safe(ledgerSummary(current)) + '</p>' : ''}
     ${temp.spec ? '<p class="rdNote">' + (sample ? '仅采用当前验收通过的样品「' + safe(sample.name) + '」自登记日起的批次。' : '本版尚无通过验收的最新样品，已录批次仅供参照。') + '</p>' : ''}
-    <p class="rdNote">按客源分批记录本版首单。只汇总同一样品、同一价格的正常价批次，复购另记。凭据留在本机，不随模型材料发送。</p>
+    <p class="rdNote">首单按样品、渠道和正常成交价分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>
     ${
       rows.length
         ? `<div class="rdList">${rows
@@ -398,11 +568,11 @@ function salesPanel(r) {
       .map(
         (
           g,
-        ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · 正常价</strong>
+        ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · ${safe(g.rows[0].channel)} · 正常价</strong>
       <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} 人交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
       <p class="rdNote">${g.aligned ? '已与测算数值匹配。' : !g.cost ? '请核对交付单量与金额。' : ''}
-        ${r.actual ? '已保留实账，请在成本测算中核对。' : '带入后需核实产能、付款方及实账。'}</p></div>
-      ${g.cost && !r.actual && !g.aligned ? saleButton('cost', '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
+        ${confirmed ? '已保留实账，请在成本测算中核对。' : '带入后需核实产能、付款方及实账。'}</p></div>
+      ${g.cost && !confirmed && (!g.aligned || !r.saleBinding) ? saleButton('cost', '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
       )
       .join('')}
     <div class="rdActions"><button type="button" data-rd="cost" class="outlined">成本测算 →</button>
@@ -416,20 +586,14 @@ function saleForm(b) {
     list
       .map(
         ([id, name]) =>
-          '<option value="' +
-          safe(id) +
-          '"' +
-          (id === value ? ' selected' : '') +
-          '>' +
-          safe(name) +
-          '</option>',
+          '<option value="' + safe(id) + '"' + (id === value ? ' selected' : '') + '>' + safe(name) + '</option>',
       )
       .join('')
   const numbers = (labels, unit, money) =>
     Object.entries(labels)
       .map(
         ([k, label]) =>
-          `<label>${label}（${unit}）<input type="number" name="${k}" min="${k === 'reach' ? 1 : k === 'price' ? '0.01' : 0}" step="${money ? '0.01' : '1'}" max="999999999" value="${safe(b?.[k])}" ${k === 'repeat' || labels === saleOrigins ? '' : 'required'}></label>`,
+          `<label>${label}（${unit}）<input type="number" name="${k}" min="${k === 'reach' ? 1 : k === 'price' ? '0.01' : 0}" step="${money ? '0.01' : '1'}" max="999999999" value="${safe(b?.[k])}" ${k === 'repeat' || labels === saleOrigins || Object.hasOwn(saleOptional, k) ? '' : 'required'}></label>`,
       )
       .join('')
   modal(
@@ -438,17 +602,21 @@ function saleForm(b) {
     <div class="fields"><label>试销日期<input type="date" name="date" value="${b?.date || dayR()}" max="${dayR()}" required></label>
     <label>样品<select name="sampleId">${opts([...(b?.sampleId ? [] : [['', '未绑定样品']]), ...samples.map((s) => [s.id, s.name])], b?.sampleId ?? sample?.id ?? '')}</select></label></div>
     <div class="fields"><label>客源<input name="source" required maxlength="120" placeholder="如园区 A 栋员工" value="${safe(b?.source)}"></label>
-    <label>渠道<input name="channel" required maxlength="120" placeholder="如午间快闪店" value="${safe(b?.channel)}"></label></div>
+    <label>渠道<input name="channel" required maxlength="160" placeholder="如午间快闪店" value="${safe(b?.channel)}"></label></div>
     <label>凭据索引<input name="proof" required maxlength="120" placeholder="订单编号范围或对账单定位，勿含顾客隐私" value="${safe(b?.proof)}"></label>
     <label>样本条件<select name="bias">${opts(Object.entries(saleConditions), b?.bias || 'regular')}</select></label>
     <label class="saleCheck"><input type="checkbox" name="independent" ${b?.independent ? 'checked' : ''}>已核实这批新客与其他批次没有重复</label>
-    <p class="rdNote">一人一笔首单。交付含交付后全退，付款未交付请跟进结清。复购只填交付未退者中再次购买的人数，未追踪请留空。</p>
-    <div class="fields">${numbers(saleCounts, '人', false)}</div>
+    <p class="rdNote">一人一笔首单。交付含交付后全退，付款未交付请跟进结清。按同一窗口记录到期人数及其中正常价再次购买的原客人数，排除促销。未追踪留空。</p>
+    <div class="fields">${numbers(saleCounts, '人', false)}
+      ${numbers({ stockouts: saleOptional.stockouts + '（选填）' }, '人', false)}</div>
+    <div class="fields">${numbers({ mature: saleOptional.mature + '（选填）' }, '人', false)}
+      ${numbers({ units: saleOptional.units + '（选填）' }, '件', false)}</div>
     <details><summary>顾客原来的选择（选填）</summary>
       <p class="rdNote">只计交付未退的首单，每人按主要替代对象归入一类。没问过请留空，剩余人数列为未核实。</p>
       <div class="fields">${numbers(saleOrigins, '人', false)}</div></details>
-    <p class="rdNote">同一成交价单列。收入按交付扣全退计算。成本含退款损耗，获客、固定费用分开记，避免重复分摊。没有支出请填 0。</p>
-    <div class="fields">${numbers(saleAmounts, '元', true)}</div>
+    <p class="rdNote">同一成交价单列。按保留首单扣成功部分退款，待处理或已全退的金额不重复填。成本含退款损耗，获客、固定费用分开记，没有支出填 0。</p>
+    <div class="fields">${numbers(saleAmounts, '元', true)}${numbers({ partial: saleOptional.partial + '（选填）' }, '元', true)}</div>
+    ${saleScopeFields(b, temp)}
     <div class="rdError" role="alert"></div><div class="rdActions"><button class="primary" type="submit">保存批次</button>
       ${saleButton('close', '取消')}</div></form>`,
   )
@@ -463,11 +631,17 @@ function saleForm(b) {
       return
     }
     data.independent = form.elements.independent.checked
-    for (const k of [...Object.keys(saleCounts), ...Object.keys(saleAmounts), ...Object.keys(saleOrigins)])
+    for (const k of [
+      ...Object.keys(saleCounts),
+      ...Object.keys(saleAmounts),
+      ...Object.keys(saleOrigins),
+      ...Object.keys(saleOptional),
+    ])
       data[k] = data[k] === '' ? null : Number(data[k])
     const rows = linkName(temp)?.batches || []
     let batches
     try {
+      Object.assign(data, captureSaleScope(form, temp))
       batches = readBatches(b ? rows.map((x) => (x.id === b.id ? data : x)) : [...rows, data])
       const key = saleReferenceKey(data.proof)
       const issue = saleReferenceIssue(batches.filter((x) => saleReferenceKey(x.proof) === key))
@@ -487,11 +661,22 @@ function saleDraft(r, group) {
   return {
     cost,
     period: group.period,
-    book: '试销台账 · ' + saleLabel(group.rows[0]) + ' · ' + group.rows.length + ' 批',
+    book: (
+      '试销台账 · ' +
+      group.rows.length +
+      ' 批 · ' +
+      group.rows[0].channel +
+      ' · ' +
+      saleLabel(group.rows[0])
+    ).slice(0, 240),
+    saleBinding: saleBinding(group.rows),
     actual: false,
   }
 }
 async function saveSales(changes, message) {
+  const before = linkName(temp)
+  if (changes.batches && before?.actual && saleBinding(before.batches || []) !== saleBinding(changes.batches))
+    message += '，原数字保留，请重新核账'
   if (!(await ensureStudy(changes))) {
     const alert = $('mcontent').querySelector('.rdError')
     if (alert) alert.textContent = studyWarning
@@ -520,8 +705,9 @@ if (typeof document !== 'undefined')
     } else if (sale === 'confirmRemove') {
       saveSales({ batches: r.batches.filter((b) => b.id !== batch) }, '已移除该批次，原成本记录单独保留')
     } else if (sale === 'cost' || sale === 'confirmCost') {
-      const g = salesGroups(scopedSales(r, temp)).find((item) => item.rows[0].id === batch)
-      const draft = saleDraft(r, g)
+      const current = scopedSales(r, temp)
+      const g = salesGroups(current).find((item) => item.rows[0].id === batch)
+      const draft = saleDraft({ ...current, actual: salesEvidence(current).confirmed }, g)
       if (!draft) return toast('请先核对原实账和试销数据。')
       if (sale === 'confirmCost') return saveSales(draft, '已带入情景测算，请核对产能与实账')
       modal(
@@ -530,7 +716,7 @@ if (typeof document !== 'undefined')
       <p>${Object.entries(g.cost)
         .map(([k, n]) => reqNum[k] + ' ' + n)
         .join('　')}</p>
-      <p class="rdNote">以已交付单量分摊净收入和全部变动成本，单均四舍五入至分，可能有尾差。将替换当前情景的周期、出处及以上数值，周期变化时清空产能。保留现金和月净消耗，实账需另行核实。</p>
+      <p class="rdNote">单均四舍五入至分，结余按批次总额核算。将替换当前情景的周期、出处及以上数值，周期变化时清空产能。保留现金和月净消耗，实账需另行核实。</p>
       <div class="rdError" role="alert"></div><div class="rdActions">${saleButton('confirmCost', '确认带入', batch, 'primary')}${saleButton('close', '取消')}</div></div>`,
       )
     }

@@ -37,9 +37,15 @@ function gateCarry(t) {
   const { name, owner } = t.gates
   return { name, owner, deadline: '', next: '', history: [], cards: [] }
 }
-function gatesStatus(t, r) {
+function gatesStatus(t, r, checks) {
   const { stage, decision, next } = gateSummary(t, r)
-  const done = t.gates?.history.at(-1)?.stage === 7 && decision === '继续投入'
+  const approved = t.gates?.history.at(-1)?.stage === 7 && decision === '继续投入'
+  // Signed decisions stay in history. Changed evidence can invalidate their use today.
+  if (approved) {
+    const current = (checks || gateChecks(t, {t:r?.subject}, r))[7]
+    if (!current.done) return {label:'原评审待复核', detail:current.detail, done:false, blocked:false, stale:true}
+  }
+  const done = approved
   return {
     label: done ? '已完成一轮评审' : gateStage(stage) + ' · ' + decision,
     detail:
@@ -167,8 +173,9 @@ function gatesText(t, m, r) {
   const g = t.gates
   if (!g) return ''
   const s = gateSummary(t, r)
-  const state = gatesStatus(t, r)
-  const check = gateChecks(t, m, r)[s.stage]
+  const checks = gateChecks(t, m, r)
+  const state = gatesStatus(t, r, checks)
+  const check = checks[s.stage]
   return [
     '## 阶段评审 · ' + s.name,
     '团队进度　' + state.label,
@@ -190,9 +197,9 @@ function gateButton(action, label, cls = 'outlined', index = '') {
 }
 function gatesPanel(t, m, r) {
   const s = gateSummary(t, r),
-    state = gatesStatus(t, r),
-    paused = gatePaused(s.decision)
-  const checks = gateChecks(t, m, r),
+    checks = gateChecks(t, m, r),
+    state = gatesStatus(t, r, checks),
+    paused = gatePaused(s.decision),
     current = checks[s.stage]
   const { cards = [], history = [] } = t.gates || {}
   const { risk, warning } = gateSnapshot(checks, s.stage, cards)

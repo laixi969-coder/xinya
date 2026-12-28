@@ -25,6 +25,14 @@ async function commitRD(patch, message) {
 }
 // A project hold or a known cash constraint limits recommended spending.
 // Neither changes what was observed about demand, acceptance or actual transactions.
+function recommendationHold(t, r) {
+  if (!r || r.kind === 'internal') return ''
+  if (r.pyramid && pyramidStale(r)) return pyramidReview
+  if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
+  const current = scopedSales(r, t)
+  return ledgerRisk(current) || current.saleRestriction ||
+    (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
+}
 function investmentLimit(t, r) {
   if (!t) return null
   if (t.gates) {
@@ -41,6 +49,8 @@ function investmentLimit(t, r) {
   const team = t.team && teamStatus(t, r)
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
+  const protection = recommendationHold(t, r)
+  if (protection) return [r?.pyramid && pyramidStale(r) ? 'research' : 'sales', '先复核经营依据', protection]
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
   const trial = trialLimit(t)
@@ -75,6 +85,8 @@ function projectJudgement(r, t) {
       technology: '回到技术与工艺，按当前规格复测所选路线。',
       team: '核对交付内容，处理团队待复核的关键任务。',
       supply: '回到资金试算，核对资源投入与付款条件。',
+      sales: '核对试销口径、产品线净增和跨期资金，补测后再决定。',
+      research: '复核本次选择条件与金字塔依据。',
     }[limit[0]],
     goOn: '重新核实项目条件后再评估投入。',
     halt: '未复核前暂缓新增投入。',
@@ -103,7 +115,7 @@ function gateChecks(t, m, study) {
   const demand = j.items[0]
   const proof = r?.ev?.find((e) => e.kind === 'market' && e.via?.trim() && e.text?.trim())
   const opportunity =
-    !t.landscape && proof
+    proof && !landscape.done && !t.landscape?.idea && (!t.landscape || landState(t,study).current.length === t.landscape.rows.length)
       ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
@@ -147,8 +159,11 @@ function gateChecks(t, m, study) {
     : business
   if (t.commercial && !j.noncommercial) {
     // The forecast explains what to check. Only the separate ledger can satisfy G4.
-    commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' + routeExperiment(t.commercial).threshold
+    const revision = trialRevision(t,r)
+    commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' +
+      (revision.text || routeExperiment(t.commercial).threshold)
   }
+  const renewal = r?.kind === 'subscription' && subscriptionRisk(r)
   const launch = j.noncommercial
     ? test(
         'research',
@@ -160,15 +175,15 @@ function gateChecks(t, m, study) {
       )
     : test(
         'sales',
-        sales.done && dates >= 2,
-        '已有跨日交付',
-        '待跨期验证',
-        sales.done
+        sales.done && dates >= 2 && !renewal,
+        r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
+        renewal ? '待核实同客续费' : '待跨期验证',
+        renewal || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               dates +
               ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
-          : sales.detail,
-        sales.blocked,
+          : sales.detail),
+        sales.blocked || !!renewal,
       )
   const linked = autoDemand(t, r)
   const rows = [
@@ -227,19 +242,20 @@ function gateChecks(t, m, study) {
   const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
-  const ready = !missing && !comparison && !trial
-  const review = missing
+  const hold = recommendationHold(t,study)
+  const ready = !missing && !comparison && !trial && !hold
+  const review = hold || (missing
     ? missing.label + ' · ' + missing.detail
-    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。')
   rows.push(
     test(
-      missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
+      hold ? (study?.pyramid && pyramidStale(study) ? 'research' : 'sales') : missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
       ready,
       '可提交扩张评审',
       '仍需复核',
       [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
         missing && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
-      missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
+      !!hold || missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
     ),
   )
   checkTasks(7)

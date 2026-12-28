@@ -4847,6 +4847,14 @@ p + .rdActions,
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.saleTotal {
+  padding: 10px 14px;
+  background: #eef3ef;
+  border-radius: 8px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
 .saleLine .rdNote {
   margin: 4px 0 0;
   font-variant-numeric: tabular-nums;
@@ -4867,6 +4875,252 @@ p + .rdActions,
 }
 #saleForm .rdError:empty {
   display: none;
+}
+
+.pyrPanel {
+  margin: 14px 0 20px;
+  padding: 14px;
+  background: var(--light);
+  border-radius: 6px;
+  font-size: 13.5px;
+  overflow-wrap: anywhere;
+}
+.pyrPanel p,
+.pyrPanel details,
+.pyrItem p {
+  margin: 8px 0;
+}
+.pyrPanel summary,
+.pyrItem summary {
+  color: var(--accent);
+  cursor: pointer;
+}
+.pyrRow {
+  margin: 8px 0;
+  padding: 10px;
+  background: white;
+  border-radius: 5px;
+}
+.pyrBar {
+  display: grid;
+  height: 6px;
+  margin: 7px 0 3px;
+  background: var(--light);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.pyrBar > * {
+  grid-area: 1/1;
+  background: var(--accent);
+}
+.pyrBar > i {
+  opacity: 0.28;
+}
+.pyrLevel {
+  text-align: center;
+}
+.pyrLevel .pyrBar > * {
+  justify-self: center;
+}
+#pyramidForm p,
+#pyrSources,
+#pyrGroups {
+  font-size: 13px;
+}
+#pyramidForm p {
+  margin: 0;
+}
+#pyrSources:empty {
+  display: none;
+}
+.pyrItem {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.pyrItem + .pyrItem,
+.pyrItem details {
+  margin-top: 10px;
+}
+.pyrInputs {
+  display: grid;
+  grid-template-columns: minmax(0, 2.5fr) repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+#pyramidForm .pyrItem p {
+  margin: 8px 0;
+  color: var(--sub);
+}
+@media (max-width: 650px) {
+  .pyrInputs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .pyrInputs label:first-child {
+    grid-column: 1/-1;
+  }
+}
+#pyrOrder {
+  min-width: 0;
+  padding: 12px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#pyrOrder:not([hidden]) {
+  display: grid;
+  gap: 12px;
+}
+.pyrPair + .pyrPair {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.pyrCells {
+  display: grid;
+  grid-template-columns: 76px repeat(3, minmax(0, 1fr));
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 13px;
+  margin-top: 12px;
+}
+#modal #pyramidForm .pyrCells input {
+  padding-inline: 4px;
+}
+.pyrTest {
+  white-space: pre-line;
+}
+.pyrBrief summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+@media (max-width: 440px) {
+  .pyrCells {
+    gap: 4px;
+    grid-template-columns: 59px repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cohortPanel article {
+  border-top: 1px solid var(--line);
+  padding: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.cohortPanel article .rdHead {
+  margin-bottom: 4px;
+}
+.cohortPanel article p {
+  margin: 4px 0;
+}
+#cohortForm details {
+  border-top: 1px solid var(--line);
+  padding: 10px 0 0;
+}
+#cohortForm summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 650;
+}
+#cohortForm details > :not(summary) {
+  margin-top: 10px;
+}
+#cohortForm details p {
+  font-size: 13px;
+  color: var(--sub);
+}
+#cohortForm textarea {
+  font-variant-numeric: tabular-nums;
+}
+.cohortPanel article .rdError {
+  padding: 6px 10px;
+  margin: 6px 0;
+  border-left: 3px solid currentColor;
+  background: #fff7ef;
+}
+.cohortPanel summary {
+  cursor: pointer;
+  color: var(--accent);
+  margin-top: 8px;
+}
+.cohortPanel table {
+  width: 100%;
+  font-size: 13px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+.cohortPanel td,
+.cohortPanel th {
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 4px;
+}
+.cohortPanel th {
+  color: var(--sub);
+  font-weight: 500;
+}
+.cohortPanel th:first-child {
+  width: 12%;
+  text-align: left;
+}
+.cohortPanel td:first-child {
+  text-align: left;
+}
+.cohortPanel th:last-child {
+  width: 27%;
+}
+
+.trialScope,
+.marketNote,
+.revision {
+  border-left: 3px solid var(--primary);
+  background: var(--wash);
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.lineInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(142px, 1fr));
+  gap: 12px;
+}
+.lineInputs input {
+  display: block;
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+}
+.lineInputs label {
+  min-width: 0;
+}
+#marketStrip:empty {
+  display: none;
+}
+#receiptPreview {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+#receiptForm textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 115px;
+  font-size: 14px;
+}
+.businessReview p {
+  white-space: pre-line;
+}
+.lineEdit {
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.lineEdit[open] summary {
+  margin-bottom: 10px;
+}
+.lineEdit [aria-invalid='true'] {
+  background: #fff2ee;
 }
 
 .landTopics {
@@ -8517,7 +8771,7 @@ function needCheck(r, comparison) {
   const [problem, adoption, business] = j.items
   const risk =
     !j.noncommercial &&
-    (business.tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over || j.cost.conflict)
+    (j.sales.risk || business.tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over || j.cost.conflict)
   const weak = weakMix(comparison)
   const stage =
     problem.tag === '有反证'
@@ -9755,15 +10009,36 @@ function validEconomics(row) {
 function negativeUnitMargin(row) {
   return Math.round(row.price * 100) * (10000 - Math.round(row.fee * 100)) < Math.round(row.cost * 100) * 10000
 }
-function compareEconomics(rows) {
+// Carry observed totals through the whole calculation. Round only the final
+// signed result. Unit averages printed by the ledger can lose a cent per sale.
+function roundFraction(n,d) {
+  const a = n < 0n ? -n : n
+  return Number((2n*a+d)/(2n*d)) * (n < 0n ? -1 : 1)
+}
+function compareEconomics(rows, observation) {
   if (!Array.isArray(rows) || rows.length !== 3 || ![...rows].every(validEconomics))
     throw Error('请核对三条路径的金额、费率、数量和履约条件。')
   const results = []
   for (const row of rows) {
     const { stock, capacity, volume } = row
     const [price, cost, fee, fixed] = [row.price, row.cost, row.fee, row.fixed].map(n => BigInt(Math.round(n * 100)))
+    const observed = observation?.index === results.length ? observation : null
+    const sold = observed && BigInt(observed.units)
+    // A returned order still used capacity. Project retained units at this
+    // period's observed order size and return mix. Keep the stock kink rational.
+    const delivered = observed ? observed.totals.orders : 1
+    const retained = observed ? observed.totals.retained : 1
+    const limit = Math.floor(capacity*retained/delivered)
+    const load = q => BigInt(Math.max(stock*retained,q*delivered))
+    const prepared = observed && load(observed.units)
     // The fee is rounded once on total revenue, half a cent upwards. No per-unit rounding.
     function netAt(units) {
+      if (observed) {
+        const t = observed.totals
+        const earned = BigInt(t.revenue)*BigInt(units)*prepared
+        const spent = BigInt(t.variable)*load(units)*sold
+        return roundFraction(earned-spent, sold*prepared)-t.fixed-t.spend
+      }
       const gross = price * BigInt(units)
       const commission = (gross * fee + 5000n) / 10000n
       return Number(gross - commission - cost * BigInt(Math.max(stock, units)) - fixed)
@@ -9773,7 +10048,14 @@ function compareEconomics(rows) {
       : stock > capacity ? '备量超过产能' : ''
     // Revenue rises until stock is exhausted. If extra orders lose money, stock is the
     // peak, so searching across the whole capacity could miss a profitable interval.
-    const peak = negativeUnitMargin(row) ? stock : capacity
+    const negative = observed
+      ? BigInt(observed.totals.revenue)*prepared < BigInt(observed.totals.variable)*sold*BigInt(delivered)
+      : negativeUnitMargin(row)
+    let peak = limit
+    if (negative) {
+      peak = Math.floor(stock*retained/delivered)
+      if (peak < limit && netAt(peak+1)>netAt(peak)) peak++
+    }
     function minimum(target) {
       if (blocked || netAt(peak) < target) return null
       let low = 0, high = peak
@@ -9785,10 +10067,10 @@ function compareEconomics(rows) {
       return low
     }
     const net = netAt(volume)
-    const reason = blocked || (volume > capacity ? '销量超过产能' : '')
+    const reason = blocked || (volume > limit ? '销量超过产能' : !Number.isSafeInteger(net) ? '金额超限' : '')
     const baseline = results[0] || { net, reason }
     results.push({
-      net, reason,
+      net, reason, ...(observed && {negative, limit}),
       breakEven: minimum(0),
       beat: baseline.reason ? null : minimum(baseline.net + 1),
     })
@@ -10340,7 +10622,7 @@ const businessScope = '按同一周期、同一计量单位比较。按单生产
 function validCommercial(t, main) {
   const c = t.commercial
   const text = (s, max) => typeof s === 'string' && !!s.trim() && s.length <= max
-  if (!teamKeys(c, ['index','routes','period','context']) ||
+  if (!teamKeys(c, ['index','routes','period','context', ...(c.portfolio !== undefined ? ['portfolio'] : [])]) ||
       !teamKeys(c.context,['scene','pain','old']) ||
       !Object.values(c.context).every(v => typeof v === 'string' && v.length <= 1800) || ![0,1,2].includes(c.index) || !text(c.period, 32) ||
       !Array.isArray(c.routes) || c.routes.length !== 3 || !t.alternative) return false
@@ -10348,7 +10630,8 @@ function validCommercial(t, main) {
   if (![...c.routes].every(r =>
       teamKeys(r, [...fields,'steps','row']) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
       validEconomics(r.row) && validRouteSteps(r.steps,main))) return false
-  if (new Set(c.routes.map(r => norm(r.title))).size !== 3) return false
+  if (new Set(c.routes.map(r => norm(r.title))).size !== 3 ||
+      (c.portfolio !== undefined && !validLine(c.portfolio,c.routes))) return false
   const route = c.routes[c.index]
   return c.routes.every(r => r.unit === route.unit) && t.layers?.length === route.steps.length &&
     route.steps.every(({id,action},i) => id === t.layers[i] && t.moves?.[id] === action) &&
@@ -10369,9 +10652,10 @@ function routeThreshold(c, i, results) {
   if (x.reason) return x.reason
   const n = v => v === null ? '产能内不可达' : v + unit
   const extra = i && !results[0].reason ? ' · 超过 A 需 ' + n(x.beat) : ''
-  const warning = negativeUnitMargin(row)
+  const warning = (x.negative ?? negativeUnitMargin(row))
     ? ' · 超过备量后增售会亏损' : ''
-  return '保本 ' + n(x.breakEven) + extra + warning
+  return (x.negative && x.breakEven===0 ? '零销量才保本，增加销量会亏损' : '保本 ' + n(x.breakEven)) +
+    extra + warning + (x.limit < row.capacity ? ' · 按退款比例最多保留 '+n(x.limit) : '')
 }
 function routeVerdict(c, calc) {
   const {leaders, results} = calc
@@ -10408,8 +10692,7 @@ function routeSummary(c) {
 // Observations remain scoped to the current version. A sale is not necessarily
 // one modeled unit, so do not subtract these totals from a hypothetical period.
 function lossWarning(study) {
-  return study?.batches?.some(b => b.bias === 'regular' && b.delivered > 0 && saleTotals([b]).balance <= 0)
-    ? '本版有正常价交付批次未获正结余，先复核成本与周期' : ''
+  return ledgerRisk(study) || study?.saleRestriction || ''
 }
 function commercialEvidence(t) {
   const own = linkName(t)
@@ -10422,7 +10705,8 @@ function commercialEvidence(t) {
     : rows.length ? '试销金额合计超限，分批核对。' : '暂无本版试销批次。'
   const status = salesStatus(current)
   const review = t.comparison && contribution(t)
-  return [ledger, lossWarning(current), status.blocked && status.detail, review?.title || review?.note].filter(Boolean).join('。')
+  return [...new Set([ledger, lossWarning(current), status.blocked && status.detail, review?.title || review?.note,
+    ...trialReviewLines(t,current), cohortsRisk(current,t), subscriptionRisk(current), pyramidSummary(effectiveNeeds(t,own))].filter(Boolean))].join('。')
 }
 function commercialDetails(c) {
   const {results} = compareEconomics(c.routes.map(r => r.row))
@@ -10438,13 +10722,14 @@ function commercialDetails(c) {
       !results[i].reason && routeDrivers(c,i,results),
       '风险　' + r.risk + '。验证　' + r.test,
     ].filter(Boolean).join('\n')),
+    c.portfolio ? lineReport(c) : '尚未输入老款与竞争情景，仅比较本品结余。',
     businessFormula, businessScope,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
 }
 function commercialReport(t) {
   const c = t.commercial
   return ['## 商业方案推演 · 假设，非实账', routeSummary(c), commercialDetails(c),
-    '本版复核　' + commercialEvidence(t)].join('\n\n')
+    marketContext(t,linkName(t),c), '本版复核　' + commercialEvidence(t)].filter(Boolean).join('\n\n')
 }
 function commercialReview(t) {
   if (!t.commercial) return ''
@@ -10453,6 +10738,8 @@ function commercialReview(t) {
   return `<div class="businessReview"><b>经营假设　${safe(routeSummary(c))}</b>
     <p>${safe(routeThreshold(c,c.index,results))}。先核实${safe(r.resource)}。</p>
     <p>本版复核　${safe(commercialEvidence(t))}</p>
+    ${marketStrip(t,linkName(t),c)}
+    <div class="rdActions">${rdButton('sales','查看试销与修订 →')}${rbutton('basis','核对需求金字塔','linkbtn','relations')}</div>
     <details><summary>复查三套经营假设</summary><div>${safe(commercialDetails(c))}</div></details>
     </div>`
 }
@@ -10474,11 +10761,12 @@ function businessDraft(check) {
   const routes = c ? structuredClone(c.routes) : commercialRoutes(b, choice, {stage:check.stage})
   const period = {app:'一个账期',event:'一场活动',content:'一期发行',solution:'一个试点周期'}
   const draft = { key, stage:check.stage, goal, context:{scene,pain,old}, routes,
-    period: c?.period || period[b.t] || '一个营业日' }
-  draft.baseline = JSON.stringify([draft.period,draft.context,draft.routes])
+    portfolio:structuredClone(c?.portfolio), period: c?.period || period[b.t] || '一个营业日' }
+  draft.baseline = businessKey(draft)
   // New evidence can change the test protocol without changing the modeled quantities.
   if (previous?.key === key) {
     draft.period = previous.period
+    draft.portfolio = previous.portfolio
     draft.open = previous.open
     draft.edited = previous.edited
     draft.routes = routes.map((r,i) => previous.edited?.includes(i) ? previous.routes[i] : {...r,row:previous.routes[i].row})
@@ -10516,6 +10804,8 @@ function businessPanel(check) {
   return `<section class="business" aria-label="商业方案推演">
     <div class="bizHead"><h3>商业方案推演</h3><span>${safe(c.context.scene)} · ${safe(c.goal)}</span><b>模拟假设 · 未验证</b></div>
     ${limits.length ? '<small>验证条件　' + safe(limits.join(' · ')) + '。请核对周期和单位后调整下方假设。</small>' : ''}
+    <div id="marketStrip">${marketStrip(temp,own,c)}</div>
+    <div class="rdActions">${rbutton('basis','需求金字塔','linkbtn','relations')}${rdButton('landscape','核对市场报价')}${rdButton('sales','导入试销与自动复核')}</div>
     <div class="bizCards">${c.routes.map((r,i) => `<article data-business-route="${i}">
       <div class="bizType">${routeNames[i]}<span>${r.steps.length} 项联动</span></div>
       <h4>${safe(r.title)}</h4>
@@ -10545,15 +10835,16 @@ function businessPanel(check) {
         ).join('')}
       </div><small>${businessFormula} ${businessScope} 门槛为产能内首次达到的销量，未计需求随价格变化。A 为试算基准。</small>
     </details>
+    ${linePanel(c)}
     <small>起始数字为演示假设，调整后也不计入实账。选定一路时保存三套假设和原单一版，另开版本验证，未选定的修改只在本页暂存。</small>
   </section>`
 }
 function refreshBusiness(c, check) {
   const scope = $('bizResult')
   if (!scope) return
-  const draft = JSON.stringify([c.period.trim(), c.context, c.routes])
+  const draft = businessKey(c)
   const saved = temp.commercial
-  const baseline = saved ? JSON.stringify([saved.period,saved.context,saved.routes]) : c.baseline
+  const baseline = saved ? businessKey(saved) : c.baseline
   const pending = draft !== baseline
   $('bizPending').hidden = !pending
   // A comparison is meaningful only for the exact saved design.
@@ -10561,22 +10852,35 @@ function refreshBusiness(c, check) {
     for (const el of document.querySelectorAll('.mixReview [data-mix], .mixSteps [data-mix=compare], .mixSteps [data-mix=trim]'))
       el.disabled = pending || (el.dataset.mix === 'trim' && !temp.comparison)
   }
-  const valid = c.period.trim() && c.routes.every(r => validEconomics(r.row))
+  const lineOK = !c.portfolio || validLine(c.portfolio,c.routes)
+  const valid = lineOK && c.period.trim() && c.routes.every(r => validEconomics(r.row))
   const calc = valid && compareEconomics(c.routes.map(r => r.row))
   const limit = temp.comparison && contribution(temp)
-  const caution = lossWarning(scopedSales(linkName(temp),temp)) || limit?.title || (check.stage === 'cost' || check.stage === 'repair' ? check.label : '')
-  scope.textContent = calc ? [caution, c.period.trim() + ' · ' + routeVerdict(c,calc)].filter(Boolean).join('。')
-    : '请补齐周期和高亮输入。数量填非负整数，金额和费率最多两位小数，费率不超过 100%。'
-  scope.classList.toggle('bizWarning', !calc || !!caution || !calc.leaders.length)
+  const current = scopedSales(linkName(temp),temp)
+  const revision = !pending && saved ? trialRevision(temp,current) : {}
+  const line = revision.line || (calc && productLine(c,calc))
+  const leaders = revision.leaders || line?.leaders || calc?.leaders || []
+  const caution = lossWarning(current) || revision.hold || subscriptionRisk(current) || (current?.cohorts && cohortsRisk(current,temp)) ||
+    limit?.title || (check.stage === 'cost' || check.stage === 'repair' ? check.label : '')
+  const verdict = revision.calc ? revision.text : line ? line.verdict : calc && routeVerdict(c,calc)
+  scope.textContent = calc ? [...new Set([caution, c.period.trim() + ' · ' + verdict,line?.detail].filter(Boolean))].join('。')
+    : !lineOK ? '请补齐产品线基准与三条路径老款余单。跟进销量成对填写且不得超过产能，覆盖填 0–100。' :
+      '请补齐周期和高亮输入。数量填非负整数，金额和费率最多两位小数，费率不超过 100%。'
+  scope.classList.toggle('bizWarning', !calc || !!caution || !leaders.length)
+  if (calc) $('marketStrip').innerHTML = marketStrip(temp,linkName(temp),c)
   document.querySelectorAll('.bizCards [data-business-route]').forEach((card,i) => {
     const x = calc && calc.results[i]
     const r = c.routes[i]
     card.querySelector('[data-model]').textContent = valid ? r.row.price + ' 元 / ' + r.unit + '　预计 ' + r.row.volume + r.unit : ''
-    card.querySelector('[data-drivers]').textContent = x && !x.reason ? routeDrivers(c,i,calc.results) : ''
-    const leader = x && calc.leaders.includes(i) && x.net > 0 && !caution
+    card.querySelector('[data-drivers]').textContent = x && !x.reason ?
+      (revision.calc ? '原试算 · ' : '') + routeDrivers(c,i,calc.results) +
+      (revision.calc && saved.index===i ? ' 试销实测 · '+revision.breakdown : '') : ''
+    const leader = x && leaders.includes(i) && (line || x.net > 0) && !caution
     card.classList.toggle('leading', !!leader)
-    card.querySelector('[data-net]').textContent = x && !x.reason ? saleMoney(x.net) : '—'
-    card.querySelector('[data-limit]').textContent = x ? routeThreshold(c,i,calc.results) : '输入待核对'
+    const amount = line ? line.rows[i]?.weighted : x && (revision.calc || calc).results[i].net
+    card.querySelector('.bizFigure span').textContent = line ? '产品线净增' : revision.calc && saved.index===i ? '实测结余' : '试算结余'
+    card.querySelector('[data-net]').textContent = x && !x.reason && amount != null ? saleMoney(amount) : '—'
+    card.querySelector('[data-limit]').textContent = x ? (line ? '本品 ' : '') + routeThreshold(c,i,(revision.calc||calc).results) : '输入待核对'
     const button = card.querySelector('[data-mix=route]')
     const current = saved?.index === i && !pending
     button.disabled = !!(!x || x.reason || current || c.busy)
@@ -10589,14 +10893,15 @@ function bindBusiness(check) {
   const box = document.querySelector('#explorer .business')
   if (!box) return
   const c = explorer.business
-  for (const el of box.querySelectorAll('.bizGrid input')) {
+  for (const el of box.querySelectorAll('.bizGrid input[data-field]')) {
     if (typeof c.routes[el.dataset.i].row[el.dataset.field] !== 'number') el.setAttribute('aria-invalid', 'true')
   }
   box.querySelector('.bizEdit').ontoggle = e => { c.open = e.target.open }
   box.oninput = e => {
     const field = e.target
     const {field:k,i} = field.dataset
-    if (field.id === 'bizPeriod') {
+    if (field.id === 'lineEnabled' || field.dataset.line) readLineDraft(c)
+    else if (field.id === 'bizPeriod') {
       c.period = field.value
       field.setAttribute('aria-invalid', String(!c.period.trim()))
     } else if (k === 'available') c.routes[i].row.available = field.checked
@@ -10618,6 +10923,10 @@ async function chooseBusiness(index) {
   const check = currentNeed()
   if (state.mode !== 'business' || !c || c.busy || businessBlocked(check) || c !== businessDraft(check)) return
   const commercial = {index, period:c.period.trim(), routes:structuredClone(c.routes), context:c.context}
+  if (c.portfolio) {
+    if (!validLine(c.portfolio,c.routes)) return
+    commercial.portfolio = structuredClone(c.portfolio)
+  }
   const r = commercial.routes[index]
   if (!r || !commercial.period || !commercial.routes.every(x => validEconomics(x.row))) return
   if (temp.commercial?.index === index && $('bizPending').hidden) return
@@ -10647,7 +10956,7 @@ async function chooseBusiness(index) {
   try {
     if (!await saveWorkspace({plans, linked:temp.review, priorId:priorStudy(temp)?.uid})) return
     if (temp !== editor || explorer !== state || state.mode !== 'business' || c !== state.business ||
-        c.period.trim() !== commercial.period || JSON.stringify(c.routes) !== JSON.stringify(commercial.routes)) {
+        businessKey(c) !== businessKey(commercial)) {
       toast('验证方案已另存。当前页面未切换。')
       return
     }
@@ -12421,6 +12730,12 @@ const saleAmounts = {
   spend: '获客支出合计',
   fixed: '分摊固定费用',
 }
+const saleOptional = {
+  units: '交付未退商品总量',
+  stockouts: '缺货或满额未付款',
+  mature: '已到复购观察期',
+  partial: '部分退款成功合计',
+}
 const saleOrigins = {
   newUse: '原来不买',
   switched: '跨品类替代',
@@ -12442,7 +12757,8 @@ function saleProofCounts(rows) {
 function saleReferenceIssue(rows, counts = saleProofCounts(rows)) {
   for (const b of rows) {
     const proof = saleReferenceKey(b.proof)
-    if (!proof || !saleReferenceKey(b.source)) return '请填写可辨认的客源和凭据索引。'
+    if (!proof || !saleReferenceKey(b.source) || !saleReferenceKey(b.channel))
+      return '请填写可辨认的客源、渠道和凭据索引。'
     if (counts.get(proof) > 1) return '凭据索引重复，请核对订单范围和不可见字符。'
   }
   return ''
@@ -12456,6 +12772,28 @@ function averageCents(total, count) {
 function saleMoney(cents) {
   const digits = String(Math.abs(cents)).padStart(3, '0')
   return '¥' + (cents < 0 ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2)
+}
+
+function readSaleScope(b) {
+  const extra = {}
+  if (b.oldOrders != null) {
+    if (!Number.isInteger(b.oldOrders) || b.oldOrders < 0 || b.oldOrders > 1e6)
+      throw Error('同期老款单量应为 0 至 100 万的整数。')
+    extra.oldOrders = b.oldOrders
+  }
+  if (b.scope === undefined) return extra
+  const s = b.scope
+  if (
+    !teamKeys(s, ['index', 'period', 'unit', 'customer']) ||
+    ![0, 1, 2].includes(s.index) ||
+    ![
+      ['period', 32],
+      ['unit', 8],
+      ['customer', 160],
+    ].every(([k, n]) => typeof s[k] === 'string' && s[k].trim() && s[k].length <= n)
+  )
+    throw Error('试销口径无效，请核实路径、周期、单位和顾客。')
+  return { ...extra, scope: { index: s.index, period: s.period, unit: s.unit, customer: s.customer } }
 }
 
 function readBatches(rows = []) {
@@ -12490,8 +12828,9 @@ function readBatches(rows = []) {
       throw Error('请核对样本条件。')
     const row = { id, date, sampleId, sampleName, bias, independent }
     for (const [k, label] of Object.entries(saleSources)) {
-      if (typeof item[k] !== 'string' || !item[k].trim() || item[k].length > 120)
-        throw Error('请填写' + label + '，限 120 字。')
+      const max = k === 'channel' ? 160 : 120
+      if (typeof item[k] !== 'string' || !item[k].trim() || item[k].length > max)
+        throw Error('请填写' + label + '，限 ' + max + ' 字。')
       row[k] = item[k].trim()
     }
     const proof = saleKey(row.proof)
@@ -12534,6 +12873,27 @@ function readBatches(rows = []) {
     }
     if (known > row.delivered - row.refunded)
       throw Error('购买来源合计不能超过交付未退人数，每人只选一个原有做法。')
+    const retained = row.delivered - row.refunded
+    for (const k of Object.keys(saleOptional)) {
+      const value = item[k]
+      if (value == null) continue
+      if (
+        !Number.isFinite(value) ||
+        value < 0 ||
+        value > 999999999 ||
+        (k === 'partial' ? value !== saleCents(value) / 100 : !Number.isInteger(value))
+      )
+        throw Error('请核对' + saleOptional[k] + '，金额最多两位小数，人数和商品量必须为非负整数。')
+      row[k] = value
+    }
+    if (row.stockouts > row.reach - row.paid) throw Error('因缺货未付款人数不能超过收到报价但未付款的人数。')
+    if (row.units != null && (row.units < retained || (!retained && row.units)))
+      throw Error('交付未退商品量应覆盖每笔保留订单，没有保留订单时应为零。')
+    if (row.mature != null && (row.mature > retained || row.repeat > row.mature))
+      throw Error('复购人数不能超过已到期人数，已到期人数不能超过交付未退人数。')
+    if (row.partial && saleCents(row.partial) > (saleCents(row.price) - 1) * retained)
+      throw Error('部分退款只计交付后仍有实收的订单，每单至少保留 1 分，全退订单请单列。')
+    Object.assign(row, readSaleScope(item))
     if (!saleTotals([row]).valid) throw Error('金额合计超出精确到分的范围，请拆分批次。')
     return row
   })
@@ -12546,33 +12906,87 @@ function saleTotals(rows) {
     revenue = 0,
     variable = 0,
     spend = 0,
-    fixed = 0
+    fixed = 0,
+    safeGross = true
   for (const b of rows) {
     orders += b.delivered
     retained += b.delivered - b.refunded
     buyers += b.paid
-    revenue += saleCents(b.price) * (b.delivered - b.refunded)
+    const gross = saleCents(b.price) * (b.delivered - b.refunded)
+    if (!Number.isSafeInteger(gross)) safeGross = false
+    revenue += gross - saleCents(b.partial ?? 0)
     variable += saleCents(b.variable)
     spend += saleCents(b.spend)
     fixed += saleCents(b.fixed)
   }
   const balance = revenue - variable - spend - fixed
-  const valid = [revenue, variable, spend, fixed, balance].every(Number.isSafeInteger)
+  const valid = safeGross && [revenue, variable, spend, fixed, balance].every(Number.isSafeInteger)
   return { orders, retained, buyers, revenue, variable, spend, fixed, balance, valid }
 }
 
-// Compare like with like. A second channel is unnecessary if separately recruited
-// cohorts have distinct dates, voucher references and a confirmed lack of overlap.
+// Keep exact batch identity. Identical rounded averages can hide refunds,
+// a new channel, a different price or an entirely different set of orders.
+function saleBinding(rows) {
+  return JSON.stringify(rows, (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((k) => [k, value[k]]),
+        )
+      : value,
+  )
+}
+
+// A group can support its own channel. Project exposure includes every current
+// batch, even special samples and campaigns with costs but no completed sales.
+function ledgerRisk(r, groups) {
+  const rows = r?.batches || []
+  if (!rows.length) return ''
+  if (!saleTotals(rows).valid) return '试销合计超出精确到分的范围，请分期核对。'
+  if (rows.some((b) => b.paid > b.delivered)) return '尚有付款未交付的订单，先核对履约及退款。'
+  for (const b of rows) {
+    const balance = saleTotals([b]).balance
+    if (!b.delivered && balance < 0) return '有批次零交付仍产生支出，先核对获客与备货损失。'
+    if (b.stockouts && !b.paid) return '本批缺货或满额且零成交，补足供给后再验证付款意愿。'
+    if (!b.paid && b.reach) return '有批次真实触达后没有购买，先核对拒绝原因、报价和客群。'
+    if (b.delivered && b.delivered === b.refunded) return '有交付后全部退款的批次，先核对退款与履约。'
+    if (b.delivered && balance <= 0 && b.bias === 'regular')
+      return '本版有正常价交付批次未获正结余，先复核成本与周期'
+    if (balance < 0) return '特殊样本存在亏损，先核对试销预算与项目总支出。'
+  }
+  // Changing the price doesn't create more capacity. Include promotional
+  // and refunded deliveries that shared the audited window and channel.
+  const limit = Number(r.cost?.capacity)
+  if (r.cost?.capacity !== '' && Number.isFinite(limit)) {
+    const match = (groups || salesGroups(r)).find((g) => g.aligned)
+    if (match) {
+      const { sampleId, channel } = match.rows[0]
+      const key = saleReferenceKey(channel)
+      const same = rows.filter(
+        (b) =>
+          b.sampleId === sampleId &&
+          saleReferenceKey(b.channel) === key &&
+          (match.month ? b.date.startsWith(match.month) : b.date >= match.start && b.date <= match.end),
+      )
+      const total = same.reduce((n, b) => n + b.delivered, 0)
+      if (total > limit && total > match.total.orders)
+        return '同期同渠道含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。'
+    }
+  }
+  return ''
+}
+
 function salesGroups(r) {
   const groups = new Map()
   const proofCounts = r?.proofCounts || saleProofCounts(r?.batches || [])
   for (const b of r?.batches || []) {
     if (b.bias !== 'regular') continue
-    const k = b.sampleId + '/' + b.price
+    const k = JSON.stringify([b.sampleId, saleReferenceKey(b.channel), b.price])
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(b)
   }
-  return Array.from(groups.values(), (rows) => {
+  const entries = Array.from(groups.values(), (rows) => {
     const dates = rows.map((b) => b.date).sort(),
       start = dates[0],
       end = dates.at(-1)
@@ -12605,18 +13019,40 @@ function salesGroups(r) {
       (month &&
         start.slice(0, 7) === end.slice(0, 7) &&
         start.slice(0, 7) === month[1] + '-' + month[2].padStart(2, '0'))
+    // A legacy "actual" flag only attests to the old cost fields. Require
+    // fresh confirmation when they cannot recover the exact gross and cost.
+    const legacyExact =
+      !r.actual ||
+      (cost &&
+        !rows.some((b) => b.refunded || b.partial) &&
+        saleCents(cost.revenue) * orders === revenue &&
+        saleCents(cost.variable) * orders === variable)
     const aligned =
       !!cost &&
       !!samePeriod &&
+      (r.saleBinding === undefined ? legacyExact : r.saleBinding === saleBinding(rows)) &&
       Object.entries(cost).every(([k, n]) => r.cost?.[k] !== '' && Number(r.cost?.[k]) === n)
     const repeatable =
       independent >= 2 &&
       rows.every(
-        (b) =>
-          b.independent && b.delivered > b.refunded && b.paid === b.delivered && saleTotals([b]).balance > 0,
+        (b) => b.independent && b.delivered > b.refunded && b.paid === b.delivered && saleTotals([b]).balance > 0,
       )
-    return { rows, period, independent, total, cost, aligned, repeatable }
+    return {
+      rows,
+      period,
+      start,
+      end,
+      month: month && start.slice(0, 7),
+      independent,
+      total,
+      cost,
+      aligned,
+      repeatable,
+    }
   })
+  // A hand-entered or legacy estimate may coincide with multiple groups.
+  if (entries.filter((g) => g.aligned).length > 1) for (const group of entries) group.aligned = false
+  return entries
 }
 
 // A study can be opened from the lab, a saved project or a standalone backup.
@@ -12633,12 +13069,20 @@ function currentSaleSample(t) {
 function scopedSales(r, t, type) {
   if (!r?.batches?.length) return r
   // A detached study (e.g. a research-only backup) has no sample to verify a binding against.
-  if (!t?.spec) return { ...r, batches: r.batches.filter((b) => !b.sampleId) }
-  const sample = currentSaleSample(t)
-  const batches = (r.batches || []).filter(
-    (b) => sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date,
+  const sample = t?.spec && currentSaleSample(t)
+  const batches = r.batches.filter((b) =>
+    t?.spec
+      ? sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date
+      : !b.sampleId,
   )
-  if (!batches.length) return { ...r, batches }
+  if (!batches.length)
+    return {
+      ...r,
+      batches,
+      actual: false,
+      saleRestriction: '尚无当前验收样品的有效批次。历史试销和原测算仅供参照，请按当前版本重新核账。',
+    }
+  if (!t?.spec) return { ...r, batches }
   // Keep provisional sales for costing. Only a deliverable version supports scaling.
   // Older studies may not specify the product type, but still name the sample stage.
   if (!type && typeof temp !== 'undefined' && temp === t && typeof brief !== 'undefined') type = brief?.t
@@ -12655,36 +13099,50 @@ function scopedSales(r, t, type) {
     ? ''
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
   // A proof must be unique across the original ledger, including archived samples.
-  return { ...r, batches, saleRestriction, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
+  const scope = { ...r, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
+  scope.saleRestriction = saleRestriction || (t.commercial ? assessBusinessScope(scope, t) : '')
+  return scope
 }
 
 function salesEvidence(r) {
   const rows = r.batches || []
   const paid = rows.some((b) => b.delivered > b.refunded)
   const sold = rows.some((b) => b.paid > b.delivered)
-  if (r.saleRestriction) return { paid, sold, complete: false, summary: r.saleRestriction }
   const groups = salesGroups(r)
-  const complete = groups.some((g) => g.rows[0].sampleId && g.repeatable && g.aligned)
-  const summary = !rows.length
-    ? '请按独立批次补录试销，自报多批交付只作线索。'
-    : !rows.some((b) => b.sampleId)
-      ? '未绑定样品的试销可核算收入和成本。评估扩量前，请先验收样品或对应试点，再核实对应批次。'
-      : !groups.length
-        ? '只有特殊样本，需补正常价交付。'
-        : !groups.some((g) => g.independent >= 2)
-          ? saleReferenceIssue(rows, r.proofCounts) || '同一样品、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
-          : !groups.some((g) => g.repeatable)
-            ? '请复核独立客源、未交付、全退或未获正结余的批次。'
-            : !complete
-              ? '核对试销与实账的周期、实收、订单和支出。周期填下方日期范围或对应月份，也可从试销带入测算。'
-              : '已匹配独立试销批次。还需核实付款方、产能和同期实账。'
-  return { paid, sold, complete, summary }
+  const matched = groups.find((g) => g.aligned)
+  const risk = ledgerRisk(r, groups) || r.saleRestriction || ''
+  const confirmed = !!r.actual && (!rows.length || !!matched)
+  const complete = !risk && !!matched?.rows[0].sampleId && matched.repeatable
+  const summary =
+    risk ||
+    (!rows.length
+      ? '请按独立批次补录试销，自报多批交付只作线索。'
+      : !rows.some((b) => b.sampleId)
+        ? '未绑定样品的试销可核算收入和成本。评估扩量前，请先验收样品或对应试点，再核实对应批次。'
+        : !groups.length
+          ? '只有特殊样本，需补正常价交付。'
+          : !groups.some((g) => g.independent >= 2)
+            ? saleReferenceIssue(rows, r.proofCounts) ||
+              '同一样品、同一渠道、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
+            : !groups.some((g) => g.repeatable)
+              ? '请复核独立客源、未交付、全退或未获正结余的批次。'
+              : !complete
+                ? '核对试销与实账的周期、实收、订单和支出。周期填下方日期范围或对应月份，也可从试销带入测算。'
+                : !confirmed
+                  ? '测算数值匹配，尚未确认当前批次。请核对总额后在成本测算中确认实账。'
+                  : '已匹配独立试销批次。还需核实付款方、产能和同期实账。')
+  return { paid, sold, complete, confirmed, summary, risk, matched: matched?.total }
 }
 
 function salesStatus(r, j = judge(r || { ev: [] })) {
   if (j.noncommercial) return { label: '按使用目标评估', detail: j.items[2].why, done: false, blocked: false }
   const blocked =
-    j.items.some((x) => x.tag === '有反证') || j.cost.conflict || j.cost.loss || j.cost.low || j.cost.over
+    !!j.sales.risk ||
+    j.items.some((x) => x.tag === '有反证') ||
+    j.cost.conflict ||
+    j.cost.loss ||
+    j.cost.low ||
+    j.cost.over
   const done = j.items.every((x) => x.tag === '有支持')
   return {
     label: done
@@ -12716,20 +13174,28 @@ function buyerOrigins(rows) {
 }
 function saleSummary(b) {
   const total = saleTotals([b])
-  const rate = (n, d) => (n === null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
+  const rate = (n, d) => (n == null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
   return [
-    [b.date, b.source, b.channel, saleConditions[b.bias], b.independent ? '独立招募' : '客源待核'].join(
-      ' · ',
-    ),
+    [b.date, b.source, b.channel, saleConditions[b.bias], b.independent ? '独立招募' : '客源待核'].join(' · '),
     Object.entries(saleCounts)
       .map(([k, label]) => label.replace('（选填）', '') + ' ' + (b[k] ?? '未追踪'))
       .join(' / '),
+    '报价后未付款 ' +
+      (b.reach - b.paid) +
+      ' 人，因缺货或满额未付款 ' +
+      (b.stockouts == null ? '未追踪' : b.stockouts + ' 人') +
+      '。其余原因需核实。',
     '报价后交付未退 ' +
       rate(total.retained, b.reach) +
       '　交付后全退 ' +
       rate(b.refunded, b.delivered) +
-      '　交付未退者复购 ' +
-      rate(b.repeat, total.retained),
+      (b.mature == null
+        ? '　交付未退者复购 未测（到期人数未核）'
+        : '　已到复购期 ' + b.mature + ' 人，到期复购率 ' + rate(b.repeat, b.mature)),
+    b.units != null && '交付未退商品总量 ' + b.units + (b.scope?.unit || ' 件'),
+    b.oldOrders != null && '同期老款实销 ' + b.oldOrders + ' 单',
+    b.scope && '完整一期 · ' + b.scope.period + ' · ' + b.scope.customer,
+    b.partial != null && '成功部分退款 ' + saleMoney(saleCents(b.partial)) + '（已扣除）',
     '净收入 ' +
       saleMoney(total.revenue) +
       '　变动成本 ' +
@@ -12744,20 +13210,29 @@ function saleSummary(b) {
     '凭据 ' + b.proof,
   ].filter(Boolean)
 }
+function ledgerSummary(r) {
+  if (!r?.batches?.length) return ''
+  const amount = saleTotals(r.batches)
+  return (
+    '当前样品全批次（含特殊样本） · ' +
+    r.batches.length +
+    ' 批 · ' +
+    (amount.valid
+      ? '净收入 ' + saleMoney(amount.revenue) + ' · 累计结余 ' + saleMoney(amount.balance)
+      : '合计金额超限')
+  )
+}
 function salesReport(r, t = salesPlan(r)) {
   if (!r?.batches?.length) return ''
   const current = scopedSales(r, t)
   return [
     '## 试销台账 · 本版',
     salesStatus(current).detail,
+    ledgerSummary(current),
     '首单一人一单。交付含交付后全退，复购单独追踪。金额单位为元，按用户所填凭据核对。',
     ...r.batches.map((b, i) =>
       [
-        '第 ' +
-          (i + 1) +
-          ' 批 · ' +
-          saleLabel(b) +
-          (current.batches.includes(b) ? '' : ' · 历史参照，未计入判断'),
+        '第 ' + (i + 1) + ' 批 · ' + saleLabel(b) + (current.batches.includes(b) ? '' : ' · 历史参照，未计入判断'),
         ...saleSummary(b),
       ].join('\n'),
     ),
@@ -12781,12 +13256,16 @@ function salesPanel(r) {
   const rows = r?.batches || []
   const current = scopedSales(r, temp)
   const sample = currentSaleSample(temp)
-  const status = salesStatus(current)
+  const judgement = judge(current || { ev: [] })
+  const status = salesStatus(current, judgement)
+  const confirmed = judgement.sales.confirmed
   const groups = salesGroups(current)
   return `<div class="rdHead"><div><h3>试销台账</h3><p>${safe(status.detail)}</p></div>
     ${saleButton('add', '＋ 记录试销', '', 'primary')}</div>
+    ${salesExtras(r, temp, current)}
+    ${current?.batches?.length ? '<p class="saleTotal">' + safe(ledgerSummary(current)) + '</p>' : ''}
     ${temp.spec ? '<p class="rdNote">' + (sample ? '仅采用当前验收通过的样品「' + safe(sample.name) + '」自登记日起的批次。' : '本版尚无通过验收的最新样品，已录批次仅供参照。') + '</p>' : ''}
-    <p class="rdNote">按客源分批记录本版首单。只汇总同一样品、同一价格的正常价批次，复购另记。凭据留在本机，不随模型材料发送。</p>
+    <p class="rdNote">首单按样品、渠道和正常成交价分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>
     ${
       rows.length
         ? `<div class="rdList">${rows
@@ -12805,11 +13284,11 @@ function salesPanel(r) {
       .map(
         (
           g,
-        ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · 正常价</strong>
+        ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · ${safe(g.rows[0].channel)} · 正常价</strong>
       <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} 人交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
       <p class="rdNote">${g.aligned ? '已与测算数值匹配。' : !g.cost ? '请核对交付单量与金额。' : ''}
-        ${r.actual ? '已保留实账，请在成本测算中核对。' : '带入后需核实产能、付款方及实账。'}</p></div>
-      ${g.cost && !r.actual && !g.aligned ? saleButton('cost', '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
+        ${confirmed ? '已保留实账，请在成本测算中核对。' : '带入后需核实产能、付款方及实账。'}</p></div>
+      ${g.cost && !confirmed && (!g.aligned || !r.saleBinding) ? saleButton('cost', '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
       )
       .join('')}
     <div class="rdActions"><button type="button" data-rd="cost" class="outlined">成本测算 →</button>
@@ -12823,20 +13302,14 @@ function saleForm(b) {
     list
       .map(
         ([id, name]) =>
-          '<option value="' +
-          safe(id) +
-          '"' +
-          (id === value ? ' selected' : '') +
-          '>' +
-          safe(name) +
-          '</option>',
+          '<option value="' + safe(id) + '"' + (id === value ? ' selected' : '') + '>' + safe(name) + '</option>',
       )
       .join('')
   const numbers = (labels, unit, money) =>
     Object.entries(labels)
       .map(
         ([k, label]) =>
-          `<label>${label}（${unit}）<input type="number" name="${k}" min="${k === 'reach' ? 1 : k === 'price' ? '0.01' : 0}" step="${money ? '0.01' : '1'}" max="999999999" value="${safe(b?.[k])}" ${k === 'repeat' || labels === saleOrigins ? '' : 'required'}></label>`,
+          `<label>${label}（${unit}）<input type="number" name="${k}" min="${k === 'reach' ? 1 : k === 'price' ? '0.01' : 0}" step="${money ? '0.01' : '1'}" max="999999999" value="${safe(b?.[k])}" ${k === 'repeat' || labels === saleOrigins || Object.hasOwn(saleOptional, k) ? '' : 'required'}></label>`,
       )
       .join('')
   modal(
@@ -12845,17 +13318,21 @@ function saleForm(b) {
     <div class="fields"><label>试销日期<input type="date" name="date" value="${b?.date || dayR()}" max="${dayR()}" required></label>
     <label>样品<select name="sampleId">${opts([...(b?.sampleId ? [] : [['', '未绑定样品']]), ...samples.map((s) => [s.id, s.name])], b?.sampleId ?? sample?.id ?? '')}</select></label></div>
     <div class="fields"><label>客源<input name="source" required maxlength="120" placeholder="如园区 A 栋员工" value="${safe(b?.source)}"></label>
-    <label>渠道<input name="channel" required maxlength="120" placeholder="如午间快闪店" value="${safe(b?.channel)}"></label></div>
+    <label>渠道<input name="channel" required maxlength="160" placeholder="如午间快闪店" value="${safe(b?.channel)}"></label></div>
     <label>凭据索引<input name="proof" required maxlength="120" placeholder="订单编号范围或对账单定位，勿含顾客隐私" value="${safe(b?.proof)}"></label>
     <label>样本条件<select name="bias">${opts(Object.entries(saleConditions), b?.bias || 'regular')}</select></label>
     <label class="saleCheck"><input type="checkbox" name="independent" ${b?.independent ? 'checked' : ''}>已核实这批新客与其他批次没有重复</label>
-    <p class="rdNote">一人一笔首单。交付含交付后全退，付款未交付请跟进结清。复购只填交付未退者中再次购买的人数，未追踪请留空。</p>
-    <div class="fields">${numbers(saleCounts, '人', false)}</div>
+    <p class="rdNote">一人一笔首单。交付含交付后全退，付款未交付请跟进结清。按同一窗口记录到期人数及其中正常价再次购买的原客人数，排除促销。未追踪留空。</p>
+    <div class="fields">${numbers(saleCounts, '人', false)}
+      ${numbers({ stockouts: saleOptional.stockouts + '（选填）' }, '人', false)}</div>
+    <div class="fields">${numbers({ mature: saleOptional.mature + '（选填）' }, '人', false)}
+      ${numbers({ units: saleOptional.units + '（选填）' }, '件', false)}</div>
     <details><summary>顾客原来的选择（选填）</summary>
       <p class="rdNote">只计交付未退的首单，每人按主要替代对象归入一类。没问过请留空，剩余人数列为未核实。</p>
       <div class="fields">${numbers(saleOrigins, '人', false)}</div></details>
-    <p class="rdNote">同一成交价单列。收入按交付扣全退计算。成本含退款损耗，获客、固定费用分开记，避免重复分摊。没有支出请填 0。</p>
-    <div class="fields">${numbers(saleAmounts, '元', true)}</div>
+    <p class="rdNote">同一成交价单列。按保留首单扣成功部分退款，待处理或已全退的金额不重复填。成本含退款损耗，获客、固定费用分开记，没有支出填 0。</p>
+    <div class="fields">${numbers(saleAmounts, '元', true)}${numbers({ partial: saleOptional.partial + '（选填）' }, '元', true)}</div>
+    ${saleScopeFields(b, temp)}
     <div class="rdError" role="alert"></div><div class="rdActions"><button class="primary" type="submit">保存批次</button>
       ${saleButton('close', '取消')}</div></form>`,
   )
@@ -12870,11 +13347,17 @@ function saleForm(b) {
       return
     }
     data.independent = form.elements.independent.checked
-    for (const k of [...Object.keys(saleCounts), ...Object.keys(saleAmounts), ...Object.keys(saleOrigins)])
+    for (const k of [
+      ...Object.keys(saleCounts),
+      ...Object.keys(saleAmounts),
+      ...Object.keys(saleOrigins),
+      ...Object.keys(saleOptional),
+    ])
       data[k] = data[k] === '' ? null : Number(data[k])
     const rows = linkName(temp)?.batches || []
     let batches
     try {
+      Object.assign(data, captureSaleScope(form, temp))
       batches = readBatches(b ? rows.map((x) => (x.id === b.id ? data : x)) : [...rows, data])
       const key = saleReferenceKey(data.proof)
       const issue = saleReferenceIssue(batches.filter((x) => saleReferenceKey(x.proof) === key))
@@ -12894,11 +13377,22 @@ function saleDraft(r, group) {
   return {
     cost,
     period: group.period,
-    book: '试销台账 · ' + saleLabel(group.rows[0]) + ' · ' + group.rows.length + ' 批',
+    book: (
+      '试销台账 · ' +
+      group.rows.length +
+      ' 批 · ' +
+      group.rows[0].channel +
+      ' · ' +
+      saleLabel(group.rows[0])
+    ).slice(0, 240),
+    saleBinding: saleBinding(group.rows),
     actual: false,
   }
 }
 async function saveSales(changes, message) {
+  const before = linkName(temp)
+  if (changes.batches && before?.actual && saleBinding(before.batches || []) !== saleBinding(changes.batches))
+    message += '，原数字保留，请重新核账'
   if (!(await ensureStudy(changes))) {
     const alert = $('mcontent').querySelector('.rdError')
     if (alert) alert.textContent = studyWarning
@@ -12927,8 +13421,9 @@ if (typeof document !== 'undefined')
     } else if (sale === 'confirmRemove') {
       saveSales({ batches: r.batches.filter((b) => b.id !== batch) }, '已移除该批次，原成本记录单独保留')
     } else if (sale === 'cost' || sale === 'confirmCost') {
-      const g = salesGroups(scopedSales(r, temp)).find((item) => item.rows[0].id === batch)
-      const draft = saleDraft(r, g)
+      const current = scopedSales(r, temp)
+      const g = salesGroups(current).find((item) => item.rows[0].id === batch)
+      const draft = saleDraft({ ...current, actual: salesEvidence(current).confirmed }, g)
       if (!draft) return toast('请先核对原实账和试销数据。')
       if (sale === 'confirmCost') return saveSales(draft, '已带入情景测算，请核对产能与实账')
       modal(
@@ -12937,7 +13432,7 @@ if (typeof document !== 'undefined')
       <p>${Object.entries(g.cost)
         .map(([k, n]) => reqNum[k] + ' ' + n)
         .join('　')}</p>
-      <p class="rdNote">以已交付单量分摊净收入和全部变动成本，单均四舍五入至分，可能有尾差。将替换当前情景的周期、出处及以上数值，周期变化时清空产能。保留现金和月净消耗，实账需另行核实。</p>
+      <p class="rdNote">单均四舍五入至分，结余按批次总额核算。将替换当前情景的周期、出处及以上数值，周期变化时清空产能。保留现金和月净消耗，实账需另行核实。</p>
       <div class="rdError" role="alert"></div><div class="rdActions">${saleButton('confirmCost', '确认带入', batch, 'primary')}${saleButton('close', '取消')}</div></div>`,
       )
     }
@@ -13248,6 +13743,7 @@ function landscapePanel(t, m, r) {
   })
   return `<div class="rdHead"><div><h3>品类如何变化</h3><p>${safe(status.detail)}</p></div>
     <div class="rdActions">${landButton('add', '添加观察', 'primary')}
+    <button type="button" class="outlined" data-receipt="market">导入报价 CSV</button>
     <button type="button" class="linkbtn" data-rd="market">市场资料${markets ? ' · ' + markets : ''} ↗</button></div></div>
     <div class="landTopics">${topics}</div>
     <p class="rdNote">点击主题补录。数字为可用观察条数，同一来源可能多次出现。研究材料不会写入需求判断或交易。</p>
@@ -14104,15 +14600,21 @@ function supplyQuoteForm(data, old, copy) {
     saveSupply({ ...data, quotes }, capacity ? '已保存容量报价' : '已保存供应商报价')
   }
 }
+// A per-unit production scenario only models full returns. A group with
+// partial refunds or multi-item orders cannot be recovered from order averages.
+function needsSupplyConversion(b) {
+  return b.partial > 0 || (b.units != null && b.units !== b.delivered - b.refunded)
+}
 function supplyPresets(t, r) {
   const capacity = supplyCapacity(t.supply)
   const presets = []
-  for (const group of salesGroups(scopedSales(r, t))) {
+  const current = scopedSales(r, t)
+  for (const group of salesGroups(current)) {
     const { orders, retained, spend } = group.total
-    if (!group.total.valid || !orders) continue
+    if (!group.total.valid || !orders || orders > supplyPlanFields.sales[2] || group.rows.some(needsSupplyConversion)) continue
     const price = group.rows[0].price
     presets.push({
-      label: '试销 ' + group.period + ' · ¥' + price + ' · ' + orders + ' 单',
+      label: '试销 ' + group.period + ' · ' + (group.rows[0].channel || '渠道待核') + ' · ¥' + price + ' · ' + orders + ' 单',
       values: {
         price,
         sales: orders,
@@ -14121,6 +14623,8 @@ function supplyPresets(t, r) {
       },
     })
   }
+  // Do not reintroduce an incompatible group via the rounded cost fields.
+  if (current?.batches?.some(needsSupplyConversion)) return presets
   const c = r?.cost || {}
   const values = {}
   if (Number(c.revenue) > 0) {
@@ -14147,7 +14651,9 @@ function supplyScenarioForm(data, old, preferred, copy) {
   const quote = quotes.find((q) => q.id === (preferred || old?.quote.id)) || quotes[0]
   if (!quote) return toast('请先补充当前规格的报价')
   const capacity = !!quote.capacity
-  const presets = supplyPresets(temp, linkName(temp))
+  const study = linkName(temp)
+  const presets = supplyPresets(temp, study)
+  const conversion = scopedSales(study, temp)?.batches?.some(needsSupplyConversion)
   const initial = old || { production: quote.moq, returns: 0, fee: 0, cac: 0, days: 0, collection: 0 }
   modal(
     capacity
@@ -14161,6 +14667,7 @@ function supplyScenarioForm(data, old, preferred, copy) {
     <label>情境名称<input name="name" required maxlength="100" value="${safe(old ? old.name + (copy ? ' · 复核' : '') : '')}" placeholder="${capacity ? '如首月预留 100 份' : '如首批 1000 件'}"></label>
     <label>供应商报价<select name="quoteId">${quotes.map((q) => '<option value="' + safe(q.id) + '"' + (quote.id === q.id ? ' selected' : '') + '>' + safe(q.name) + (capacity ? ' · 最低预留 ' + q.moq + ' 份' : ' · 起订 ' + q.moq + ' 件') + '</option>').join('')}</select></label></div>
     <p class="rdNote" id="supplyTerms"></p>
+    ${conversion ? '<p class="rdNote">有部分退款或一单多件的批次，未带入这些组和单均测算。请按商品明细核对实收、退货件数与逐件履约成本。</p>' : ''}
     ${presets.length ? '<div class="rdActions"><label>带入参考数据<select id="supplyPreset">' + presets.map((p, i) => '<option value="' + i + '">' + safe(p.label) + '</option>').join('') + '</select></label>' + supplyButton('preset', '填入参考值', '', 'outlined') + '</div><p class="rdNote">只替换已有参考值，不改写原记录。试销全退率按百分比向下保留四位小数，退款单数向上取整。成本净实收不重复扣退和渠道费。获客支出按已交付单量分摊，每单四舍五入至分，合计可能有尾差。</p>' : ''}
     ${supplyInputs(supplyFields(supplyPlanFields, capacity), initial)}
     <label>数据来源与假设（选填）<input maxlength="400" name="source" value="${safe(old?.source)}" placeholder="订单依据或特殊合同条款"></label>
@@ -14293,9 +14800,15 @@ function gateCarry(t) {
   const { name, owner } = t.gates
   return { name, owner, deadline: '', next: '', history: [], cards: [] }
 }
-function gatesStatus(t, r) {
+function gatesStatus(t, r, checks) {
   const { stage, decision, next } = gateSummary(t, r)
-  const done = t.gates?.history.at(-1)?.stage === 7 && decision === '继续投入'
+  const approved = t.gates?.history.at(-1)?.stage === 7 && decision === '继续投入'
+  // Signed decisions stay in history. Changed evidence can invalidate their use today.
+  if (approved) {
+    const current = (checks || gateChecks(t, {t:r?.subject}, r))[7]
+    if (!current.done) return {label:'原评审待复核', detail:current.detail, done:false, blocked:false, stale:true}
+  }
+  const done = approved
   return {
     label: done ? '已完成一轮评审' : gateStage(stage) + ' · ' + decision,
     detail:
@@ -14423,8 +14936,9 @@ function gatesText(t, m, r) {
   const g = t.gates
   if (!g) return ''
   const s = gateSummary(t, r)
-  const state = gatesStatus(t, r)
-  const check = gateChecks(t, m, r)[s.stage]
+  const checks = gateChecks(t, m, r)
+  const state = gatesStatus(t, r, checks)
+  const check = checks[s.stage]
   return [
     '## 阶段评审 · ' + s.name,
     '团队进度　' + state.label,
@@ -14446,9 +14960,9 @@ function gateButton(action, label, cls = 'outlined', index = '') {
 }
 function gatesPanel(t, m, r) {
   const s = gateSummary(t, r),
-    state = gatesStatus(t, r),
-    paused = gatePaused(s.decision)
-  const checks = gateChecks(t, m, r),
+    checks = gateChecks(t, m, r),
+    state = gatesStatus(t, r, checks),
+    paused = gatePaused(s.decision),
     current = checks[s.stage]
   const { cards = [], history = [] } = t.gates || {}
   const { risk, warning } = gateSnapshot(checks, s.stage, cards)
@@ -17296,6 +17810,14 @@ async function commitRD(patch, message) {
 }
 // A project hold or a known cash constraint limits recommended spending.
 // Neither changes what was observed about demand, acceptance or actual transactions.
+function recommendationHold(t, r) {
+  if (!r || r.kind === 'internal') return ''
+  if (r.pyramid && pyramidStale(r)) return pyramidReview
+  if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
+  const current = scopedSales(r, t)
+  return ledgerRisk(current) || current.saleRestriction ||
+    (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
+}
 function investmentLimit(t, r) {
   if (!t) return null
   if (t.gates) {
@@ -17312,6 +17834,8 @@ function investmentLimit(t, r) {
   const team = t.team && teamStatus(t, r)
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
+  const protection = recommendationHold(t, r)
+  if (protection) return [r?.pyramid && pyramidStale(r) ? 'research' : 'sales', '先复核经营依据', protection]
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
   const trial = trialLimit(t)
@@ -17346,6 +17870,8 @@ function projectJudgement(r, t) {
       technology: '回到技术与工艺，按当前规格复测所选路线。',
       team: '核对交付内容，处理团队待复核的关键任务。',
       supply: '回到资金试算，核对资源投入与付款条件。',
+      sales: '核对试销口径、产品线净增和跨期资金，补测后再决定。',
+      research: '复核本次选择条件与金字塔依据。',
     }[limit[0]],
     goOn: '重新核实项目条件后再评估投入。',
     halt: '未复核前暂缓新增投入。',
@@ -17374,7 +17900,7 @@ function gateChecks(t, m, study) {
   const demand = j.items[0]
   const proof = r?.ev?.find((e) => e.kind === 'market' && e.via?.trim() && e.text?.trim())
   const opportunity =
-    !t.landscape && proof
+    proof && !landscape.done && !t.landscape?.idea && (!t.landscape || landState(t,study).current.length === t.landscape.rows.length)
       ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
@@ -17418,8 +17944,11 @@ function gateChecks(t, m, study) {
     : business
   if (t.commercial && !j.noncommercial) {
     // The forecast explains what to check. Only the separate ledger can satisfy G4.
-    commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' + routeExperiment(t.commercial).threshold
+    const revision = trialRevision(t,r)
+    commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' +
+      (revision.text || routeExperiment(t.commercial).threshold)
   }
+  const renewal = r?.kind === 'subscription' && subscriptionRisk(r)
   const launch = j.noncommercial
     ? test(
         'research',
@@ -17431,15 +17960,15 @@ function gateChecks(t, m, study) {
       )
     : test(
         'sales',
-        sales.done && dates >= 2,
-        '已有跨日交付',
-        '待跨期验证',
-        sales.done
+        sales.done && dates >= 2 && !renewal,
+        r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
+        renewal ? '待核实同客续费' : '待跨期验证',
+        renewal || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               dates +
               ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
-          : sales.detail,
-        sales.blocked,
+          : sales.detail),
+        sales.blocked || !!renewal,
       )
   const linked = autoDemand(t, r)
   const rows = [
@@ -17498,19 +18027,20 @@ function gateChecks(t, m, study) {
   const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
-  const ready = !missing && !comparison && !trial
-  const review = missing
+  const hold = recommendationHold(t,study)
+  const ready = !missing && !comparison && !trial && !hold
+  const review = hold || (missing
     ? missing.label + ' · ' + missing.detail
-    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
+    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。')
   rows.push(
     test(
-      missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
+      hold ? (study?.pyramid && pyramidStale(study) ? 'research' : 'sales') : missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
       ready,
       '可提交扩张评审',
       '仍需复核',
       [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
         missing && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
-      missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
+      !!hold || missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
     ),
   )
   checkTasks(7)
@@ -17837,6 +18367,7 @@ function renderDevelopment(m) {
       const origins = buyerOrigins(scopedSales(r, temp)?.batches || [])
       return (
         categoryPanel(temp, m, r) +
+        (r?.batches?.length || r?.cohorts ? `<div class="rdSection"><b>复购与新增消费复核</b><p>${safe(cohortsSummary(scopedSales(r,temp),temp))}</p>${rdButton('sales','核对各期对照 →')}</div>` : '') +
         (origins
           ? `<div class="rdSection"><b>试销时顾客原来的选择</b><p>${safe(origins)}</p>
           <p class="rdNote">按当前版本各批首单汇总，包含特殊样本，可能跨批重复。用来找访谈对象，不能单独证明品类增量。</p>
@@ -17848,6 +18379,7 @@ function renderDevelopment(m) {
       ${rdButton(target, '去' + names[target] + ' →', 'primary')}</div>
       ${temp.comparison ? contributionPanel(temp) : ''}
       ${linkedDemandPanel(temp, r)}
+      ${temp.commercial ? commercialReview(temp) : ''}
       <div class="rdList">${Object.entries(checks)
         .map(
           ([key, x]) =>
@@ -17906,6 +18438,448 @@ document.addEventListener('click', (e) => {
   switchDevelopment(b.dataset.rd)
   if (fromResearch) categoryDefinitionForm(true)
 })
+
+;
+// A trial row may stand for one full operating period only when the team has
+// confirmed the target, offer, reporting period and inclusion of all costs.
+// Version and sample isolation happen in scopedSales before any calibration.
+function trialScope(c) {
+  const r = c.routes[c.index]
+  return { index: c.index, period: c.period, unit: r.unit, customer: r.customer }
+}
+function scopeCaption(t) {
+  const r = selectedRoute(t)
+  return `<b>对照 ${'ABC'[t.commercial.index]} · ${safe(r.title)}</b>
+    <p>${safe(r.channel)} · ${safe(r.customer)} · ${safe(t.commercial.period)} · 每${safe(r.unit)} ${saleMoney(saleCents(r.row.price))}</p>`
+}
+function saleScopeFields(b, t) {
+  const c = t.commercial
+  if (!c) return ''
+  const checked = b?.scope && scopeMatches(c, b)
+  return `<div class="trialScope">${scopeCaption(t)}
+    ${c.portfolio ? '<label>同期老款实际单量（未测留空）<input type="number" min="0" max="1000000" name="oldOrders" value="' + safe(b?.oldOrders) + '"></label>' : ''}
+    <label class="saleCheck"><input type="checkbox" name="fullPeriod" ${checked ? 'checked' : ''}>本批覆盖该客群的完整一期，费用含渠道和报损、无重复分摊，可按此口径复算</label>
+    <small>填实际渠道和未退总量。一单多件按整单价入账。日期取期末，同一期请先合并，无法对齐时只记账。</small></div>`
+}
+function captureSaleScope(form, t) {
+  const fields = form.elements
+  const value = fields.oldOrders?.value
+  return {
+    scope: t.commercial && fields.fullPeriod?.checked ? trialScope(t.commercial) : undefined,
+    oldOrders: value ? Number(value) : undefined,
+  }
+}
+function scopeMatches(c, b) {
+  const expected = trialScope(c)
+  return b.scope && Object.keys(expected).every((k) => b.scope[k] === expected[k])
+}
+function assessBusinessScope(current, t) {
+  if (!t.commercial) return ''
+  const c = t.commercial,
+    r = selectedRoute(t)
+  const dates = new Set()
+  for (const b of current.batches || []) {
+    if (b.bias !== 'regular') continue
+    if (saleReferenceKey(b.channel) !== saleReferenceKey(r.channel))
+      return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
+    if (!scopeMatches(c, b) || b.units == null)
+      return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
+    if (b.paid !== b.delivered || !b.units) return '未完成交付或没有保留销量，无法校准原路径。'
+    if (
+      BigInt(saleCents(b.price)) * BigInt(b.delivered - b.refunded) !==
+      BigInt(saleCents(r.row.price)) * BigInt(b.units)
+    )
+      return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
+    if (dates.has(b.date)) return '同一期有多批完整试销，请先去重并合并，不重复扣除固定成本。'
+    dates.add(b.date)
+    if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
+    if (BigInt(b.units) * BigInt(b.delivered) > BigInt(r.row.capacity) * BigInt(b.delivered - b.refunded))
+      return '计入退款订单后交付量超过原产能，先核实追加资源与成本。'
+  }
+  const ends = [...dates].sort()
+  const days = c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)
+  for (let i = 1; i < ends.length; i++) {
+    const prev = ends[i - 1],
+      next = ends[i]
+    const distance = (Date.parse(next) - Date.parse(prev)) / 86400000
+    const months =
+      (Number(next.slice(0, 4)) - Number(prev.slice(0, 4))) * 12 +
+      Number(next.slice(5, 7)) -
+      Number(prev.slice(5, 7))
+    if (
+      (/^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period) && !months) ||
+      (/^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period) && distance < 7) ||
+      (days && distance < Number(days[1]))
+    )
+      return '试销期末存在重叠，请先按同一完整周期去重。'
+  }
+  return ''
+}
+
+// A scenario is a change against the same business-as-usual period and fixed
+// opportunity set. Lost legacy orders are counted once, never per new buyer.
+const responseTypes = {
+  induced: '我方推出才引起跟进',
+  independent: '对手本来就会行动',
+  uncertain: '两种都可能，按较低净增比较',
+}
+const lineFields = {
+  remaining: '老款余单',
+  reply: '对手行动后本品销量',
+  replyOld: '对手行动后老款余单',
+  alone: '仅对手行动时我方产品线结余（元）',
+}
+const lineInputs = {
+  base: '原本品结余（元）',
+  old: '原老款单量',
+  margin: '老款单笔贡献（元）',
+  share: '跟进覆盖（%）',
+}
+function validLine(p, routes) {
+  const integer = (n) => Number.isInteger(n) && n >= 0 && n <= 1e6
+  const money = (n, max) => Number.isFinite(n) && Math.abs(n) <= max && saleCents(n) / 100 === n
+  return (
+    teamKeys(p, [...Object.keys(lineInputs), 'response', 'rows']) &&
+    typeof p.response === 'string' &&
+    Object.hasOwn(responseTypes, p.response) &&
+    integer(p.old) &&
+    money(p.base, 1e9) &&
+    money(p.margin, 1e6) &&
+    money(p.share, 100) &&
+    p.share >= 0 &&
+    Array.isArray(p.rows) &&
+    p.rows.length === 3 &&
+    [...p.rows].every(
+      (x, i) =>
+        teamKeys(x, Object.keys(lineFields)) &&
+        integer(x.remaining) &&
+        (x.alone === null || money(x.alone, 1e12)) &&
+        ((x.reply === null && x.replyOld === null) ||
+          (integer(x.reply) && integer(x.replyOld) && x.reply <= routes[i].row.capacity)),
+    )
+  )
+}
+function linePanel(c) {
+  const p = c.portfolio
+  const field = (name, value, label) =>
+    `<input inputmode="decimal" aria-label="${safe(label)}" data-line="${name}" maxlength="15" value="${safe(value ?? '')}">`
+  return `<details class="lineEdit"${p ? ' open' : ''}><summary>产品线净增与竞争跟进　<span>计入老款损益</span></summary>
+  <label class="saleCheck"><input type="checkbox" id="lineEnabled" ${p ? 'checked' : ''}>按同一市场、同一周期比较产品线增量</label>
+  <div id="lineData" ${p ? '' : 'hidden'}>
+    <p class="rdNote">原本品结余不含老款。各路径本品结余已扣本期费用，请勿再扣一次。覆盖填受对手行动影响的机会占比。尚未考虑竞争时填 0。若本期实销已含竞争影响，请勿重复扣减。</p>
+    <label>竞争情景　<select data-line="response">${Object.entries(responseTypes)
+      .map(
+        ([k, label]) =>
+          '<option value="' + k + '" ' + (k === p?.response ? 'selected' : '') + '>' + label + '</option>',
+      )
+      .join('')}</select></label>
+    <div class="lineInputs">${Object.entries(lineInputs)
+      .map(([k, v]) => `<label>${v}${field(k, p?.[k], v)}</label>`)
+      .join('')}</div>
+    <div class="bizGrid"><span></span>${['A', 'B', 'C'].map((letter) => '<b>' + letter + '</b>').join('')}
+    ${Object.entries(lineFields)
+      .map(
+        ([k, v]) =>
+          '<span>' +
+          v +
+          '</span>' +
+          c.routes.map((r, i) => field(i + '.' + k, p?.rows[i]?.[k], 'ABC'[i] + ' · ' + v)).join(''),
+      )
+      .join('')}</div>
+    <p class="rdNote">最后一行仅用于独立行动的对照，含老款贡献。对手不动和行动时采用同一单价与成本结构。净变化不能推断个人转移。未知情景留空。</p>
+  </div></details>`
+}
+function readLineDraft(c) {
+  const enabled = $('lineEnabled').checked
+  $('lineData').hidden = !enabled
+  if (!enabled) {
+    delete c.portfolio
+    return
+  }
+  const p = { rows: [{}, {}, {}] }
+  for (const input of $('lineData').querySelectorAll('[data-line]')) {
+    const [a, b] = input.dataset.line.split('.')
+    const raw = input.value.trim()
+    if (a === 'response') {
+      p.response = raw
+      continue
+    }
+    const n = !raw && b && b !== 'remaining' ? null : /^-?\d+(\.\d{1,2})?$/.test(raw) ? Number(raw) : NaN
+    if (b) p.rows[a][b] = n
+    else p[a] = n
+    input.setAttribute('aria-invalid', String(Number.isNaN(n)))
+  }
+  c.portfolio = p
+}
+function productLine(c, calc, observation) {
+  const p = c.portfolio
+  if (!p) return null
+  const responding = c.routes.map(({ row }, i) => ({
+    ...row,
+    volume: p.rows[i].reply ?? (observation?.index === i ? observation.units : row.volume),
+  }))
+  const reply = compareEconomics(responding, observation)
+  const units = saleCents(p.margin),
+    base = saleCents(p.base),
+    share = saleCents(p.share)
+  const rows = p.rows.map((x, i) => {
+    if (calc.results[i].reason) return null
+    const net = calc.results[i].net - base + (x.remaining - p.old) * units
+    const invalid = reply.results[i].reason
+    const total = x.reply === null || invalid ? null : reply.results[i].net + x.replyOld * units
+    // Both arms contain the same fixed costs. A rival's independent move
+    // changes the no-launch alternative as well as the launch outcome.
+    const induced = total === null ? null : total - base - p.old * units
+    const independent = total === null || x.alone === null ? null : total - saleCents(x.alone)
+    const after =
+      p.response === 'induced'
+        ? induced
+        : p.response === 'independent' || independent === null
+          ? independent
+          : Math.min(induced, independent)
+    const weighted =
+      after === null && share
+        ? null
+        : roundFraction(BigInt(net) * BigInt(10000 - share) + BigInt(after || 0) * BigInt(share), 10000n)
+    return { net, after, weighted, invalid, induced, independent }
+  })
+  const missing = rows.some((x) => x && x.weighted === null)
+  const best = Math.max(0, ...rows.map((x) => x?.weighted ?? 0))
+  const leaders = missing || !best ? [] : rows.flatMap((x, i) => (x?.weighted === best ? [i] : []))
+  const verdict = missing
+    ? '跟进情景不全，暂不排名'
+    : leaders.length
+      ? leaders.map((i) => 'ABC'[i]).join('、') + ' 产品线净增最高 ' + saleMoney(best)
+      : '产品线无正增量，先保留现状'
+  const notes = []
+  const flip = (a, b, label) => {
+    if (a * b < 0) notes.push(label + '约 ' + ((100 * a) / (a - b)).toFixed(1) + '%')
+  }
+  const amount = (x) => (x === null ? '未测' : saleMoney(x))
+  const detail = rows
+    .map((x, i) => {
+      const name = 'ABC'[i]
+      if (!x) return name + ' 产能或资源不足'
+      if (x.after !== null) {
+        flip(x.net, x.after, name + ' 净增归零时覆盖')
+        for (let j = 0; j < i; j++)
+          if (rows[j]?.after != null)
+            flip(rows[j].net - x.net, rows[j].after - x.after, 'ABC'[j] + ' 与 ' + name + ' 排名互换时共同覆盖')
+      }
+      return (
+        name +
+        ' 对手不动 ' +
+        saleMoney(x.net) +
+        '，' +
+        (x.invalid ? '对手行动后' + x.invalid : '诱发 ' + amount(x.induced) + '，独立 ' + amount(x.independent)) +
+        '，加权 ' +
+        (x.weighted === null ? '待核' : saleMoney(x.weighted))
+      )
+    })
+    .concat(notes)
+    .join('　')
+  return { rows, leaders, verdict, detail, missing }
+}
+
+// The forecast is derived, not a replacement for the immutable plan. Replaying
+// a correction, deletion, or a restored backup cannot leave a stale ranking.
+function trialRevision(t, current) {
+  const c = t.commercial
+  if (!c || current?.kind === 'internal') return {}
+  const i = c.index,
+    r = c.routes[i]
+  const orig = c.routes.map((x) => x.row)
+  const baseline = compareEconomics(orig)
+  const rowset = (current?.batches || []).filter((b) => b.bias === 'regular')
+  const issue = current?.saleRestriction || assessBusinessScope(current || {}, t)
+  const forecast = productLine(c, baseline)
+  const lineHold = (line) =>
+    line && (line.missing || !(line.rows[i]?.weighted > 0)) ? '产品线未证明正增量，核实老款损失与竞争跟进。' : ''
+  if (!rowset.length || issue) return { text: issue, hold: issue || lineHold(forecast), line: forecast }
+  const b = rowset.reduce((a, b) => (a.date > b.date ? a : b))
+  const totals = saleTotals([b])
+  if (!totals.valid) return { hold: '试销金额超限，暂停复核。' }
+  const observation = { index: i, units: b.units, totals }
+  const rows = orig.map((row, j) => (j === i ? { ...row, volume: b.units } : row))
+  const calc = compareEconomics(rows, observation)
+  const x = calc.results[i]
+  const adjusted = c.portfolio && b.oldOrders != null ? structuredClone(c) : c
+  if (adjusted !== c) adjusted.portfolio.rows[i].remaining = b.oldOrders
+  const line = productLine(adjusted, calc, observation)
+  const delta = x.net - baseline.results[i].net
+  const breakdown =
+    '净收入 ' +
+    saleMoney(totals.revenue) +
+    '，变动 ' +
+    saleMoney(totals.variable) +
+    '，获客 ' +
+    saleMoney(totals.spend) +
+    '，固定 ' +
+    saleMoney(totals.fixed) +
+    (i && !calc.results[0].reason ? '，相对 A 的差额 ' + saleMoney(x.net - calc.results[0].net) : '')
+  const threshold = '复算门槛（本品）　' + routeThreshold(c, i, calc.results)
+  const ranking = line || calc
+  const below = !ranking.leaders.includes(i) || ranking.leaders.length !== 1
+  const hold =
+    ledgerRisk(current) ||
+    lineHold(line) ||
+    (line && b.oldOrders == null ? '缺少同期老款实销，请核实产品线增量。' : '') ||
+    (below
+      ? '试销复算未独立领先，先复测可行对照。'
+      : b.units > 1 && totals.retained === 1
+        ? '本期仅一位付款人，先验证独立客源。'
+        : '')
+  const text = [
+    '试销修订 · ' + b.date + ' 期末，' + rowset.length + ' 个正常价周期，以最近完整一期重算',
+    totals.retained +
+      ' 单 / ' +
+      b.units +
+      r.unit +
+      '，结余 ' +
+      saleMoney(x.net) +
+      '，比原试算 ' +
+      saleMoney(delta),
+    threshold,
+    b.stockouts && '有 ' + b.stockouts + ' 人因缺货或满额未付，当前销量受供应限制，补足供给后再测',
+    buyerOrigins([b]),
+    line && (b.oldOrders == null ? '老款沿用假设' : '同期老款实销 ' + b.oldOrders + ' 单'),
+    line ? line.verdict : routeVerdict(c, calc),
+    hold,
+  ]
+    .filter(Boolean)
+    .join('。')
+  return {
+    text,
+    hold,
+    threshold,
+    calc,
+    line,
+    observation,
+    units: b.units,
+    delta,
+    breakdown,
+    leaders: ranking.leaders,
+  }
+}
+function trialReviewLines(t, current) {
+  const review = trialRevision(t, current)
+  return [
+    review.text,
+    review.breakdown,
+    review.line?.verdict,
+    review.line?.detail,
+    review.calc &&
+      '条件试算沿用本期实际收支，保持退款比例和每单件数，净收入按保留销量、含渠道与损耗的变动支出按备量和总交付较高者同比例调整，获客与固定费按期不变。其余路径未实测，先复核一次性费用与真实对照。',
+  ].filter(Boolean)
+}
+
+function businessKey(c) {
+  return JSON.stringify([c.period.trim(), c.context, c.routes, c.portfolio])
+}
+function lineReport(c) {
+  const p = c.portfolio,
+    line = productLine(c, compareEconomics(c.routes.map((x) => x.row)))
+  return [
+    '产品线情景 · ' + line.verdict,
+    Object.entries(lineInputs)
+      .map(([k, v]) => v + ' ' + p[k])
+      .join('，'),
+    ...p.rows.map(
+      (x, i) =>
+        'ABC'[i] +
+        '　' +
+        Object.entries(lineFields)
+          .map(([k, v]) => v + ' ' + (x[k] ?? '未测'))
+          .join('，'),
+    ),
+    line.detail,
+    responseTypes[p.response] + '，按跟进覆盖加权。原本品结余不含老款。',
+  ].join('\n')
+}
+function effectiveNeeds(t, own) {
+  if (own?.pyramid) return own
+  const prior = t.originStudy && priorStudy(t)
+  return prior?.pyramid &&
+    prior.rev === t.originRev &&
+    (!own || (prior.q === own.q && prior.subject === own.subject))
+    ? prior
+    : own
+}
+function priceStress(c, i, prices) {
+  if (!c.routes.every((r) => validEconomics(r.row))) return '请先核对经营假设'
+  const route = c.routes[i]
+  const year = new Date().toLocaleDateString('sv-SE').slice(0, 4)
+  const rows = prices.filter(
+    (x) =>
+      landNorm(x.channel) === landNorm(route.channel) &&
+      landNorm(x.unit) === landNorm(route.unit) &&
+      x.date.slice(0, 4) === year,
+  )
+  if (!rows.length) return '无同年同渠道同单位报价'
+  const values = rows.map((x) => saleCents(Number(x.price)))
+  const p = saleCents(route.row.price)
+  const low = Math.min(...values),
+    high = Math.max(...values)
+  const note = p > high ? '高于样本，验证溢价' : p < low ? '低于样本，复查漏项' : '落在样本范围，待测成交'
+  const at = (price) => {
+    const variant = { ...route.row, price: price / 100 }
+    if (!validEconomics(variant)) return '超出试算范围'
+    const result = compareEconomics(c.routes.map((r, j) => (j === i ? variant : r.row))).results[i]
+    return result.reason || saleMoney(result.net)
+  }
+  const stress = [...new Set([low, high])].map((v) => saleMoney(v) + ' 时 ' + at(v)).join('，')
+  return (
+    note +
+    '。按原销量试算本品结余，' +
+    stress +
+    '（' +
+    rows[0].source +
+    '，' +
+    rows[0].date +
+    '等共 ' +
+    rows.length +
+    ' 条）'
+  )
+}
+function marketContext(t, own, c) {
+  const { current, sorted } = landState(t, own)
+  const prices = current.filter((x) => x.topic === 'competitor' && x.price)
+  const notes = []
+  if (sorted.length !== current.length) notes.push('已排除来源发生变化的市场观察。')
+  if (prices.length) {
+    const bands = landPrices(prices)
+    notes.push(
+      '货架报价 · ' +
+        bands
+          .slice(0, 3)
+          .map((b) => b.title + ' ' + b.range)
+          .join('；') +
+        (bands.length > 3 ? ' 等 ' + bands.length + ' 组' : '') +
+        '。仅供对照，核实促销、地区和包装。',
+    )
+    c.routes.forEach((route, i) => notes.push('ABC'[i] + ' ' + priceStress(c, i, prices)))
+  } else if (landMarkets(own).length) notes.push('已有市场线索，尚无同口径报价。请在品类研究中核实规格与渠道。')
+  return notes.join('　')
+}
+function marketStrip(t, own, c) {
+  const need = effectiveNeeds(t, own)
+  const headline = pyramidSummary(need)
+  const market = marketContext(t, own, c)
+  return [headline && (need === own ? '需求复核' : '前版需求参考') + ' · ' + headline, market]
+    .filter(Boolean)
+    .map((x) => '<p class="marketNote">' + safe(x) + '</p>')
+    .join('')
+}
+function salesExtras(r, t, current) {
+  const c = t.commercial
+  const lines = c && current?.kind !== 'internal' ? trialReviewLines(t, current) : []
+  const latest = lines.length
+    ? `<div class="revision"><b>原假设　${safe(routeSummary(c))}</b>
+    ${lines.map((x) => '<p>' + safe(x) + '</p>').join('')}${rdButton('design', '复查三条商业路径 →')}</div>`
+    : ''
+  return `<div class="rdActions"><button type="button" class="outlined" data-receipt="sales">导入试销 CSV</button>
+    <span class="rdNote">按凭据去重，校正后自动复核</span></div>${latest}${cohortsPanel(current, t)}`
+}
 
 ;
 function flow(x) {
@@ -19170,7 +20144,7 @@ function costValue(key, raw) {
     throw Error('订单、产能和人数必须为整数。')
   return n
 }
-function economics(f = {}) {
+function economics(f = {}, ledger) {
   let invalid = false
   const number = (k) => {
     try {
@@ -19193,22 +20167,31 @@ function economics(f = {}) {
     buyers = number('buyers'),
     cash = money('cash'),
     burn = money('burn')
-  const contribution = got !== null && cost !== null ? got - cost : null
-  const breakEven = contribution > 0 && fixed !== null ? Math.ceil((fixed + (spend ?? 0)) / contribution) : null
-  let surplus =
-    qty !== null && contribution !== null && fixed !== null ? qty * contribution - fixed - (spend ?? 0) : null
-  const overflow =
-    surplus !== null && (!Number.isSafeInteger(qty * contribution) || !Number.isSafeInteger(surplus))
+  // Never reconstruct a bill from displayed unit averages. Keep the exact
+  // contribution as a fraction of cents per order for the break-even ceiling.
+  const margin = ledger ? ledger.revenue - ledger.variable
+    : got !== null && cost !== null ? got - cost : null
+  const denominator = ledger ? ledger.orders : 1
+  const contribution = ledger ? Math.sign(margin) * averageCents(Math.abs(margin), denominator) : margin
+  const breakEven = margin > 0 && fixed !== null
+    ? Number((BigInt(fixed + (spend ?? 0)) * BigInt(denominator) + BigInt(margin) - 1n) / BigInt(margin))
+    : null
+  let surplus = ledger ? ledger.balance :
+    qty !== null && margin !== null && fixed !== null ? qty * margin - fixed - (spend ?? 0) : null
+  const overflow = surplus !== null &&
+    (!Number.isSafeInteger(surplus) || (!ledger && !Number.isSafeInteger(qty * margin)))
   if (overflow) surplus = null
   const out = []
-  if (contribution != null) out.push(['每单贡献', saleMoney(contribution)])
+  if (contribution != null) out.push([ledger ? '单均贡献（约）' : '每单贡献',
+    !contribution && margin ? (margin < 0 ? '亏损不足 1 分' : '盈利不足 1 分') : saleMoney(contribution)])
   if (spend !== null && buyers > 0) out.push(['每位新客获取成本', saleMoney(averageCents(spend, buyers))])
   if (spend > 0 && buyers === 0) out.push(['获客成本', '无新增付费客户，无法计算'])
-  if (contribution <= 0 && contribution != null) out.push(['回本单量', '当前贡献不足'])
+  if (margin <= 0 && margin != null) out.push(['回本单量', '当前贡献不足'])
   if (breakEven !== null)
-    out.push([spend === null ? '固定费用回本量 · 未计获客' : '含本期获客的回本量', breakEven + ' 单'])
+    out.push([spend === null ? '固定费用回本量 · 未计获客' : '含本期获客的回本量',
+      Number.isSafeInteger(breakEven) ? breakEven + ' 单' : '超出可录入产能'])
   if (surplus != null)
-    out.push([spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', saleMoney(surplus)])
+    out.push([ledger ? '匹配批次经营结余' : spend === null ? '同期结余 · 未计获客' : '同期经营结余估算', saleMoney(surplus)])
   if (cash !== null && burn > 0)
     out.push(['现金缓冲 · 假设消耗稳定', (cash / burn).toFixed(1) + ' 个月'])
   const issue = invalid
@@ -19219,7 +20202,7 @@ function economics(f = {}) {
         ? '实交单量高于填写的产能，先统一周期和单位。'
         : ''
   if (issue) out.unshift(['口径待核对', issue])
-  const loss = contribution !== null && contribution <= 0,
+  const loss = margin !== null && margin <= 0,
     over = breakEven !== null && cap !== null && cap < breakEven,
     low = surplus !== null && surplus < 0,
     conflict = !!issue
@@ -19257,10 +20240,10 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
   adverse = ['noNeed', 'reject', 'unsustainable']
 function judge(r) {
   const all = r.ev || [],
-    cost = economics(r.cost),
+    sales = salesEvidence(r),
+    cost = economics(r.cost, sales.matched),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
-    sales = salesEvidence(r),
     prior = match('old'),
     tested = match('use'),
     delivered = !!match('paid', 'cycle').length || sales.paid,
@@ -19275,12 +20258,16 @@ function judge(r) {
     hot = match('commit'),
     moneySupported =
       cost.covered &&
-      r.actual &&
+      sales.confirmed &&
       sales.complete &&
       !!r.payer?.trim() &&
       !!r.period?.trim() &&
       !!r.book?.trim(),
     economicsRisk = cost.loss || cost.over || cost.low || cost.conflict
+  if (r.batches?.length && r.kind !== 'internal') {
+    const total = saleTotals(r.batches)
+    cost.out.unshift(['本版全批次累计结余', total.valid ? saleMoney(total.balance) : '金额超限'])
+  }
   const verdict = (i, yes, no, why) => ({
     tag: no ? '有反证' : yes ? '有支持' : '待验证',
     why,
@@ -19325,8 +20312,8 @@ function judge(r) {
     verdict(
       2,
       moneySupported,
-      neg[2].length || !!(economicsRisk && r.actual && r.period?.trim() && r.book?.trim() && !cost.conflict),
-      cost.conflict
+      neg[2].length || !!(economicsRisk && sales.confirmed && r.period?.trim() && r.book?.trim() && !cost.conflict),
+      sales.risk || (cost.conflict
         ? cost.issue
         : cost.loss
           ? '按现有输入，每单贡献不为正。先核对价格和随单成本。'
@@ -19338,7 +20325,7 @@ function judge(r) {
                 ? '已记录交付、资金或激励方面的反证。'
                 : moneySupported
                   ? '有多批正常价交付和同期正结余记录。仍要检查获客可复制性、回款与关键依赖。'
-                  : sales.summary,
+                  : sales.summary),
     ),
   ]
   if (noncommercial) {
@@ -19350,7 +20337,7 @@ function judge(r) {
     }
     if (tested.length && !neg[1].length) items[1].why = '有实际使用记录。下一步对比结果质量和总耗时。'
   }
-  if (!noncommercial && economicsRisk && (!r.actual || !r.period?.trim() || !r.book?.trim()))
+  if (!noncommercial && economicsRisk && (!sales.confirmed || !r.period?.trim() || !r.book?.trim()))
     items[2].why += ' 目前按情景测算，未作为经营反证。'
 
   const stop = items.map((x) => x.tag === '有反证'),
@@ -19361,7 +20348,14 @@ function judge(r) {
     scene = r.scene || '上次使用的现场',
     old = r.alt || '原来的处理方式',
     plan = r.title || r.q || '当前方案'
-  if (!noncommercial && (stop[2] || economicsRisk)) {
+  if (!noncommercial && r.saleRestriction) {
+    resource = '先核对试销口径'
+    why = sales.summary
+    what = '核对当前验收样品、目标顾客、成交价、渠道及完整周期。另组交易单列，重新核账。'
+    measure = '与当前方案匹配的独立客源批次、实际交付和退款。'
+    goOn = '同口径实账支持原方案，再复核投入。'
+    halt = '缺少对应批次时暂停扩大。'
+  } else if (!noncommercial && (stop[2] || economicsRisk || sales.risk)) {
     resource = '先修补成本与交付'
     why = items[2].why
     what = '挑同一周期的一批订单，逐单对齐实收、退款、交付和获客支出，向供应方确认可承受的交付上限。'
@@ -19433,8 +20427,8 @@ function judge(r) {
     halt = '若单位贡献不为正或回本靠不可达产能，停止扩量。'
   }
   const gap =
-    !noncommercial && (stop[2] || economicsRisk)
-      ? '在同一周期和实际产能内，净实收能否覆盖交付与获客成本？'
+    !noncommercial && (stop[2] || economicsRisk || sales.risk)
+      ? sales.risk || '在同一周期和实际产能内，净实收能否覆盖交付与获客成本？'
       : stop[0]
         ? '哪些人反复遇到这个问题，哪些人在相同场景里没有遇到？'
         : stop[1]
@@ -19792,6 +20786,7 @@ function relationPanel(r) {
   return `<div class="rrow">${rbutton('relation', '＋ 判断需求关系', 'primary')}
     <small>${rows.length} / ${relationLimit}</small></div>
     <p class="guideR">一次只比较两个对象。按当时的角色、场景和选择阶段记录。假设不增加实测证据。</p>
+    ${pyramidPanel(r,rows,suggestions)}
     ${suggestions
       .map((x) => {
         const source = r.ev.find((e) => e.id === x.refs[0].id)
@@ -19969,6 +20964,2225 @@ function relationForm(id, seed, suggestion) {
 }
 
 ;
+// Test screening independently of choice. Method: hiccai-demand 62250f9,
+// references/order.md. Survey counts never enter an experimental denominator.
+function readOrder(raw, items) {
+  const fields = (x, keys) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).some((k) => !keys.includes(k)))
+      throw Error('请核对层级检验的字段。')
+  }
+  const text = (value) => {
+    if (
+      typeof value !== 'string' ||
+      value.length > 400 ||
+      !value.replace(/[\s\p{Default_Ignorable_Code_Point}]/gu, '')
+    )
+      throw Error('层级检验定义、达标口径和已查绕行记录均须填写，限 400 字。')
+    return value.trim()
+  }
+  fields(raw, ['picked', 'passed', 'limits', 'trials'])
+  const order = { picked: text(raw.picked) }
+  if (raw.passed !== undefined) order.passed = text(raw.passed)
+  if (raw.limits !== undefined) {
+    fields(raw.limits, ['low', 'high', 'small', 'useful'])
+    const { low, high, small, useful } = raw.limits
+    if (
+      ![low, high, small, useful].every(Number.isFinite) ||
+      !(0 < low && low < high && high < 100 && 0 < small && small < useful && useful < 50)
+    )
+      throw Error('阈值应满足 0 < 低入围线 < 高入围线 < 100，0 < 可忽略差异 < 最小有用差异 < 50。')
+    order.limits = { low, high, small, useful }
+  }
+  if (!Array.isArray(raw.trials) || !raw.trials.length || raw.trials.length > 28)
+    throw Error('层级检验应包含 1 至 28 对对照。')
+  const keys = 'ABCDEFGH'.slice(0, items.length)
+  const seen = new Set()
+  order.trials = [...raw.trials].map((t) => {
+    fields(t, ['a', 'b', 'kind', 'bypass', 'proof', 'standard', 'groups'])
+    const { a, b, kind, bypass = 'unknown' } = t
+    if (![a, b].every((k) => typeof k === 'string' && k.length === 1 && keys.includes(k)) || a === b)
+      throw Error('A、B 须选本表中两项不同要求。')
+    const pair = [a, b].sort().join('')
+    if (seen.has(pair)) throw Error('同一对需求只录一次，系统同时计算反向差异。')
+    seen.add(pair)
+    if (!['random', 'observe'].includes(kind) || !['unknown', 'yes', 'no'].includes(bypass))
+      throw Error('请选择分组设计及绕行检查结果。')
+    const row = { a, b, kind, bypass, standard: text(t.standard) }
+    if (bypass !== 'unknown' || t.proof !== undefined) row.proof = text(t.proof)
+    if (!Array.isArray(t.groups) || t.groups.length !== 4) throw Error('请填写四个版本的原始分组结果。')
+    row.groups = [...t.groups].map((g) => {
+      fields(g, ['n', 'pass', 'pick'])
+      const { n, pass, pick } = g
+      const measured = pass !== undefined
+      if (measured !== (t.groups[0].pass !== undefined) || (measured && !order.passed))
+        throw Error('四组均须测入围并填写入围定义，或全部留空。')
+      if (
+        !Number.isInteger(n) ||
+        n < 1 ||
+        n > 1000000 ||
+        !Number.isInteger(pick) ||
+        pick < 0 ||
+        pick > n ||
+        (measured && (!Number.isInteger(pass) || pick > pass || pass > n))
+      )
+        throw Error('请按原始分组填写整数，选中 ≤ 入围 ≤ 样本量，每组 1 至 100 万。')
+      return measured ? { n, pass, pick } : { n, pick }
+    })
+    return row
+  })
+  return order
+}
+
+// Invert both Chernoff tails with a shared 5% error budget. Endpoints
+// stay on the outside of the bracket, including when x is 0 or n.
+function orderRate(x, n, arms) {
+  const p = x / n
+  if (!arms) return { p }
+  const limit = Math.log((2 * arms) / 0.05) / n
+  function bound(outside) {
+    let inside = p
+    for (let i = 0; i < 64; i++) {
+      const q = (inside + outside) / 2
+      if (q === inside || q === outside) break
+      const d = (p ? p * Math.log(p / q) : 0) + (p < 1 ? (1 - p) * Math.log((1 - p) / (1 - q)) : 0)
+      if (d > limit) outside = q
+      else inside = q
+    }
+    return outside
+  }
+  return { p, lo: bound(0), hi: bound(1) }
+}
+function orderResult(p) {
+  if (!p?.order) return { text: '', focus: '', direction: '', results: [], arms: 0, note: '' }
+  const { trials, limits, passed, picked } = p.order
+  const name = (key) => p.items[key.charCodeAt(0) - 65].name
+  const arms = trials.reduce(
+    (sum, t) => sum + (t.kind !== 'random' ? 0 : t.groups[0].pass === undefined ? 4 : 8),
+    0,
+  )
+  const gateNames = { 低高低高: 'A单项门槛', 低低高高: 'B单项门槛', 低低低高: '并列门槛', 低高高高: '任选其一' }
+  const lines = [
+    passed && '入围定义　' + passed,
+    '选中定义　' + picked,
+    limits
+      ? '预设入围低线 ' +
+        limits.low +
+        '%，高线 ' +
+        limits.high +
+        '%，可忽略差异 ±' +
+        limits.small +
+        '，最小有用差异 ' +
+        limits.useful +
+        ' 个百分点。'
+      : '未预设阈值，暂不排序。',
+    arms && '按原始分组计算。预设固定样本、组内独立随机时，' + arms + ' 个比例的保守范围同时覆盖至少 95%。',
+  ]
+  const percent = (x) => Number((100 * x).toFixed(4))
+  const range = (a) => percent(a[0]) + ' 至 ' + percent(a[1])
+  const fmt = (a, unit = '') =>
+    percent(a.p) + unit + (a.lo === undefined ? '' : ' [' + percent(a.lo) + unit + ' 至 ' + percent(a.hi) + unit + ']')
+  const results = trials.map((t) => {
+    const measured = t.groups[0].pass !== undefined
+    const k = t.kind === 'random' ? arms : 0
+    const picks = t.groups.map((g) => orderRate(g.pick, g.n, k))
+    const rates = measured ? t.groups.map((g) => orderRate(g.pass, g.n, k)) : []
+    const levels =
+      k && limits
+        ? rates.map((r) => (r.hi <= limits.low / 100 ? '低' : r.lo >= limits.high / 100 ? '高' : '未定'))
+        : []
+    const shape = gateNames[levels.join('')]
+    const gate = !k
+      ? '仅观察'
+      : !measured
+        ? '未测'
+        : !limits
+          ? '未设阈值'
+          : shape ||
+            (levels.every((v) => v === '高')
+              ? '四组均高'
+              : levels.every((v) => v === '低')
+                ? '四组均低'
+                : '未判定')
+    const diff = (x, y) => (k ? { p: x.p - y.p, lo: x.lo - y.hi, hi: x.hi - y.lo } : { p: x.p - y.p })
+    const effects = {
+      缺A加B: diff(picks[2], picks[0]),
+      有A加B: diff(picks[3], picks[1]),
+      缺B加A: diff(picks[1], picks[0]),
+      有B加A: diff(picks[3], picks[2]),
+    }
+    effects.交互差 = diff(effects.有A加B, effects.缺A加B)
+    let bounds
+    if (shape) {
+      // All four counterfactual responses are never observed on one person.
+      const events = rates.map((v, i) => (levels[i] === '高' ? v : { p: 1 - v.p, lo: 1 - v.hi, hi: 1 - v.lo }))
+      const lower = (key) => Math.max(0, events.reduce((sum, e) => sum + e[key], 0) - 3)
+      const upper = (key) => Math.min(...events.map((e) => e[key]))
+      bounds = { point: [lower('p'), upper('p')], interval: [lower('lo'), upper('hi')] }
+    }
+    let direction = ''
+    let reason = {
+      仅观察: '观察组只描述差异，需查价格、可得性和客群差异。',
+      未测: '缺独立入围记录，不能由选中倒推。',
+      未设阈值: '在新样本采集前预设阈值，再检验。',
+      四组均高: '两项均未达标仍可入围，按选中增量比较。',
+      四组均低: '两项达标仍很少入围，先查其他限制。',
+      未判定: '入围模式未确定，先检查分组、范围和反例。',
+    }[gate]
+    if (!reason) {
+      if (t.bypass === 'yes') reason = '发现绕行路径，先按路径拆分复测。'
+      else if (t.bypass === 'unknown') reason = '未查绕行，请核实缺一项仍入围的例外。'
+      else if (gate === '并列门槛') reason = '两项均达标才达到高入围线，先共同满足。'
+      else if (gate === '任选其一') reason = '两项单独都能过线，核查客群和替代关系。'
+      else {
+        const [u, v] = gate[0] === 'A' ? 'AB' : 'BA'
+        const before = effects['缺' + u + '加' + v]
+        if (before.lo < -limits.small / 100 || before.hi > limits.small / 100)
+          reason = '缺' + u + '时加' + v + '的差异超出可忽略范围或仍不确定。'
+        else if (effects['缺' + v + '加' + u].lo < limits.useful / 100)
+          reason = '缺' + v + '时加' + u + '的增益下界未达有用线。'
+        else if (effects['有' + u + '加' + v].lo < limits.useful / 100)
+          reason = u + '达标后加' + v + '的增益下界未达有用线。'
+        else {
+          direction = u === 'A' ? t.a + t.b : t.b + t.a
+          reason =
+            '先守住「' + name(direction[0]) + '」，再测「' + name(direction[1]) + '」的新增收益能否覆盖成本。'
+        }
+      }
+    }
+    lines.push(
+      'A = ' + name(t.a) + '，B = ' + name(t.b) + ' · ' + (k ? '随机' : '观察') + ' · ' + t.standard,
+      '绕行检查　' + { yes: '发现', no: '未发现', unknown: '未查' }[t.bypass] + (t.proof ? ' · ' + t.proof : ''),
+    )
+    t.groups.forEach((g, i) =>
+      lines.push(
+        ['均未达标', '仅 A 达标', '仅 B 达标', '均达标'][i] +
+          '　原始 ' +
+          g.n +
+          (measured
+            ? '，入围 ' + g.pass + '，入围率 ' + fmt(rates[i], '%') + (levels[i] ? ' ' + levels[i] : '')
+            : '，入围未测') +
+          '，选中 ' +
+          g.pick +
+          '，选中率 ' +
+          fmt(picks[i], '%'),
+      ),
+    )
+    lines.push(
+      '选中差异（百分点）　' +
+        Object.entries(effects)
+          .map(([label, v]) => label + ' ' + fmt(v))
+          .join('，'),
+    )
+    if (bounds)
+      lines.push(
+        '符合入围模式的群体占比界限（%）　样本 ' +
+          range(bounds.point) +
+          '，含抽样误差 ' +
+          range(bounds.interval) +
+          '。无法据此识别个人顺序。',
+      )
+    lines.push('入围形态　' + gate + '。' + reason)
+    return { gate, direction, reason, bounds, effects, rates, picks }
+  })
+  const edges = results.map((r) => r.direction).filter(Boolean)
+  const direction = trials.length === 1 ? results[0].direction : ''
+  let note = '限当前任务、阶段与达标口径。'
+  if (!edges.length) note = '尚未确定单向关系，按各对的入围形态和判断处理。'
+  else if (trials.length > 1) {
+    const nodes = new Set(edges.join(''))
+    while (nodes.size) {
+      const starts = [...nodes].filter((n) => !edges.some((e) => e[1] === n && nodes.has(e[0])))
+      if (!starts.length) break
+      starts.forEach((n) => nodes.delete(n))
+    }
+    note = nodes.size ? '方向存在循环，暂停合图，核对阶段与人群。' : '多对仅作局部判断，不能自动串成多层。'
+  }
+  const focus = trials.length === 1 ? '入围形态 · ' + results[0].gate + '。' + results[0].reason : note
+  return { arms, results, direction, note, focus, text: lines.filter(Boolean).concat(note).join('\n') }
+}
+
+;
+// One cohort, one decision per person. Group keys are positions in items, never feature ids.
+// A ranking here chooses the next test. Only the transaction ledger can support expansion.
+const pyramidKeys = 'ABCDEFGH'
+const pyramidCosts = {
+  reach: '同周期可触达对象数',
+  base: '原单贡献',
+  next: '新单贡献',
+  per: '每次触达费用',
+  fixed: '新增固定投入',
+}
+const pyramidDecision = {
+  keep: '守住',
+  verify: '验证',
+  defer: '暂缓',
+  owner: '负责人或团队',
+  rule: '何时停止或提交扩大评审',
+}
+const pyramidArms = { low: '降级', base: '现状', high: '升级' }
+const pyramidConditions = ['user', 'scene', 'payer', 'price', 'kind']
+function pyramidContext(r) {
+  return Object.fromEntries(pyramidConditions.map((k) => [k, (r[k] || '').trim()]))
+}
+function readPyramid(raw) {
+  const fields = (x, allowed) => {
+    if (!x || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).some((k) => !allowed.includes(k)))
+      throw Error('请核对需求金字塔的记录格式。')
+  }
+  const count = (v, min = 0, max = 1000000) => {
+    if (!Number.isInteger(v) || v < min || v > max) throw Error('请填写 ' + min + ' 到 ' + max + ' 之间的整数。')
+    return v
+  }
+  fields(raw, [
+    'scope',
+    'step',
+    'source',
+    'n',
+    'items',
+    'refs',
+    'groups',
+    'levels',
+    'context',
+    'unit',
+    'order',
+    'decision',
+  ])
+  const { step, items, refs, levels, groups } = raw
+  const n = raw.n === null ? null : count(raw.n, 1)
+  if (!n && (!raw.order || groups !== undefined)) throw Error('仅测层级时须填写入围与选中对照，覆盖记录请留空。')
+  if (raw.order !== undefined && raw.levels?.length) throw Error('自动检验与手填层级不能混用。')
+  if (
+    typeof step !== 'string' ||
+    !Object.hasOwn(decisionSteps, step) ||
+    !Array.isArray(items) ||
+    items.length < 2 ||
+    items.length > pyramidKeys.length ||
+    !Array.isArray(levels) ||
+    !Array.isArray(refs) ||
+    refs.length > 12
+  )
+    throw Error('每份记录填 2 至 8 项要求、一个阶段，最多引用 12 条材料。')
+  const allowed = pyramidKeys.slice(0, items.length)
+  function keySet(keys, empty = false) {
+    if (
+      typeof keys !== 'string' ||
+      (!empty && !keys) ||
+      keys.length > items.length ||
+      new Set(keys).size !== keys.length ||
+      [...keys].some((k) => !allowed.includes(k))
+    )
+      throw Error('请只用本表已有的字母，每个组合内不要重复。')
+    return [...keys].sort().join('')
+  }
+  fields(raw.context, pyramidConditions)
+  const context = Object.fromEntries(pyramidConditions.map((k) => [k, decisionText(raw.context[k], 1800, true)]))
+  const p = { scope: decisionText(raw.scope, 240), step, source: decisionText(raw.source, 240), n, context }
+  p.unit = raw.unit === undefined ? '人' : decisionText(raw.unit, 12)
+  if (!/^[\p{L}]+$/u.test(p.unit)) throw Error('计数单位请填人、户、家等单一单位。')
+  if (raw.decision !== undefined) {
+    const keys = Object.keys(pyramidDecision)
+    fields(raw.decision, keys)
+    p.decision = Object.fromEntries(keys.map((k) => [k, decisionText(raw.decision[k], 300)]))
+  }
+  const seen = new Set()
+  p.refs = refs.map((ref) => {
+    fields(ref, ['id', 'edit'])
+    const { id, edit } = ref
+    if (
+      typeof id !== 'string' ||
+      !/^E[1-9]\d{0,6}$/.test(id) ||
+      seen.has(id) ||
+      !Number.isSafeInteger(edit) ||
+      edit < 0
+    )
+      throw Error('请核对引用的证据编号和版本。')
+    seen.add(id)
+    return { id, edit }
+  })
+  if (groups !== undefined) {
+    if (!Array.isArray(groups) || groups.length > 2 ** items.length) throw Error('组合明细不合法。')
+    const unique = new Set()
+    let sum = 0
+    p.groups = groups.map((g) => {
+      fields(g, ['keys', 'n'])
+      const keys = keySet(g.keys, true)
+      if (unique.has(keys)) throw Error('相同组合请先合并，每个对象只计一次。')
+      unique.add(keys)
+      sum += count(g.n, 1, n)
+      return { keys, n: g.n }
+    })
+    if (sum !== n) throw Error('组合合计须等于样本量，包含未要求任何一项的对象。')
+  }
+  function trial(x) {
+    fields(x, ['kind', 'guard', 'low', 'base', 'high', 'cost'])
+    if (
+      !['random', 'observe'].includes(x.kind) ||
+      !['pass', 'fail', 'pending'].includes(x.guard) ||
+      x.base === undefined ||
+      (x.high === undefined && x.low === undefined)
+    )
+      throw Error('请填写现状和至少一个对照组，并说明分组及约束。')
+    const t = { kind: x.kind, guard: x.guard }
+    for (const k of Object.keys(pyramidArms)) {
+      if (x[k] === undefined) continue
+      if (typeof x[k] !== 'string' || !/^(0|[1-9]\d{0,6})\/[1-9]\d{0,6}$/.test(x[k]))
+        throw Error('对照组按付款数/分组数填写，如 18/100。')
+      const [a, b] = x[k].split('/').map(Number)
+      count(a, 0, count(b, 1))
+      t[k] = x[k]
+    }
+    if (x.cost !== undefined) {
+      fields(x.cost, Object.keys(pyramidCosts))
+      const c = { reach: count(x.cost.reach, 1) }
+      for (const k of ['base', 'next', 'per', 'fixed']) {
+        const v = x.cost[k]
+        if (
+          !Number.isFinite(v) ||
+          Math.abs(v) > (k === 'fixed' ? 1e8 : 1e6) ||
+          (['per', 'fixed'].includes(k) && v < 0) ||
+          Math.round(v * 100) / 100 !== v
+        )
+          throw Error('经营试算各项需填全，金额精确到分，费用不能为负。')
+        c[k] = v
+      }
+      t.cost = c
+    }
+    return t
+  }
+  const names = new Set()
+  p.items = items.map((x, i) => {
+    fields(x, ['name', 'count', 'gap', 'action', 'test'])
+    const item = { name: decisionText(x.name, 80) }
+    const name = saleReferenceKey(item.name)
+    if (!name || names.has(name)) throw Error('每项只写一个不同的需要，合并同义项。')
+    names.add(name)
+    if (p.groups && x.count !== undefined) throw Error('有组合明细时不能再录单项总数。')
+    if (!n && [x.count, x.gap, x.action].some((value) => value !== undefined))
+      throw Error('仅测层级时不能使用单项人数或缺口。')
+    if (n && !p.groups) item.count = count(x.count, 0, n)
+    const total = item.count ?? p.groups?.reduce((s, g) => s + (g.keys.includes(allowed[i]) ? g.n : 0), 0)
+    if (x.gap !== undefined) item.gap = count(x.gap, 0, total)
+    if (x.action !== undefined) {
+      if (item.gap === undefined) throw Error('先填写未满足人数，再填写付出代价的人数。')
+      item.action = count(x.action, 0, item.gap)
+    }
+    if (x.test !== undefined) item.test = trial(x.test)
+    return item
+  })
+  if (levels.length === 1 || levels.length > items.length) throw Error('只有一层时请留空，先并列验证。')
+  let path = ''
+  p.levels = levels.map((x) => {
+    fields(x, ['keys', 'why'])
+    const keys = keySet(x.keys)
+    path = keySet(path + keys)
+    return { keys, why: decisionText(x.why, 200) }
+  })
+  if (raw.order !== undefined) p.order = readOrder(raw.order, p.items)
+  return p
+}
+
+// As in hiccai-demand 176faac, invert binomial Chernoff bounds for each tail.
+// Simultaneous coverage >=95% over the pre-specified randomized arms only.
+function pyramidTrial(t, arms) {
+  const result = {}
+  const group = (value) => {
+    const [x, n] = value.split('/').map(Number)
+    return orderRate(x, n, t.kind === 'random' ? arms : 0)
+  }
+  const base = group(t.base)
+  if (t.low) {
+    const low = group(t.low)
+    result.loss = base.p - low.p
+    if (t.kind === 'random') result.protect = base.lo > low.hi
+  }
+  const high = t.high && group(t.high)
+  if (high) result.gain = high.p - base.p
+  const c = t.cost
+  if (c) {
+    if (c.next > 0) {
+      // A displayed break-even target must not round below the actual threshold.
+      const cents = (v) => BigInt(Math.round(v * 100))
+      const [x, n] = t.base.split('/').map(BigInt)
+      const reach = BigInt(c.reach)
+      const need = (x * cents(c.base) + n * cents(c.per)) * reach + n * cents(c.fixed)
+      const capacity = n * reach * cents(c.next)
+      result.threshold =
+        need > capacity
+          ? '全转化仍无法回本'
+          : '保本转化率 ' +
+            (need <= 0n ? '0.00' : (Number((10000n * need + capacity - 1n) / capacity) / 100).toFixed(2)) +
+            '%'
+    }
+    const net = (a, b) => c.reach * (a * c.next - b * c.base - c.per) - c.fixed
+    if (high) {
+      result.net = net(high.p, base.p)
+      if (t.kind === 'random') {
+        result.floor = net(c.next >= 0 ? high.lo : high.hi, c.base >= 0 ? base.hi : base.lo)
+        result.ceiling = net(c.next >= 0 ? high.hi : high.lo, c.base >= 0 ? base.lo : base.hi)
+      }
+    }
+  }
+  // An estimated lower bound rounding to zero cents cannot fund another test.
+  result.candidate = t.guard === 'pass' && c?.next > 0 && result.floor >= 0.005
+  result.advice =
+    t.guard === 'fail'
+      ? '先解决履约约束'
+      : !high
+        ? '待测升级'
+        : t.kind === 'observe'
+          ? '观察差异，补随机对照'
+          : !c
+            ? '待补经营口径'
+            : t.guard !== 'pass'
+              ? '先核实约束'
+              : c.next <= 0
+                ? '新单贡献非正，先查成本'
+                : result.ceiling <= 0
+                  ? '暂缓升级'
+                  : result.candidate
+                    ? '进入小试候选'
+                    : '复测，尚无稳定正增量'
+  return result
+}
+
+function pyramidStats(p) {
+  const { groups, n, items, unit } = p
+  const keys = pyramidKeys.slice(0, items.length)
+  const order = p.order && orderResult(p)
+  // Bounds use only known marginals. Never multiply them as independent probabilities.
+  function overlap(set, any = false) {
+    if (!n) return null
+    if (groups) {
+      const total = groups.reduce(
+        (sum, g) => sum + ([...set][any ? 'some' : 'every']((k) => g.keys.includes(k)) ? g.n : 0),
+        0,
+      )
+      return [total, total]
+    }
+    const counts = [...set].map((k) => items[keys.indexOf(k)].count)
+    const sum = counts.reduce((x, y) => x + y, 0)
+    return any
+      ? [Math.max(...counts), Math.min(n, sum)]
+      : [Math.max(0, sum - (set.length - 1) * n), Math.min(...counts)]
+  }
+  const arms = items.reduce(
+    (v, x) => v + (x.test?.kind === 'random' ? 1 + Number(!!x.test.low) + Number(!!x.test.high) : 0),
+    0,
+  )
+  const rows = items.map((x, i) => ({
+    ...x,
+    key: keys[i],
+    total: overlap(keys[i])?.[0],
+    trial: x.test && pyramidTrial(x.test, arms),
+  }))
+  let path = ''
+  const tiers = order
+    ? [...order.direction].map((key) => ({ keys: key, why: '本次独立入围及选中对照支持' }))
+    : p.levels
+  const levels = tiers.map((level) => {
+    path += level.keys
+    return { ...level, own: overlap(level.keys), joint: overlap(path) }
+  })
+  const pairs = !n
+    ? []
+    : rows.flatMap((row, i) =>
+        rows.slice(i + 1).map((other) => {
+          const k = row.key + other.key
+          const joint = overlap(k),
+            either = overlap(k, true)
+          const rest = (total, [lo, hi]) => pyramidSpan([total - hi, total - lo])
+          return (
+            k +
+            '　共同 ' +
+            pyramidSpan(joint) +
+            ' ' +
+            unit +
+            '，任一 ' +
+            pyramidSpan(either) +
+            ' ' +
+            unit +
+            '。仅 ' +
+            row.key +
+            ' ' +
+            rest(row.total, joint) +
+            ' ' +
+            unit +
+            '，仅 ' +
+            other.key +
+            ' ' +
+            rest(other.total, joint) +
+            ' ' +
+            unit +
+            '，均未要求 ' +
+            rest(n, either) +
+            ' ' +
+            unit +
+            '。'
+          )
+        }),
+      )
+  const candidates = rows.filter((x) => x.trial?.candidate).sort((x, y) => y.trial.floor - x.trial.floor)
+  const lead = candidates[0]
+  for (const row of candidates)
+    if (row.trial.ceiling < lead.trial.floor) {
+      row.trial.candidate = false
+      row.trial.advice = '暂缓，其他候选下界更高'
+    }
+  const protect = rows.filter((x) => x.trial?.protect).map((x) => x.name)
+  const blocked = rows.find((x) => x.test?.guard === 'fail')
+  const action = rows.filter((x) => x.action > 0).sort((a, b) => b.action - a.action)[0]
+  const gap = rows.find((x) => x.gap > 0 && x.action === undefined)
+  const joint = overlap(keys),
+    either = overlap(keys, true)
+  const next = lead
+    ? '优先复测「' + lead.name + '」升级能否保持正增量，核对老品损失与交付。'
+    : blocked
+      ? '先解决「' + blocked.name + '」的履约限制，再评估升级。'
+      : order
+        ? ''
+        : !either[1]
+          ? '未观察到所列要求，先核实客群、任务与提问方式。'
+          : !joint[1]
+            ? '未见整组共同要求，按实际组合拆分客群，再测各自选择。'
+            : action
+              ? '复核「' + action.name + '」缺口引发的行动，比较保留、降级和升级。'
+              : gap
+                ? '追查「' + gap.name + '」未满足时有多少人实际换选或付出代价。'
+                : '分别撤去「' + rows[0].name + '」和「' + rows[1].name + '」，记录放弃、改选和绕行。'
+  const focus = [
+    order?.focus,
+    protect.length ? '守住「' + protect.join('、') + '」现有水平。' : '',
+    next,
+    p.decision && '团队验证计划　' + p.decision.verify,
+  ]
+    .filter(Boolean)
+    .join(' ')
+  return { rows, pairs, levels, arms, joint, either, order, focus }
+}
+
+const pyramidSpan = ([lo, hi]) => (lo === hi ? String(lo) : lo + '–' + hi)
+const pyramidShare = (a, n) => (n ? ((100 * a) / n).toFixed(1) + '%' : '无分母')
+function pyramidStale(r) {
+  const current = pyramidContext(r)
+  if (pyramidConditions.some((k) => r.pyramid.context[k] !== current[k])) return true
+  return r.pyramid.refs.some((ref) => {
+    const e = r.ev?.find((record) => record.id === ref.id)
+    return !e || (e.edit || 0) !== ref.edit || (e.event && e.event.step !== r.pyramid.step)
+  })
+}
+const pyramidReview = '需求金字塔的引用或选择条件已变，先复核来源与计数，暂停采用原优先级。'
+function pyramidFocus(r) {
+  if (!r?.pyramid) return ''
+  return pyramidStale(r) ? pyramidReview : pyramidStats(r.pyramid).focus
+}
+function pyramidHeadline(p, s) {
+  const count = (n) => n + ' ' + p.unit
+  const coverage = p.n
+    ? count(p.n) +
+      '中，' +
+      p.items.length +
+      ' 项都要求 ' +
+      count(pyramidSpan(s.joint)) +
+      '，至少一项 ' +
+      count(pyramidSpan(s.either)) +
+      '。' +
+      (p.groups ? '' : '仅知单项人数。')
+    : '只测层级，市场覆盖未测。'
+  return p.scope + ' · ' + decisionSteps[p.step] + ' · ' + coverage + s.focus
+}
+function pyramidSummary(r) {
+  if (!r?.pyramid) return ''
+  return pyramidStale(r) ? pyramidReview : pyramidHeadline(r.pyramid, pyramidStats(r.pyramid))
+}
+function pyramidEvidence(x, unit) {
+  const t = x.trial
+  const notes = []
+  if (x.gap !== undefined) {
+    notes.push('未满足 ' + x.gap + ' ' + unit + '（' + pyramidShare(x.gap, x.total) + '）')
+    notes.push(
+      x.action === undefined
+        ? '行动未追踪'
+        : '付出代价 ' + x.action + ' ' + unit + '（占缺口 ' + pyramidShare(x.action, x.gap) + '）',
+    )
+  } else notes.push('缺口未测')
+  if (t) {
+    const points = (n) => (100 * n).toFixed(2) + ' 个百分点'
+    notes.push(x.test.kind === 'random' ? '随机分组' : '仅观察')
+    if (t.loss !== undefined) notes.push('降级损失 ' + points(t.loss))
+    if (t.gain !== undefined) notes.push('升级增益 ' + points(t.gain))
+    if (t.threshold) notes.push(t.threshold)
+    if (t.net !== undefined) notes.push('试算净增 ¥' + t.net.toFixed(2))
+    if (t.floor !== undefined) notes.push('范围 ¥' + t.floor.toFixed(2) + ' 至 ¥' + t.ceiling.toFixed(2))
+    notes.push(t.advice)
+  }
+  return notes.join(' · ')
+}
+const pyramidCaution =
+  '同一对象同次提出要求，仍需验证缺一是否出局。手填层序仅为假设，累计覆盖递减不能证明先后、互补或销量。'
+const pyramidTrialNote =
+  '同一客群、同一周期，按独立对象随机分配时保守范围同时覆盖目标 95%，未计费用及触达量误差。区间重叠时不判胜负，单项收益不可累加。'
+function pyramidDecisionLines(p, s) {
+  const gate = s.order?.direction[0]
+  const protect = s.rows.filter((x) => x.key === gate || x.trial?.protect).map((x) => x.name)
+  const decision = p.decision || {
+    keep: protect.length ? protect.join('、') + '的达标水平。' : '保留现有可行对照，暂不指定单向底线。',
+    verify: s.focus,
+    defer: '未核实替代、成本与交付前，暂缓全面推广。',
+    owner: '待指定',
+    rule: '若反例成立或产品线无正增量，停止追加。独立复测获正增量并核实产能、垫资后再评审。',
+  }
+  return [
+    '产品决策书 · ' + (p.decision ? '团队记录，随证据复核' : '自动草案，待团队确认'),
+    ...Object.entries(pyramidDecision).map(([k, label]) => label + '　' + decision[k]),
+  ]
+}
+function pyramidLevelText(p, l) {
+  return p.n
+    ? '本层 ' + pyramidSpan(l.own) + ' ' + p.unit + '，累计 ' + pyramidSpan(l.joint) + ' ' + p.unit
+    : '覆盖未测'
+}
+function pyramidReport(r) {
+  const p = r?.pyramid
+  if (!p) return ''
+  const info = [
+    [r.q || r.title, '需求金字塔'].filter(Boolean).join(' · '),
+    '出处　' + p.source + ' ' + p.refs.map((x) => x.id).join('、'),
+  ]
+  if (pyramidStale(r)) return [...info, pyramidReview].join('\n')
+  const s = pyramidStats(p)
+  return [
+    ...info,
+    pyramidHeadline(p, s),
+    '计数单位　' + p.unit,
+    ...s.levels.map((l) => l.keys + '　' + pyramidLevelText(p, l) + '。' + l.why),
+    s.order?.text,
+    '需求评估表',
+    ...s.rows.flatMap((x) => [
+      x.key +
+        ' · ' +
+        x.name +
+        '　' +
+        (p.n ? x.total + '/' + p.n + ' ' + p.unit : '覆盖未测') +
+        '　' +
+        pyramidEvidence(x, p.unit),
+      x.test &&
+        Object.entries(pyramidArms)
+          .filter(([k]) => x.test[k])
+          .map(([k, v]) => v + ' ' + x.test[k])
+          .join(' · '),
+      x.test?.cost &&
+        Object.entries(pyramidCosts)
+          .map(([k, v]) => v + ' ' + x.test.cost[k])
+          .join(' · '),
+    ]),
+    ...(p.groups
+      ? ['同次要求　' + p.groups.map((g) => (g.keys || '无') + ' ' + g.n + ' ' + p.unit).join(' · ')]
+      : []),
+    ...s.pairs,
+    pyramidCaution,
+    s.arms && pyramidTrialNote,
+    ...pyramidDecisionLines(p, s),
+  ]
+    .filter(Boolean)
+    .join('\n')
+}
+function pyramidPanel(r, states, suggestions) {
+  const p = r.pyramid
+  const stale = p && pyramidStale(r)
+  const title = `<div class="rtop"><b>需求金字塔</b>
+    <button type="button" class="outlined" data-pyramid="edit">${stale ? '复核来源' : p ? '编辑样本' : '录入同次选择'}</button></div>`
+  if (!p) {
+    const hint = states.find((s) => !s.caution && s.x.level === 'goal')?.x || suggestions[0]
+    return `<section class="relationHelp pyrPanel">${title}
+      <p>${hint ? safe(relationLevels[hint.level] + '线索　' + hint.a + '、' + hint.b + '。') : ''}记录同一人做同一次选择时要求的结果，分开设计手段与顾客需要。覆盖人数未测。</p></section>`
+  }
+  if (stale) return `<section class="relationHelp pyrPanel">${title}<p>${pyramidReview}</p></section>`
+  const s = pyramidStats(p)
+  const bar = ([lo, hi]) =>
+    `<div class="pyrBar"><i style="width:${(100 * hi) / p.n}%"></i><b style="width:${(100 * lo) / p.n}%"></b></div>`
+  return `<section class="pyrPanel">${title}
+    <small>出处　${safe(p.source)} ${rCite(p.refs, 12)}</small>
+    <p>${safe(pyramidHeadline(p, s))}</p>
+    ${
+      s.levels.length
+        ? `<b>由底层向上看 · ${s.order ? '入围与选择对照' : '团队假设'}</b>
+      ${[...s.levels]
+        .reverse()
+        .map(
+          (l) => `<div class="pyrRow pyrLevel">
+        ${safe([...l.keys].map((k) => p.items[pyramidKeys.indexOf(k)].name).join(' ＋ '))}
+        · ${safe(pyramidLevelText(p, l))}${p.n ? bar(l.joint) : ''}
+        <small>${safe(l.why)}</small></div>`,
+        )
+        .join('')}`
+        : '<b>未形成统一层序，先并列核实</b>'
+    }
+    ${s.order ? `<details><summary>层级检验 · 计数单位为${safe(p.unit)}</summary><p class="pyrTest">${safe(s.order.text)}</p></details>` : ''}
+    <h4>需求评估表</h4>
+    ${
+      !p.n || p.groups
+        ? ''
+        : `<div class="pyrRow">整组共同要求 · ${pyramidSpan(s.joint)} ${safe(p.unit)}${bar(s.joint)}
+      <small>深色为最低值，浅色为可能增加的部分。需同一对象的记录才能缩小区间。</small></div>`
+    }
+    ${s.rows
+      .map(
+        (
+          x,
+        ) => `<div class="pyrRow">${x.key}　${safe(x.name)} · ${p.n ? x.total + '/' + p.n + ' ' + safe(p.unit) + '（' + pyramidShare(x.total, p.n) + '）' + bar([x.total, x.total]) : '覆盖未测 · '}
+      <small>${safe(pyramidEvidence(x, p.unit))}</small></div>`,
+      )
+      .join('')}
+    ${
+      p.n
+        ? `<details><summary>逐对查看共同要求与任一要求</summary>
+      ${s.pairs.map((pair) => `<p>${safe(pair)}</p>`).join('')}</details>`
+        : ''
+    }
+    <div class="pyrRow">${pyramidDecisionLines(p, s)
+      .map((line, i) => (i ? '<p>' + safe(line) + '</p>' : '<b>' + safe(line) + '</b>'))
+      .join('')}</div>
+    <small>${pyramidCaution}${s.arms ? pyramidTrialNote : ''}</small></section>`
+}
+
+function pyramidItem(i, x = {}) {
+  const key = pyramidKeys[i]
+  const t = x.test
+  return `<div class="pyrItem">
+    <div class="pyrInputs"><label>${key} · 当时要求的结果<input name="${key}name" required maxlength="80"
+      placeholder="如午休内拿到餐" value="${safe(x.name)}"></label>
+      ${[
+        ['count', '要求数'],
+        ['gap', '未满足'],
+        ['action', '已行动'],
+      ]
+        .map(
+          ([k, label]) =>
+            `<label>${label}<input type="number" step="1" min="0" max="1000000" name="${key}${k}" value="${safe(x[k])}" placeholder="${k === 'count' ? '人数' : '选填'}"></label>`,
+        )
+        .join('')}
+    </div>
+    <details ${t ? 'open' : ''}><summary>${key} · 降级损失与升级增益（选填）</summary>
+    <p>另取可比付款实验，填付款数/分组数，如 18/100。必填现状和至少一组对照。仅在事先按独立对象随机分配时选择随机。</p>
+    <div class="fields">
+      <label>分组设计<select name="${key}kind">${option(
+        [
+          ['observe', '观察'],
+          ['random', '按独立对象随机'],
+        ],
+        t?.kind,
+      )}</select></label>
+      <label>履约与资源限制<select name="${key}guard">${option(
+        [
+          ['pending', '待核'],
+          ['pass', '已通过'],
+          ['fail', '不通过'],
+        ],
+        t?.guard,
+      )}</select></label>
+      ${Object.entries(pyramidArms)
+        .map(
+          ([k, v]) =>
+            `<label>${v}组<input name="${key}${k}" placeholder="人数/总数" maxlength="15" value="${safe(t?.[k])}"></label>`,
+        )
+        .join('')}
+    </div>
+    <p>可选填完整经营假设。单位为元，按相同人群和周期比较。单笔贡献已扣随单成本，另列的费用只扣一次。</p>
+    <div class="fields">${Object.entries(pyramidCosts)
+      .map(
+        ([k, v]) =>
+          `<label>${v}<input type="number" step="${k === 'reach' ? 1 : '0.01'}" name="${key}cost_${k}" value="${safe(t?.cost?.[k])}"></label>`,
+      )
+      .join('')}</div></details>
+  </div>`
+}
+
+// Aggregate the transient input here. Do not persist respondent identifiers or
+// silently drop duplicate answers from conflicting occasions.
+function pyramidPeople(text) {
+  const lines = text.trim().split(/\r?\n/)
+  if (lines.length > 20000) throw Error('逐人核对上限 2 万人，更大的样本请先汇总。')
+  const seen = new Set(),
+    counts = new Map()
+  for (const [i, row] of lines.entries()) {
+    const match = row
+      .trim()
+      .normalize('NFKC')
+      .match(/^([a-z0-9_-]{1,64})(?: *[,\t] *| +)([a-h]+|无)$/i)
+    if (!match) throw Error('第 ' + (i + 1) + ' 行请填匿名编号和完整要求，缺失的回答须另核。')
+    const id = match[1].toLowerCase()
+    if (seen.has(id)) throw Error('第 ' + (i + 1) + ' 行编号重复，请核对每人是否仅保留一次选择。')
+    seen.add(id)
+    const keys = match[2] === '无' ? '' : [...match[2].toUpperCase()].sort().join('')
+    counts.set(keys, (counts.get(keys) || 0) + 1)
+  }
+  return [...counts].map(([keys, n]) => ({ keys, n }))
+}
+const pyramidLimits = {
+  low: '低入围上限（%）',
+  high: '高入围下限（%）',
+  small: '可忽略差异（百分点）',
+  useful: '最小有用差异（百分点）',
+}
+function pyramidPair(t = {}) {
+  const field = (k, label) => `<label>${label}<input data-k="${k}" maxlength="400" value="${safe(t[k])}"></label>`
+  return `<div class="pyrPair">
+    <div class="fields">
+      <label>比较哪两项 · 按字母顺序填，如 AC<input data-k="pair" maxlength="2" required value="${t.a ? t.a + t.b : 'AB'}"></label>
+      <label>设计<select data-k="kind">${option(
+        [
+          ['observe', '观察'],
+          ['random', '按独立对象随机分组'],
+        ],
+        t.kind,
+      )}</select></label>
+      ${field('standard', '两项分别如何才算达标')}
+      <label>绕行检查<select data-k="bypass">${option(
+        [
+          ['unknown', '未查'],
+          ['yes', '发现'],
+          ['no', '未发现'],
+        ],
+        t.bypass,
+      )}</select></label>
+    </div>
+    ${field('proof', '查过哪些替代、豁免和反例（已查必填）')}
+    <div class="pyrCells"><b>条件</b><b>分组数</b><b>入围</b><b>选中</b>
+      ${['均未达标', '仅第一项', '仅第二项', '均已达标']
+        .map(
+          (label, i) =>
+            `<span>${label}</span>` +
+            ['n', 'pass', 'pick']
+              .map(
+                (k, j) =>
+                  `<input data-k="${i + k}" aria-label="${label} · ${['分组数', '入围', '选中'][j]}" type="number" min="${j ? 0 : 1}" max="1000000" step="1" ${k === 'pass' ? '' : 'required'} value="${safe(t.groups?.[i]?.[k])}">`,
+              )
+              .join(''),
+        )
+        .join('')}
+    </div></div>`
+}
+function pyramidOrderFields(order) {
+  return `<label><input name="useOrder" type="checkbox" ${order ? 'checked' : ''}> 检验层级 · 分开核对入围与最终选中</label>
+    <fieldset id="pyrOrder">
+      <p>分别交换缺项，保持价格、客群和备选可比。每格按原始分组总数计，保留未入围者。没有独立入围记录时四格都留空，不能把没买记成落选。</p>
+      <div class="fields"><label>入围定义（测过时填写）<input name="passed" maxlength="400" value="${safe(order?.passed)}" placeholder="进入采购候选清单"></label>
+        <label>选中定义<input name="picked" maxlength="400" required value="${safe(order?.picked)}" placeholder="同一客户七日内付款"></label></div>
+      <p>事前阈值（四项全部填写，未预设请全部留空）。填写百分数值。低线低于高线，可忽略差异小于最小有用差异。仅独立随机、已查绕行且证据足够时判断方向。</p>
+      <div class="fields">${Object.entries(pyramidLimits)
+        .map(
+          ([k, label]) =>
+            `<label>${label}<input name="limit_${k}" type="number" min="0" max="100" step="any" value="${safe(order?.limits?.[k])}"></label>`,
+        )
+        .join('')}</div>
+      <div id="pyrPairs">${(order?.trials || [{}]).map(pyramidPair).join('')}</div>
+      <div class="rdActions"><button type="button" class="outlined" id="pyrMorePairs">＋ 增加对照</button>
+        <button type="button" class="linkbtn" id="pyrLessPairs">移除最后一对</button></div>
+    </fieldset>`
+}
+function pyramidOrderDraft(f) {
+  const order = { picked: f.picked.value.trim() }
+  if (f.passed.value.trim()) order.passed = f.passed.value.trim()
+  for (const k of Object.keys(pyramidLimits)) {
+    const input = f['limit_' + k]
+    if (input.value !== '') (order.limits ||= {})[k] = input.valueAsNumber
+  }
+  order.trials = [...$('pyrPairs').children].map((el) => {
+    const field = (k) => el.querySelector('[data-k="' + k + '"]')
+    const value = (k) => field(k).value.trim()
+    const [a, b] = value('pair').toUpperCase()
+    const t = { a, b, kind: value('kind'), standard: value('standard'), bypass: value('bypass') }
+    if (value('proof')) t.proof = value('proof')
+    t.groups = [0, 1, 2, 3].map((i) => {
+      const row = { n: field(i + 'n').valueAsNumber, pick: field(i + 'pick').valueAsNumber }
+      if (value(i + 'pass') !== '') row.pass = field(i + 'pass').valueAsNumber
+      return row
+    })
+    return t
+  })
+  return order
+}
+
+function pyramidForm() {
+  const source = study
+  const current = source.pyramid
+  const hint = !current && relationStates(source).find((s) => !s.caution && s.x.level === 'goal')?.x
+  const p = current || {
+    items: hint ? [{ name: hint.a }, { name: hint.b }] : [{}, {}],
+    scope: hint ? hint.actor + ' · ' + hint.scene : '',
+    step: hint?.step || 'buy',
+    levels: [],
+    refs: hint?.refs || [],
+  }
+  const evidence = new Map(source.ev.map((e) => [e.id, e]))
+  const stale = current && pyramidStale(source)
+  modal(
+    '需求金字塔 · 同一次选择',
+    `<form id="pyramidForm" class="rdForm">
+    <div class="fields">
+      <label>客群、场景、价格与时段<input name="scope" required maxlength="240" value="${safe(p.scope)}" placeholder="同一商圈，10 元早餐，4 月"></label>
+      <label>选择阶段<select name="step">${option(Object.entries(decisionSteps), p.step)}</select></label>
+      <label>计数单位<input name="unit" required maxlength="12" value="${safe(p.unit || '人')}" placeholder="人、家或户"></label>
+      <label>出处与限制<input name="source" required maxlength="240" value="${safe(p.source)}" placeholder="样本来源、对照方式、缺失记录"></label>
+    </div>
+    <p>一个对象只取一次完整选择，保留放弃者。要求填结果，如“午休内取到餐”。未满足只计有该要求的对象，已行动只计其中为此换选、另跑一趟等付出代价的对象。未知留空。</p>
+    <div class="fields"><label>计数口径<select name="mode">${option(
+      [
+        ['single', '只有单项计数 · 给出交集范围'],
+        ['joint', '已有组合汇总 · 给出精确交集'],
+        ['people', '粘贴逐条记录 · 查重后汇总'],
+        ['direction', '只检验层级 · 市场覆盖未测'],
+      ],
+      p.n === null ? 'direction' : p.groups ? 'joint' : 'single',
+    )}</select></label>
+      <label>去重样本量<input name="n" type="number" min="1" max="1000000" required value="${safe(p.n)}"></label></div>
+    <div id="pyrItems">${p.items.map((x, i) => pyramidItem(i, x)).join('')}</div>
+    <div class="rdActions"><button type="button" class="outlined" id="pyrAdd">＋ 增加要求</button>
+      <button type="button" class="linkbtn" id="pyrLess">移除最后一项</button></div>
+    <div id="pyrGroups"><label>组合明细 · 每行填要求字母与人数<textarea name="groups" rows="5" maxlength="5000"
+      placeholder="AB 30&#10;A 40&#10;B 20&#10;无 10">${(p.groups || []).map((x) => (x.keys || '无') + ' ' + x.n).join('\n')}</textarea></label>
+      每人只归入一个组合，包含“无”。合计应等于样本量。未列出的组合按 0 人计算。</div>
+    <div id="pyrPeople"><label>逐人资料 · 一人一行，不含表头<textarea name="people" rows="5" maxlength="1600000" autocomplete="off"
+      placeholder="p01 AB&#10;p02 A&#10;p03 无"></textarea></label>
+      从表格粘贴两列，依次为匿名编号和要求字母。编号用字母、数字、横线或下划线，不分大小写。没有要求填“无”，缺失另核。限 2 万人，只保留组合汇总，替换旧计数。</div>
+    ${pyramidOrderFields(p.order)}
+    <div id="pyrManual"><label>分层假设 · 由底层向上，每行填同层字母和依据（选填）
+      <textarea name="levels" rows="3" maxlength="1800" placeholder="A 缺少它时直接放弃&#10;BC 待验，在 A 达标后分别撤去 B 和 C">${safe(p.levels.map((x) => x.keys + ' ' + x.why).join('\n'))}</textarea></label>
+    <small>只有单向前置依据才分层，另查反例和绕行。方向未明请留空。启用层级检验后，自动判断将替换手填层级。</small></div>
+    <details class="pyrBrief" ${p.decision ? 'open' : ''}><summary>产品决策书 · 选填，留空使用自动草案</summary>
+      <p>人工意见需全部填齐。说明保留的条件、负责人、对照与指标、停止或扩大评审条件。证据发生变化时请重新核对。</p>
+      ${Object.entries(pyramidDecision)
+        .map(
+          ([k, label]) =>
+            `<label>${label}<textarea name="brief_${k}" rows="2" maxlength="300">${safe(p.decision?.[k])}</textarea></label>`,
+        )
+        .join('')}
+    </details>
+    <label>关联本研究证据编号（选填）<input name="refs" maxlength="160" placeholder="如 E1 E2" value="${p.refs.map((x) => x.id).join(' ')}"></label>
+    <div id="pyrSources"></div>
+    ${stale ? '<label><input type="checkbox" required> 引用或条件已变，已按当前材料重新核对样本、计数及阶段</label>' : ''}
+    <p class="rdError" role="alert"></p>
+    <div class="rdActions"><button type="submit" class="primary">保存并复核</button>${rbutton('cancel', '取消', 'outlined')}
+      ${current ? '<button type="button" id="pyrDelete" class="linkbtn">移除金字塔</button>' : ''}</div>
+    </form>`,
+  )
+  const form = $('pyramidForm')
+  const f = form.elements
+  const error = form.querySelector('.rdError')
+  const refs = () =>
+    f.refs.value
+      .trim()
+      .split(/[\s,，、]+/)
+      .filter(Boolean)
+  f.refs.oninput = () => {
+    $('pyrSources').textContent = refs()
+      .map((id) => id + ' · ' + (evidence.get(id)?.text || '未找到，请核对编号'))
+      .join(' / ')
+  }
+  f.refs.oninput()
+  const rows = $('pyrItems').children
+  const pairs = $('pyrPairs').children
+  function sync() {
+    $('pyrAdd').disabled = rows.length >= pyramidKeys.length
+    $('pyrLess').disabled = rows.length <= 2
+    const single = f.mode.value === 'single'
+    const direction = f.mode.value === 'direction'
+    f.n.required = !direction
+    f.n.disabled = direction
+    if (direction) f.useOrder.checked = true
+    f.useOrder.disabled = direction
+    $('pyrManual').hidden = f.useOrder.checked
+    $('pyrOrder').disabled = !f.useOrder.checked
+    $('pyrOrder').hidden = !f.useOrder.checked
+    $('pyrMorePairs').disabled = pairs.length >= (rows.length * (rows.length - 1)) / 2
+    $('pyrLessPairs').disabled = pairs.length <= 1
+    f.groups.required = f.mode.value === 'joint'
+    f.people.required = f.mode.value === 'people'
+    $('pyrGroups').hidden = !f.groups.required
+    $('pyrPeople').hidden = !f.people.required
+    for (const key of pyramidKeys.slice(0, rows.length)) {
+      f[key + 'count'].disabled = !single
+      f[key + 'count'].required = single
+      f[key + 'gap'].disabled = direction
+      f[key + 'action'].disabled = direction
+    }
+  }
+  $('pyrAdd').onclick = () => {
+    $('pyrItems').insertAdjacentHTML('beforeend', pyramidItem(rows.length))
+    sync()
+  }
+  $('pyrLess').onclick = () => {
+    rows[rows.length - 1].remove()
+    sync()
+  }
+  $('pyrMorePairs').onclick = () => {
+    $('pyrPairs').insertAdjacentHTML('beforeend', pyramidPair())
+    pairs[pairs.length - 1].querySelector('[data-k=pair]').value = ''
+    sync()
+  }
+  $('pyrLessPairs').onclick = () => {
+    pairs[pairs.length - 1].remove()
+    sync()
+  }
+  f.mode.onchange = f.useOrder.onchange = sync
+  sync()
+  async function save(pyramid) {
+    if (!form.isConnected || workspacePending || study !== source)
+      return (error.textContent = '研究已变化，请核对后再保存。')
+    if (!(await storeR({ pyramid }))) return (error.textContent = studyWarning)
+    $('modal').close()
+    rTab = 'relations'
+    renderR()
+  }
+  if (current)
+    $('pyrDelete').onclick = (e) => {
+      if (e.currentTarget.textContent === '移除金字塔') return (e.currentTarget.textContent = '确认移除？')
+      save(undefined)
+    }
+  const lines = (value) =>
+    value
+      .split('\n')
+      .map((row) => row.trim())
+      .filter(Boolean)
+      .map((row) => {
+        const match = row.match(/^([A-Ha-h]+|无)[\s,，]+(.+)$/)
+        if (!match) throw Error('每行请用空格分隔字母和人数或依据。')
+        return [match[1] === '无' ? '' : match[1].toUpperCase(), match[2].trim()]
+      })
+  form.onsubmit = async (e) => {
+    e.preventDefault()
+    try {
+      const draft = {
+        scope: f.scope.value,
+        step: f.step.value,
+        source: f.source.value,
+        unit: f.unit.value,
+        n: f.n.disabled ? null : f.n.valueAsNumber,
+        context: pyramidContext(source),
+        refs: refs().map((id) => ({ id, edit: evidence.get(id)?.edit || 0 })),
+        levels: f.useOrder.checked ? [] : lines(f.levels.value).map(([keys, why]) => ({ keys, why })),
+      }
+      if (f.useOrder.checked) draft.order = pyramidOrderDraft(f)
+      const decision = Object.fromEntries(
+        Object.keys(pyramidDecision).map((k) => [k, f['brief_' + k].value.trim()]),
+      )
+      if (Object.values(decision).some(Boolean)) {
+        if (!Object.values(decision).every(Boolean)) throw Error('产品决策书请填齐五项，或全部留空使用自动草案。')
+        draft.decision = decision
+      }
+      if (f.mode.value === 'people') draft.groups = pyramidPeople(f.people.value)
+      if (f.mode.value === 'joint')
+        draft.groups = lines(f.groups.value).map(([keys, n]) => {
+          if (!/^\d+$/.test(n)) throw Error('组合人数请填正整数。')
+          return { keys, n: Number(n) }
+        })
+      draft.items = [...pyramidKeys.slice(0, rows.length)].map((key) => {
+        const item = { name: f[key + 'name'].value }
+        for (const field of ['count', 'gap', 'action']) {
+          const input = f[key + field]
+          if (!input.disabled && input.value !== '') item[field] = input.valueAsNumber
+        }
+        const test = { kind: f[key + 'kind'].value, guard: f[key + 'guard'].value }
+        for (const k of Object.keys(pyramidArms)) {
+          const v = f[key + k].value.trim()
+          if (v) test[k] = v
+        }
+        for (const k of Object.keys(pyramidCosts)) {
+          const input = f[key + 'cost_' + k]
+          if (input.value !== '') (test.cost ||= {})[k] = input.valueAsNumber
+        }
+        if (test.low || test.base || test.high || test.cost || test.kind !== 'observe' || test.guard !== 'pending')
+          item.test = test
+        return item
+      })
+      const pyramid = readPyramid(draft)
+      if (pyramidStale({ ...source, pyramid })) throw Error('请引用仍存在且选择阶段一致的证据。')
+      await save(pyramid)
+    } catch (err) {
+      error.textContent = err.message
+    }
+  }
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('#rContent [data-pyramid="edit"]') && study && inResearch()) pyramidForm()
+})
+
+;
+// These are optional assumptions and control observations, never stored verdicts.
+// The sales ledger is the only source for volume and observed first-window repeat.
+const cohortKey = (x) => JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), x.price])
+const cohortGrowthFields = {
+  pool: '剩余新客池（人）',
+  capacity: '每期最多服务（人）',
+  margin: '单次净贡献（元，留空跟随实账）',
+  advance: '每单需先垫付（元）',
+  launch: '启动投入（元）',
+  fixed: '每期固定支出（元）',
+  budget: '垫资上限（元）',
+  discount: '每期折现率（%）',
+  referrals: '每百位付款者净增推荐首购（人）',
+  reward: '每个推荐首购奖励（元）',
+}
+function cohortCheck(ok, message) {
+  if (!ok) throw Error(message || '跨期复核数据格式错误。')
+}
+function readCohorts(raw) {
+  if (raw === undefined) return
+  const fields = (x, keys) =>
+    cohortCheck(
+      x &&
+        typeof x === 'object' &&
+        !Array.isArray(x) &&
+        Object.keys(x).length === keys.length &&
+        keys.every((k) => Object.hasOwn(x, k)),
+    )
+  const int = (n, min = 0, max = 1000000) => Number.isInteger(n) && n >= min && n <= max
+  const text = (s, n) => typeof s === 'string' && s.length <= n && !!saleReferenceKey(s)
+  const decimal = (v, min = 0, max = 100000000) =>
+    Number.isFinite(v) && v >= min && v <= max && v === Math.round(v * 100) / 100
+  function fractions(list) {
+    return list.every((a) => Array.isArray(a) && a.length === 2 && int(a[1], 1) && int(a[0], 0, a[1]))
+  }
+  const keys = new Set()
+  cohortCheck(
+    Array.isArray(raw) && raw.length <= 100 && JSON.stringify(raw).length <= 400000,
+    '跨期资料过多，请分开研究。',
+  )
+  for (const plan of raw) {
+    fields(plan, ['sampleId', 'sampleName', 'channel', 'price', 'days', 'source', 'growth', 'evolution', 'tasks'])
+    const { sampleId, sampleName, channel, price, days, source, growth, evolution, tasks } = plan
+    cohortCheck(
+      typeof sampleId === 'string' &&
+        ((sampleId === '' && sampleName === '') || (/^[\w-]{5,64}$/.test(sampleId) && text(sampleName, 240))) &&
+        text(channel, 160) &&
+        decimal(price, 0.01, 999999999),
+      '请核对样品、价格和渠道。',
+    )
+    cohortCheck(!keys.has(cohortKey(plan)), '同一样品、渠道、价格的复核不可重复。')
+    keys.add(cohortKey(plan))
+    cohortCheck(int(days, 1, 3650) && text(source, 240), '请填写观察期和可追溯的对照口径。')
+    cohortCheck(growth || evolution || tasks, '请填写至少一种跨期数据。')
+    if (growth !== null) {
+      fields(growth, [...Object.keys(cohortGrowthFields), 'opportunities', 'tail'])
+      for (const [k, label] of Object.entries(cohortGrowthFields)) {
+        const v = growth[k]
+        if (k === 'margin' && v === null) continue
+        cohortCheck(
+          k === 'pool' || k === 'capacity'
+            ? int(v, 1)
+            : decimal(
+                v,
+                k === 'margin' ? -100000 : 0,
+                k === 'discount'
+                  ? 100
+                  : k === 'referrals'
+                    ? 10000
+                    : ['margin', 'advance', 'reward'].includes(k)
+                      ? 100000
+                      : 100000000,
+              ),
+          '请核对' + label + '。金额最多两位小数，人数上限 100 万。',
+        )
+      }
+      const { opportunities, tail } = growth
+      cohortCheck(
+        Array.isArray(opportunities) && int(opportunities.length, 2, 24) && opportunities.every((n) => int(n)),
+        '请逐期填写 2 至 24 期独立常规触达人数。',
+      )
+      cohortCheck(
+        Array.isArray(tail) && tail.length === opportunities.length - 2 && fractions(tail),
+        '从第 2 个客龄起逐龄填复购人数/对应已到龄首购人数，数量等于推演期数减 2。',
+      )
+    }
+    if (evolution !== null) {
+      fields(evolution, ['threshold', 'waves', 'random', ...(evolution.role === undefined ? [] : ['role'])])
+      const { threshold, waves, random, role } = evolution
+      if (role !== undefined) {
+        fields(role, ['expect', 'signal', 'loss'])
+        cohortCheck(
+          decimal(role.expect, 0.01, 100) && decimal(role.signal, 0.01, 100) && decimal(role.loss, 0, 100),
+          '判别标配需补齐预期线、表达价值线和降级容忍线。',
+        )
+      }
+      cohortCheck(
+        decimal(threshold, 0, 100) &&
+          typeof random === 'boolean' &&
+          Array.isArray(waves) &&
+          int(waves.length, 1, 240),
+        '请填写升级线及各期可比客群。',
+      )
+      const weights = new Map()
+      let period = 0,
+        segments = new Set()
+      for (const row of waves) {
+        cohortCheck(
+          Array.isArray(row) &&
+            row.length === (role ? 8 : 6) &&
+            int(row[0], 1, 24) &&
+            text(row[1], 40) &&
+            !/[,，\t\n]/.test(row[1]) &&
+            decimal(row[2], 0.01, 100) &&
+            fractions(row.slice(3)),
+          role
+            ? '判别标配时每行须有八列，最后两列为预期比例和不突出承诺组付款比例。'
+            : '每行填期次、客群、固定权重、降级、达标、升级，后三列为付款人数/分配人数。',
+        )
+        const [t, name, w] = row,
+          group = saleReferenceKey(name)
+        if (t !== period) {
+          cohortCheck(t === period + 1 && segments.size === weights.size, '各期从 1 连续递增，须包含同一批客群。')
+          segments = new Set()
+          period = t
+        }
+        if (period === 1) weights.set(group, w)
+        cohortCheck(
+          !segments.has(group) && weights.get(group) === w,
+          '同一期客群不能重复，各期客群和权重必须固定。',
+        )
+        segments.add(group)
+      }
+      cohortCheck(
+        segments.size === weights.size &&
+          [...weights.values()].reduce((s, w) => s + Math.round(w * 100), 0) === 10000,
+        '各期客群须齐全，固定权重合计须为 100%。',
+      )
+    }
+    if (tasks !== null) {
+      fields(tasks, ['label', 'control', 'trial', 'threshold', 'random', 'required', 'periods'])
+      const { control, trial, threshold, periods } = tasks
+      cohortCheck(
+        text(tasks.label, 120) &&
+          int(control, 1) &&
+          int(trial, 1) &&
+          decimal(threshold, 0, 100) &&
+          typeof tasks.random === 'boolean' &&
+          typeof tasks.required === 'boolean' &&
+          Array.isArray(periods) &&
+          int(periods.length, 1, 24),
+        '请核对任务、原始分组人数、每百人新增线和 1 至 24 期记录。',
+      )
+      for (const row of periods)
+        cohortCheck(
+          Array.isArray(row) &&
+            row.length === 8 &&
+            row.every((n) => int(n)) &&
+            row.slice(0, 4).reduce((s, n) => s + n, 0) <= control &&
+            row.slice(4).reduce((s, n) => s + n, 0) <= trial,
+          '每期填 8 个非负整数，每人每期只计一种完成方式，两组分别不超过原始分母。',
+        )
+    }
+  }
+  return raw
+}
+const cohortNumber = (x) => Number(x.toFixed(2)).toLocaleString('zh-CN', { maximumFractionDigits: 2 })
+const cohortDelta = (x) => (x >= 0.005 ? '+' : '') + cohortNumber(x)
+const cohortRatio = ([x, n]) => x / n
+// Future new cohorts only. Each age is unconditional within its original cohort.
+// Recommendation is incremental and delayed. Costs advanced are released on collection.
+function cohortGrowth(g, conversion, repeat, costPerContact = 0) {
+  const ages = [repeat, ...g.tail.map(cohortRatio)]
+  const acquired = [],
+    periods = []
+  let pool = g.pool,
+    referred = 0,
+    cash = -g.launch,
+    peak = g.launch,
+    npv = -g.launch,
+    lost = 0
+  for (const [i, reach] of g.opportunities.entries()) {
+    const returning = acquired.reduce((s, n, j) => s + n * ages[i - j - 1], 0)
+    const contacts = Math.min(pool, reach)
+    const normal = contacts * conversion
+    const used = Math.min(g.capacity, returning)
+    const first = Math.min(g.capacity - used, normal)
+    const referrals = Math.min(pool - normal, referred)
+    const extra = Math.min(g.capacity - used - first, referrals)
+    const buyers = used + first + extra
+    acquired.push(first + extra)
+    pool -= first + extra
+    lost += returning - used + normal - first + referrals - extra
+    const fixed = g.fixed + extra * g.reward + contacts * costPerContact
+    const flow = buyers * g.margin - fixed
+    peak = Math.max(peak, buyers * g.advance + fixed - cash)
+    cash += flow
+    peak = Math.max(peak, -cash)
+    npv += flow / (1 + g.discount / 100) ** (i + 1)
+    periods.push({ first, repeat: used, extra, flow })
+    referred = (buyers * g.referrals) / 100
+  }
+  // Tolerance is for floating point expectations, not ledger arithmetic.
+  const risk =
+    peak > g.budget + 1e-7
+      ? '预计峰值垫资超过上限'
+      : npv <= 1e-7
+        ? '多期情景净现值不为正'
+        : lost > 1e-7
+          ? '推演需求超过产能，先核实接单上限'
+          : ''
+  return { periods, peak, npv, lost, risk }
+}
+
+// Simultaneous Hoeffding bounds over binary proportions for independently randomized
+// units only. Repeated measurements across waves need not be independent of each other.
+const cohortRadius = (n, k) => Math.sqrt(Math.log((2 * k) / 0.05) / (2 * n))
+function cohortEvolution({ threshold, waves, random, role }) {
+  const periods = []
+  for (const [t, , weight, ...cells] of waves) {
+    if (!periods[t - 1])
+      periods.push({
+        fixed: cells.map(() => 0),
+        pooled: cells.map(() => 0),
+        n: cells.map(() => 0),
+        radius: cells.map(() => 0),
+      })
+    const p = periods[t - 1]
+    cells.forEach(([hits, n], j) => {
+      p.fixed[j] += (weight * hits) / n
+      p.pooled[j] += hits
+      p.n[j] += n
+      p.radius[j] += weight * cohortRadius(n, cells.length * waves.length)
+    })
+  }
+  for (const p of periods) {
+    p.loss = p.fixed[1] - p.fixed[0]
+    p.gain = p.fixed[2] - p.fixed[1]
+    p.direct = 100 * (p.pooled[2] / p.n[2] - p.pooled[1] / p.n[1])
+    p.low = p.gain - p.radius[1] - p.radius[2]
+    p.high = p.gain + p.radius[1] + p.radius[2]
+    if (role && random) {
+      // Enhanced messaging changes only visibility, not actual delivery.
+      const valued = p.loss - p.radius[1] - p.radius[0] > role.loss
+      const signal = p.fixed[1] - p.fixed[4],
+        error = p.radius[1] + p.radius[4]
+      p.basic = valued && p.fixed[3] - p.radius[3] >= role.expect && Math.abs(signal) + error < role.signal
+      p.bonus = valued && p.fixed[3] + p.radius[3] < role.expect && signal - error > role.signal
+    }
+  }
+  const recent = periods.slice(-2)
+  const advice =
+    !random || recent.length < 2
+      ? '观察或期数不足，仅描述'
+      : recent.every((p) => p.low > threshold)
+        ? '连续两期保守下界超过升级线，再核对增量成本'
+        : recent.every((p) => p.high < threshold)
+          ? '连续两期保守上界低于升级线，暂缓升级'
+          : '升级证据尚不稳定'
+  let roleFinding = ''
+  if (role) {
+    const end = periods.at(-1)
+    const established = (name) => recent.length === 2 && recent.every((p) => p[name])
+    const earlier = (name) => periods.slice(0, -3).some((p, i) => p[name] && periods[i + 1][name])
+    const phase = established('basic')
+      ? earlier('bonus')
+        ? '从加分项转为基本要求的信号'
+        : '基本要求信号，早期角色待核'
+      : established('bonus')
+        ? earlier('basic')
+          ? '从基本要求转为加分项的信号'
+          : '加分项信号，早期角色待核'
+        : '前后证据不足，不能认定标配'
+    roleFinding =
+      '按固定客群，末期预期占比 ' +
+      cohortNumber(end.fixed[3]) +
+      '%，突出承诺增益 ' +
+      cohortDelta(end.fixed[1] - end.fixed[4]) +
+      ' 个百分点。' +
+      phase +
+      '。'
+  }
+  // Choose trend only after three or more rolling hold-outs beat last-period persistence.
+  function predict(n) {
+    const first = periods[0].fixed,
+      last = periods[n - 1].fixed
+    const project = (j) => Math.min(100, Math.max(0, last[j] + (last[j] - first[j]) / (n - 1)))
+    return [last[2] - last[1], project(2) - project(1)]
+  }
+  let outlook = ''
+  if (periods.length >= 5) {
+    let flat = 0,
+      trend = 0,
+      wins = 0
+    for (let n = 2; n < periods.length; n++) {
+      const [a, b] = predict(n),
+        actual = periods[n].gain
+      const f = Math.abs(a - actual),
+        d = Math.abs(b - actual)
+      flat += f
+      trend += d
+      wins += Number(d < f)
+    }
+    const trials = periods.length - 2
+    const chosen = trend < flat && wins * 2 > trials ? 1 : 0
+    outlook =
+      '。滚动回测 ' +
+      trials +
+      ' 次，按' +
+      (chosen ? '趋势' : '上期') +
+      '推算下一期 ' +
+      cohortDelta(predict(periods.length)[chosen]) +
+      ' 个百分点，平均绝对误差 ' +
+      cohortNumber((chosen ? trend : flat) / trials) +
+      ' 个百分点'
+  }
+  return { periods, advice, outlook, roleFinding }
+}
+function cohortCreation({ control, trial, periods, threshold, random }) {
+  const radius = 100 * (cohortRadius(control, periods.length * 2) + cohortRadius(trial, periods.length * 2))
+  const series = periods.map((row) => {
+    const diff = row.slice(4).map((v, i) => 100 * (v / trial - row[i] / control))
+    const net = diff.reduce((s, x) => s + x, 0)
+    return { diff, net }
+  })
+  const total = series.reduce((s, x) => s + x.net, 0)
+  const contributions = [0, 1, 2, 3].map((i) => series.reduce((s, x) => s + x.diff[i], 0))
+  const sustained =
+    random &&
+    series.length >= 3 &&
+    series.slice(1).every((p) => p.net - radius > threshold) &&
+    total - series.length * radius > 0
+  return { total, contributions, series, sustained }
+}
+
+function cohortGroups(r) {
+  const groups = new Map()
+  const plans = new Map((r?.cohorts || []).map((x) => [cohortKey(x), x]))
+  for (const b of r?.batches || []) {
+    if (b.bias !== 'regular') continue
+    const key = cohortKey(b)
+    if (!groups.has(key)) groups.set(key, { batch: b, rows: [], plan: plans.get(key) })
+    groups.get(key).rows.push(b)
+  }
+  return [...groups.values()]
+}
+const cohortToday = () => Date.parse(new Date().toLocaleDateString('sv-SE'))
+const cohortPending = (b, plan, today) => plan && Date.parse(b.date) + plan.days * 86400000 > today
+
+// Keep distinct prices separate. An adverse outcome at another normal price
+// can block expansion, but its renewals cannot validate the audited group.
+function subscriptionRisk(r) {
+  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return ''
+  const groups = salesGroups(r)
+  const audited = groups.find((g) => g.aligned && g.rows[0].sampleId)
+  if (!audited) return ''
+  if (!audited.repeatable) return '订阅批次需先核实独立客源、交付和凭据。'
+  const today = cohortToday()
+  const base = audited.rows[0]
+  const plans = new Map((r.cohorts || []).map((x) => [cohortKey(x), x]))
+  for (const { rows } of groups) {
+    const first = rows[0]
+    if (
+      first.sampleId !== base.sampleId ||
+      first.sampleName !== base.sampleName ||
+      saleReferenceKey(first.channel) !== saleReferenceKey(base.channel)
+    )
+      continue
+    const issue = renewalIssue(rows, plans.get(cohortKey(first)), today, first.price === base.price)
+    if (issue) return first.price + ' 元组 · ' + issue
+  }
+  return ''
+}
+function renewalIssue(rows, plan, today, audited) {
+  let latest = '',
+    renewed = 0,
+    missing = false
+  for (const b of rows) {
+    if (cohortPending(b, plan, today)) {
+      if (b.mature) return '所填订阅到期人数与观察期冲突，请核实续费日期。'
+      continue
+    }
+    // A pending or untracked trial at another price cannot erase a measured zero.
+    if (!audited && (!b.mature || b.repeat == null || (b.repeat > 0 && !b.independent))) continue
+    // Without an explicit period, a confirmed zero denotes a pending cohort.
+    if ((!plan && b.mature === 0) || b.date < latest) continue
+    if (b.date > latest) {
+      latest = b.date
+      renewed = 0
+      missing = false
+    }
+    if (!b.mature || b.repeat == null) missing = true
+    else renewed += b.repeat
+  }
+  if (!latest && !audited) return ''
+  if (!latest || missing) return '订阅续费待核，请追踪最近到期批次的同客正常价续费。'
+  return renewed > 0 ? '' : latest + ' 首购批次到期后尚无同客正常价续费，先复核留存。'
+}
+
+function assessCohort({ batch, rows, plan }, proofCounts) {
+  const lines = [],
+    risks = []
+  let projection = []
+  const actual = saleTotals(rows)
+  const settled =
+    rows.every((b) => b.independent && b.paid === b.delivered) && !saleReferenceIssue(rows, proofCounts)
+  let tracked = 0,
+    repeated = 0,
+    retained = 0,
+    reach = 0
+  const today = cohortToday()
+  let early = false
+  for (const b of rows) {
+    reach += b.reach
+    retained += b.delivered - b.refunded
+    if (b.mature == null || b.repeat == null || b.mature === 0) continue
+    if (cohortPending(b, plan, today)) {
+      early = true
+      continue
+    }
+    tracked += b.mature
+    repeated += b.repeat
+  }
+  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  const repeat = tracked && settled ? repeated / tracked : null
+  if (rows.some((b) => b.stockouts))
+    lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
+  lines.push(
+    !settled
+      ? '先确认独立客源、唯一凭据和全部交付，暂不合并复购人数。'
+      : repeat == null
+        ? '复购待核，补充到期人数及其中同客正常价复购人数。'
+        : '到期复购 ' +
+          repeated +
+          ' / ' +
+          tracked +
+          ' 人（' +
+          cohortNumber(repeat * 100) +
+          '%），另有 ' +
+          (retained - tracked) +
+          ' 人未到期或未追踪。',
+  )
+  if (early) lines.push('未到所设观察期的批次已排除，核对登记日与观察窗。')
+  if (!plan) return { scope, lines, risks, projection }
+  lines.push('每期 ' + plan.days + ' 天 · ' + plan.source)
+  const { growth, evolution, tasks } = plan
+  if (growth) {
+    if (repeat === null || early || !reach) risks.push('复购观察不足，已暂停多期推演')
+    else if (growth.margin === null && !actual.valid) risks.push('实账金额超限，先拆分核对')
+    else {
+      const auto = growth.margin === null
+      const margin = auto ? (actual.revenue - actual.variable) / 100 / retained : growth.margin
+      const costPerContact = auto ? actual.spend / 100 / reach : 0
+      const f = cohortGrowth({ ...growth, margin }, retained / reach, repeat, costPerContact)
+      lines.push(
+        auto
+          ? '按本组记录重算 · 每次交付未退贡献 ' +
+              cohortNumber(margin) +
+              ' 元，常规每次触达获客费 ' +
+              cohortNumber(costPerContact) +
+              ' 元。'
+          : '手填情景 · 单次净贡献 ' + cohortNumber(margin) + ' 元，需另核获客支出。',
+      )
+      lines.push(
+        '按交付未退首购率 ' +
+          cohortNumber((retained * 100) / reach) +
+          '%，未来 ' +
+          f.periods.length +
+          ' 期净现值 ' +
+          cohortNumber(f.npv) +
+          ' 元，预计峰值垫资 ' +
+          cohortNumber(f.peak) +
+          ' 元 / 上限 ' +
+          growth.budget +
+          ' 元' +
+          (f.lost > 1e-7 ? '，产能不足预计损失 ' + cohortNumber(f.lost) + ' 次服务' : '') +
+          '。',
+      )
+      projection = f.periods.map((p, i) => [
+        i + 1,
+        ...[p.first, p.repeat, p.extra].map(cohortNumber),
+        cohortDelta(p.flow),
+      ])
+      if (f.risk) risks.push(f.risk)
+    }
+  }
+  if (evolution) {
+    const { periods, advice, outlook, roleFinding } = cohortEvolution(evolution)
+    const latest = periods.at(-1)
+    lines.push(
+      '升级增益（百分点）　各期固定客群 ' +
+        periods.map((p) => cohortDelta(p.gain)).join(' → ') +
+        '。末期直接汇总 ' +
+        cohortDelta(latest.direct) +
+        '，固定构成 ' +
+        cohortDelta(latest.gain) +
+        '，降级损失 ' +
+        cohortDelta(latest.loss) +
+        '，升级线 ' +
+        evolution.threshold +
+        '。' +
+        advice +
+        outlook +
+        '。',
+    )
+    if (roleFinding) lines.push(roleFinding)
+  }
+  if (tasks) {
+    const { series, total, contributions, sustained } = cohortCreation(tasks)
+    lines.push(
+      '任务「' +
+        tasks.label +
+        '」每百名原始对象累计变化　' +
+        ['本品', '其他自家', '外部付费', '免费自办']
+          .map((k, i) => k + ' ' + cohortDelta(contributions[i]))
+          .join('，') +
+        '。全部任务净增 ' +
+        cohortDelta(total) +
+        ' 次，各期 ' +
+        series.map((p) => cohortDelta(p.net)).join(' → ') +
+        '。' +
+        (sustained ? '窗口内持续新增有支持。' : '持续新增尚未证实。') +
+        '净变化不能识别个人迁移。',
+    )
+    if (tasks.required && !sustained) risks.push('扩大依赖新增需求，尚缺持续新增的对照支持')
+  }
+  return { scope, lines, risks, projection }
+}
+function cohortsSummary(r, t) {
+  if (!r || r.kind === 'internal') return ''
+  const renewal = subscriptionRisk(r)
+  const list = cohortGroups(r).filter((g) => g.plan || g.rows.some((b) => b.mature != null))
+  if (!list.length && renewal) return renewal
+  if (!list.length && r.cohorts?.length) return '当前样品、渠道或价格已变化，旧跨期对照只保留为历史。'
+  return (
+    (renewal ? renewal + '\n' : '') +
+    list
+      .map((g) => {
+        const v = assessCohort(g, r.proofCounts)
+        return [
+          '跨期复核 · ' + v.scope,
+          ...v.lines,
+          ...v.risks,
+          ...(v.projection.length
+            ? [
+                '期次 / 常规首购 / 复购 / 推荐首购（期望人数） / 净现金流（元）',
+                ...v.projection.map((row) => row.join(' / ')),
+              ]
+            : []),
+        ].join('\n')
+      })
+      .join('\n\n')
+  )
+}
+function cohortsRisk(r, t) {
+  if (!r?.cohorts?.length || r.kind === 'internal') return ''
+  for (const g of cohortGroups(r)) {
+    if (!g.plan) continue
+    const v = assessCohort(g, r.proofCounts)
+    if (v.risks.length) return v.scope + ' · ' + v.risks.join('，')
+  }
+  return ''
+}
+function cohortsPanel(r, t) {
+  if (r?.kind === 'internal') return ''
+  const groups = cohortGroups(r)
+  const renewal = subscriptionRisk(r)
+  if (!groups.length)
+    return '<p class="rdNote">录入正常价批次后，可按渠道和成交价复核同客复购、增长、需求演化与新增任务。</p>'
+  return (
+    '<section class="rdSection cohortPanel"><h4>跨期复核</h4><p class="rdNote">仅汇总当前版本、同渠道同价、独立且已结清的正常价首购批次。到期人数和复购人数须使用同一窗口。跨日成交不证明复购。情景值不计入实账。</p>' +
+    (renewal ? '<p class="rdError">' + safe(renewal) + '</p>' : '') +
+    groups
+      .map((g) => {
+        const v = assessCohort(g, r.proofCounts)
+        const cash = v.projection.length
+          ? '<details><summary>逐期预估人数与净现金流</summary><table><thead><tr><th>期次</th><th>常规首购</th><th>复购</th><th>推荐首购</th><th>净现金流（元）</th></tr></thead><tbody>' +
+            v.projection
+              .map((row) => '<tr>' + row.map((x) => '<td>' + safe(x) + '</td>').join('') + '</tr>')
+              .join('') +
+            '</tbody></table></details>'
+          : ''
+        return (
+          '<article><div class="rdHead"><strong>' +
+          safe(v.scope) +
+          '</strong>' +
+          '<button type="button" class="linkbtn" data-cohort="' +
+          safe(g.batch.id) +
+          '">' +
+          (g.plan ? '编辑跨期对照' : '补充跨期对照') +
+          '</button></div>' +
+          v.risks.map((x) => '<p class="rdError">' + safe(x) + '</p>').join('') +
+          v.lines.map((x) => '<p>' + safe(x) + '</p>').join('') +
+          cash +
+          '</article>'
+        )
+      })
+      .join('') +
+    '</section>'
+  )
+}
+
+function cohortForm(group) {
+  const { batch, plan } = group
+  const { sampleId, sampleName, channel, price } = batch
+  const { growth, evolution, tasks } = plan || {}
+  const num = (k, label, value) =>
+    '<label>' + label + '<input type="number" step="any" name="' + k + '" value="' + safe(value) + '"></label>'
+  const check = (k, label, yes) =>
+    '<label><input type="checkbox" name="' + k + '" ' + (yes ? 'checked' : '') + '> ' + label + '</label>'
+  const list = (key, label, data, example) =>
+    '<label>' +
+    label +
+    '<textarea name="' +
+    key +
+    '" rows="3" placeholder="' +
+    safe(example) +
+    '">' +
+    safe(data) +
+    '</textarea></label>'
+  const block = (key, label, data, content) =>
+    '<details ' +
+    (data ? 'open' : '') +
+    '><summary>' +
+    label +
+    '</summary>' +
+    check(key, '纳入本组复核', data) +
+    content +
+    '</details>'
+  const joined = (rows) =>
+    rows?.map((row) => row.map((x) => (Array.isArray(x) ? x.join('/') : x)).join(', ')).join('\n')
+  modal(
+    '跨期复核 · ' + channel + ' · ' + price + ' 元',
+    `<form id="cohortForm" class="rdForm"><p class="rdNote">与本组正常价首单同步复算。每个模块勾选后保存，取消勾选会移除该模块。示例只说明格式，支持粘贴表格。</p>
+    <div class="fields">${num('days', '一期天数（首次复购窗口）', plan?.days)}
+    <label>可比口径与来源<input name="source" maxlength="240" placeholder="如 3 月同店早餐组，按小票去重" value="${safe(plan?.source)}"></label></div>
+    ${block(
+      'growth',
+      '多期增长与垫资',
+      growth,
+      `
+      <p>只推演未来新客。每人每期至多一单，次期复购率取本组已到期实绩。仅在各批到期定义一致、无缺货挤压时使用。先服务复购，再常规新客，再上期净推荐。没有推荐增量证据请填 0。</p>
+      <div class="fields">${Object.entries(cohortGrowthFields)
+        .map(([k, label]) => num(k, label, growth?.[k]))
+        .join('')}</div>
+      <p>单次贡献留空时取本组净收入减变动成本再除交付未退人数，并按实际每次触达获客费计常规获客。手填时可负，请扣履约、退款和内部替代损失，常规获客费计入每期固定支出。另计推荐奖励，勿重复扣费。启动投入期初付，固定费、奖励及垫款在回款前支付，期末结清。未计跨期账期，另查资金试算。</p>
+      ${list('opportunities', '逐期可触达常规新客人数（2 至 24 期）', growth?.opportunities.join(', '), '100, 120, 140')}
+      ${list('tail', '客龄 2 起每个年龄的复购人数/已到该龄原首购人数（期数减 2，非上期留存率）', growth?.tail.map((x) => x.join('/')).join(', '), '如推演 3 期，填 1 个比例，如 12/100')}
+    `,
+    )}
+    ${block(
+      'evolution',
+      '需求演化与客群校正',
+      evolution,
+      `
+      <p>同价、同库存、各期固定同一组服务标准。每期从 1 连续编号。每个客群每期一行，固定权重合计为 100%。</p>
+      ${num('upgrade', '升级值得投入的最低增益（百分点）', evolution?.threshold)}
+      ${list('waves', '期次，客群，权重%，降级、达标、升级各组的付款人数/分配人数', joined(evolution?.waves), '1, 家庭, 70, 20/100, 40/100, 45/100\n1, 急用, 30, 15/100, 50/100, 65/100')}
+      ${check('role', '另评估是否从加分项变成标配', evolution?.role)}
+      <p>勾选后每行另加两列，先填独立调查的预期人数/被访人数，再填同等达标服务但不突出承诺组的付款人数/分配人数。</p>
+      <div class="fields">${num('expect', '预期线（%）', evolution?.role?.expect)}${num('signal', '表达价值线（百分点）', evolution?.role?.signal)}${num('loss', '降级容忍线（百分点）', evolution?.role?.loss)}</div>
+      ${check('waveRandom', '各期按独立对象随机分组，保留原分母，连续等距可比', evolution?.random)}
+    `,
+    )}
+    ${block(
+      'tasks',
+      '识别真实新增任务与迁移',
+      tasks,
+      `
+      <p>比较引入前后相同口径的任务。首行是推出期，其后移除额外提醒和补贴，至少两期常态观察才判断持续性。每人每期按主要方式只计一次，未完成仍保留在分母。</p>
+      <label>要完成的任务<input name="task" maxlength="120" value="${safe(tasks?.label)}"></label>
+      <div class="fields">${num('control', '对照组原分配人数', tasks?.control)}${num('trial', '试验组原分配人数', tasks?.trial)}
+      ${num('increment', '常态期每百人最低净增次数', tasks?.threshold)}</div>
+      ${list('periods', '每期一行。先对照组再试验组，各填本品、其他自家、外部付费、免费自办完成数', joined(tasks?.periods), '0, 10, 20, 10, 30, 8, 15, 5')}
+      ${check('taskRandom', '独立对象随机分组，全程追踪，任务与可用机会可比', tasks?.random)}
+      ${check('required', '本项目扩大投入必须先证明持续新增消费', tasks?.required)}
+    `,
+    )}
+    <p class="rdNote">独立随机组采用 Hoeffding 同时界限，按本模块列出的比例合计控制 5% 误差概率。观察组只描述差异。</p>
+    <div role="alert" class="rdError"></div><div class="rdActions"><button class="primary" type="submit">保存并复核</button>
+      ${plan ? '<button data-remove-cohort type="button" class="subtle">移除本组复核</button>' : ''}
+      <button data-act="close" class="linkbtn" type="button">取消</button></div></form>`,
+  )
+  const form = $('cohortForm')
+  const rest = () => (linkName(temp)?.cohorts || []).filter((x) => cohortKey(x) !== cohortKey(batch))
+  const remove = form.querySelector('[data-remove-cohort]')
+  if (remove)
+    remove.onclick = () => {
+      if (remove.textContent === '确认移除？') saveSales({ cohorts: rest() }, '已移除跨期对照，原试销保留')
+      else remove.textContent = '确认移除？'
+    }
+  form.onsubmit = (e) => {
+    e.preventDefault()
+    const data = new FormData(form)
+    const get = (k) => String(data.get(k) ?? '').trim()
+    const number = (s) => (/^-?\d+(\.\d+)?$/.test(s) ? Number(s) : NaN)
+    const split = (s) => (s ? s.split(/[,，\t\n]/).map((x) => x.trim()) : [])
+    const rows = (k) =>
+      get(k)
+        ? get(k)
+            .split(/\r?\n/)
+            .map((s) => split(s.trim()))
+        : []
+    const fraction = (s) => s.split('/').map(number)
+    try {
+      const item = {
+        sampleId,
+        sampleName,
+        channel,
+        price,
+        days: number(get('days')),
+        source: get('source'),
+        growth: data.has('growth')
+          ? {
+              ...Object.fromEntries(
+                Object.keys(cohortGrowthFields).map((k) => [k, k === 'margin' && !get(k) ? null : number(get(k))]),
+              ),
+              opportunities: split(get('opportunities')).map(number),
+              tail: split(get('tail')).map(fraction),
+            }
+          : null,
+        evolution: data.has('evolution')
+          ? {
+              threshold: number(get('upgrade')),
+              random: data.has('waveRandom'),
+              ...(data.has('role')
+                ? {
+                    role: {
+                      expect: number(get('expect')),
+                      signal: number(get('signal')),
+                      loss: number(get('loss')),
+                    },
+                  }
+                : {}),
+              waves: rows('waves').map((row) =>
+                row.map((s, i) => (i === 1 ? s : i > 2 ? fraction(s) : number(s))),
+              ),
+            }
+          : null,
+        tasks: data.has('tasks')
+          ? {
+              label: get('task'),
+              control: number(get('control')),
+              trial: number(get('trial')),
+              threshold: number(get('increment')),
+              required: data.has('required'),
+              random: data.has('taskRandom'),
+              periods: rows('periods').map((row) => row.map(number)),
+            }
+          : null,
+      }
+      const cohorts = readCohorts([...rest(), item])
+      saveSales({ cohorts }, '已根据当前试销复核')
+    } catch (error) {
+      form.querySelector('.rdError').textContent = error.message
+    }
+  }
+}
+if (typeof document !== 'undefined')
+  document.addEventListener('click', (e) => {
+    const button = e.target.closest('[data-cohort]')
+    if (!button || button.disabled) return
+    const group = cohortGroups(scopedSales(linkName(temp), temp)).find((g) => g.batch.id === button.dataset.cohort)
+    if (group) cohortForm(group)
+    else toast('本组批次已有变化，请重新核对。')
+  })
+
+;
+// Normalized UTF-8 snapshots, not payment notices. A row replaces the previous
+// state for that reference, never increments a running refund counter.
+const receiptHeaders = {
+  market: '日期,来源,产品,渠道,规格,整份报价,观察,链接',
+  sales:
+    '日期,凭据,客源,渠道,样本,独立,触达,付款,交付,全退,每单价,变动成本,获客,固定费,未退件数,部分退款,到期,复购,完整一期,同期老款单量,缺货未付,原来不买,跨品类替代,同类竞品转入,自家旧品转入',
+}
+function receiptRows(text, mode) {
+  if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
+  const lines = text
+    .replace(/^\uFEFF/, '')
+    .trim()
+    .split(/\r?\n/)
+  const header = receiptHeaders[mode]
+  if (lines.shift() !== header) throw Error('列名或顺序不符，请下载模板。')
+  if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
+  const size = header.split(',').length
+  return lines.map((line, i) => {
+    const cells = []
+    const read = /(?:"((?:[^"]|"")*)"|([^",]*))(?:,|$)/y
+    let start = 0
+    do {
+      const part = read.exec(line)
+      if (!part || cells.length >= size) throw Error('第 ' + (i + 2) + ' 行列数或引号有误。')
+      cells.push((part[1]?.replaceAll('""', '"') ?? part[2]).trim())
+      start = read.lastIndex
+    } while (start < line.length)
+    if (line.endsWith(',')) cells.push('')
+    if (cells.length !== size) throw Error('第 ' + (i + 2) + ' 行应有 ' + size + ' 列，不支持单元格内换行。')
+    return cells
+  })
+}
+function receiptDraft(mode, text, t, study) {
+  const sales = mode === 'sales'
+  const original = sales ? study?.batches : t.landscape?.rows
+  const rows = [...(original || [])]
+  const sample = sales && currentSaleSample(t)
+  const key = (x) =>
+    sales
+      ? saleReferenceKey(x.proof)
+      : JSON.stringify([x.date, x.source, x.product, x.channel, x.unit].map(landNorm))
+  const known = new Map()
+  rows.forEach((x, i) => {
+    if (!sales && x.topic !== 'competitor') return
+    const k = key(x)
+    known.set(k, known.has(k) ? -1 : i)
+  })
+  const seen = new Set(),
+    changes = []
+  let added = 0,
+    updated = 0
+  for (const [i, cells] of receiptRows(text, mode).entries()) {
+    try {
+      const bool = (s) => {
+        if (!['是', '否'].includes(s)) throw Error('独立与完整一期均需填是或否。')
+        return s === '是'
+      }
+      const n = (s, optional = false) => {
+        if (s === '' && optional) return null
+        if (!/^\d+(\.\d{1,2})?$/.test(s)) throw Error('金额或计数无效，请用非负数字。')
+        return Number(s)
+      }
+      let item
+      if (sales) {
+        const [
+          date,
+          proof,
+          source,
+          channel,
+          label,
+          unique,
+          reach,
+          paid,
+          delivered,
+          refunded,
+          price,
+          variable,
+          spend,
+          fixed,
+          units,
+          partial,
+          mature,
+          repeat,
+          period,
+          oldOrders,
+          stockouts,
+          newUse,
+          switched,
+          competitor,
+          own,
+        ] = cells
+        const bias = Object.keys(saleConditions).find((k) => saleConditions[k] === label)
+        if (!bias) throw Error('样本条件应为 ' + Object.values(saleConditions).join('、') + '。')
+        if (sample && date < sample.date) throw Error('试销早于当前样品登记日。')
+        item = {
+          date,
+          proof,
+          source,
+          channel,
+          bias,
+          independent: bool(unique),
+          sampleId: sample?.id || '',
+          sampleName: sample?.name || '',
+          reach: n(reach),
+          paid: n(paid),
+          delivered: n(delivered),
+          refunded: n(refunded),
+          price: n(price),
+          variable: n(variable),
+          spend: n(spend),
+          fixed: n(fixed),
+          units: n(units, true),
+          partial: n(partial, true),
+          mature: n(mature, true),
+          repeat: n(repeat, true),
+          oldOrders: n(oldOrders, true),
+          stockouts: n(stockouts, true),
+          newUse: n(newUse, true),
+          switched: n(switched, true),
+          competitor: n(competitor, true),
+          own: n(own, true),
+        }
+        if (bool(period)) {
+          if (!t.commercial) throw Error('完整一期需要已选择的商业方案。')
+          item.scope = trialScope(t.commercial)
+        }
+      } else {
+        const [date, source, product, channel, unit, price, observation, url] = cells
+        if (!price) throw Error('请提供实际观察到的报价。')
+        item = {
+          date,
+          source,
+          product,
+          channel,
+          unit,
+          price,
+          text: observation,
+          url,
+          topic: 'competitor',
+          gap: '',
+          market: null,
+        }
+        const issue = landRowError(item)
+        if (issue) throw Error(issue)
+      }
+      const k = key(item)
+      if (!k || seen.has(k)) throw Error('同一文件含重复或空凭据，报价请区分门店与规格。')
+      seen.add(k)
+      const index = known.get(k)
+      const old = rows[index]
+      if (index === -1 || old?.market) throw Error('与已关联的来源或多条旧记录冲突，请单独编辑。')
+      item.id = old?.id || crypto.randomUUID()
+      if (sales) {
+        if (
+          old &&
+          (old.sampleId !== item.sampleId ||
+            old.date !== item.date ||
+            old.sampleName !== item.sampleName ||
+            saleReferenceKey(old.channel) !== saleReferenceKey(item.channel))
+        )
+          throw Error('相同凭据的样品、渠道或日期冲突。')
+        // Missing follow-up columns do not reverse an already confirmed refund.
+        if (old)
+          for (const k of [...Object.keys(saleOrigins), ...Object.keys(saleOptional), 'repeat', 'oldOrders'])
+            if (item[k] == null && old[k] != null) item[k] = old[k]
+        item = readBatches([item])[0]
+        if (old && saleBinding([item]) === saleBinding([old])) continue
+      } else {
+        item.gap = old?.gap || ''
+        if (old && Object.keys(item).every((a) => item[a] === old[a])) continue
+        item.rev = (old?.rev || 0) + 1
+      }
+      if (old) {
+        rows[index] = item
+        updated++
+      } else {
+        rows.push(item)
+        added++
+      }
+      if (changes.length < 6)
+        changes.push(
+          [
+            old ? '更正' : '新增',
+            sales ? item.proof : item.product,
+            sales ? saleMoney(saleTotals([item]).balance) : '¥' + item.price,
+          ].join(' · '),
+        )
+    } catch (e) {
+      throw Error('第 ' + (i + 2) + ' 行 · ' + e.message)
+    }
+  }
+  let patch
+  if (sales) {
+    const batches = readBatches(rows)
+    const issue = saleReferenceIssue(batches)
+    if (issue) throw Error(issue)
+    const current = scopedSales({ ...study, batches }, t)
+    const totals = saleTotals(current.batches)
+    if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
+    changes.push(
+      '本版导入后结余 ' + saleMoney(totals.balance),
+      ledgerRisk(current) || assessBusinessScope(current, t),
+    )
+    patch = { batches }
+  } else {
+    const landscape = { ...t.landscape, rows }
+    if (!validLandscape(landscape)) throw Error('请核对重复观察与原始资料。')
+    patch = { landscape }
+  }
+  return {
+    patch,
+    added,
+    updated,
+    description: ['新增 ' + added + ' 条 · 更正 ' + updated + ' 条，未列出的旧记录保持原样。', ...changes]
+      .filter(Boolean)
+      .join('\n'),
+  }
+}
+function receiptForm(mode) {
+  const t = temp,
+    r = linkName(t),
+    sales = mode === 'sales'
+  const header = receiptHeaders[mode]
+  const sample = sales && currentSaleSample(t)
+  const hint = sales
+    ? '当前样品 · ' +
+      (sample?.name || '未绑定，仅作参考') +
+      '。同价独立首购批次一行，用不含隐私的唯一凭据，输入完整最新状态。只填成功退款总额，不重复计全退。件数、部分退款、到期、复购、同期老款单量、缺货未付人数和原选择未追踪留空，更正时空白保留原值，清零请填 0。独立、完整一期填是或否。样本填' +
+      Object.values(saleConditions).join('、') +
+      '。'
+    : '每个日期、来源门店、产品、渠道与规格一条。报价按整份人民币，链接可空。更正会使原机会假设待复核。'
+  modal(
+    sales ? '导入试销与退款' : '导入市场报价',
+    `<form class="rdForm" id="receiptForm">
+    <p class="rdNote">${safe(hint)}</p>
+    ${sales && t.commercial ? '<div class="trialScope">' + scopeCaption(t) + '完整一期指上述客群、周期和费用全部可比。自定义期长请自行核对不重叠。</div>' : ''}
+    <div class="rdActions"><button type="button" class="linkbtn" id="receiptTemplate">下载空白模板 ↓</button>
+      <input type="file" accept=".csv,.txt" aria-label="选择 CSV" id="receiptFile"></div>
+    <label>UTF-8 文件或粘贴表格（含表头）<textarea required id="receiptInput" maxlength="2000000">${header}\n</textarea></label>
+    <p id="receiptPreview" role="status"></p><div class="rdError" role="alert"></div>
+    <button type="submit" class="primary">检查并预览</button></form>`,
+  )
+  const f = $('receiptForm'),
+    box = $('receiptInput'),
+    preview = $('receiptPreview'),
+    submit = f.querySelector('[type=submit]')
+  const error = f.querySelector('.rdError')
+  let pending
+  const reset = () => {
+    pending = null
+    preview.textContent = ''
+    error.textContent = ''
+    submit.textContent = '检查并预览'
+  }
+  box.oninput = reset
+  $('receiptTemplate').onclick = () =>
+    downloadR('\uFEFF' + header + '\r\n', sales ? '试销台账.csv' : '市场报价.csv', 'text/csv')
+  const upload = $('receiptFile')
+  upload.onchange = async () => {
+    reset()
+    const file = upload.files[0]
+    if (!file) return
+    box.value = ''
+    try {
+      if (file.size > 2000000) throw Error('每次限 2 MB。')
+      const text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      if (file === upload.files[0] && f.isConnected) {
+        reset()
+        box.value = text
+      }
+    } catch {
+      error.textContent = '请使用 2 MB 内的 UTF-8 CSV 文件。'
+    }
+  }
+  f.onsubmit = async (e) => {
+    e.preventDefault()
+    try {
+      if (temp !== t || linkName(t) !== r) throw Error('方案或研究已更新，请重新打开导入。')
+      if (!pending || pending.text !== box.value) {
+        const draft = receiptDraft(mode, box.value, t, r)
+        preview.textContent = draft.description
+        if (!draft.added && !draft.updated) {
+          preview.textContent += '\n没有变更，不重复写入。'
+          return
+        }
+        pending = { ...draft, text: box.value }
+        submit.textContent = draft.updated ? '确认更正并复核' : '确认导入'
+        return
+      }
+      submit.disabled = true
+      if (sales) await saveSales(pending.patch, '试销已导入并复核')
+      else await commitRD(pending.patch, '已更新市场报价')
+    } catch (err) {
+      reset()
+      error.textContent = err.message
+    } finally {
+      submit.disabled = false
+    }
+  }
+}
+if (typeof document !== 'undefined')
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-receipt]')
+    if (b && !b.disabled) receiptForm(b.dataset.receipt)
+  })
+
+;
 // Read-through links. Only user overrides are persisted. Never put derived text
 // in the observed evidence, model input, approved specification or sales ledger.
 function matchingLayers(x, t) {
@@ -20056,6 +23270,12 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     own?.title &&
     own.alt.trim() !== own.title.trim() &&
     own.ev?.find((e) => e.kind === 'old' && observedEvidence(e))
+  const needs = own?.pyramid ? own : !outdated && prior?.pyramid ? prior : null
+  const priority = needs ? (needs !== own ? '前版参考，按新客群复测。' : '') + pyramidFocus(needs) : ''
+  const revision = t.commercial && own?.kind !== 'internal' && own?.batches?.length ?
+    trialRevision(t,scopedSales(own,t)) : null
+  const horizon = (own?.kind==='subscription' && subscriptionRisk(scopedSales(own,t))) ||
+    (own?.cohorts?.length ? cohortsRisk(scopedSales(own,t),t) : '')
   const gap = x
     ? '待验证 · ' + state.title + '。观察' + metric
     : old
@@ -20074,9 +23294,13 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
             ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标人数？'
             : ''
   return {
-    source,
+    source, priority, revision, horizon,
+    priceTest: t.commercial && t.landscape && own?.kind!=='internal' ?
+      priceStress(t.commercial,t.commercial.index,landState(t,own).current.filter(x=>x.topic==='competitor' && x.price)) : '',
     kind: own?.kind ?? source?.kind,
-    salesWarning: t.commercial && own?.kind !== 'internal' && lossWarning(scopedSales(own,t)),
+    salesWarning: own?.kind !== 'internal' && [...new Set([
+      t.commercial && lossWarning(scopedSales(own,t)), revision?.hold, horizon,
+    ].filter(Boolean))].join('。'),
     states,
     usable,
     state,
@@ -20086,7 +23310,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     scope,
     metric,
     old,
-    gap: gap.slice(0, 160),
+    gap: (gap || priority).slice(0, 160),
   }
 }
 function demandReading(d) {
@@ -20116,18 +23340,28 @@ function nextExperiment(t, m, d) {
         stage: 1,
         hypothesis: d.gap,
         method:
-          '针对旧做法记录 ' + d.old.id + ' 复现同一任务，允许沿用旧办法或放弃，再观察切换后的任务去向。',
+          ('针对旧做法记录 ' + d.old.id + ' 复现同一任务，允许沿用旧办法或放弃，再观察切换后的任务去向。' + (d.priority||'')).slice(0,800),
         metric: '实际切换人数、仍沿用旧办法的人数和两版各自完成的任务量。',
         threshold: '如果原有任务与投入没有转移，先核实是否只是额外使用。',
       }
-    if (!hypothesis) return null
+    if (!hypothesis) return d.priority ? {stage:1,hypothesis:d.priority.slice(0,800),
+      method:'同一人同一次选择，记录不买、替代以及缺少单项时能否补偿。',metric:'同人同时要求、实际放弃、付款率和新增贡献。',
+      threshold:'与可行简化版和现状复测，优势不足以覆盖投入就暂缓。'} : null
+    if (d.priority) hypothesis.method = (d.priority+' '+hypothesis.method).slice(0,800)
     if (d.fromPrior) hypothesis.hypothesis = '前版参考，需重新验证。' + hypothesis.hypothesis
     return hypothesis
   }
   const c = t.comparison && contribution(t)
   const business = t.commercial && d.kind !== 'internal' && routeExperiment(t.commercial)
+  if (business && d.revision?.calc) {
+    business.threshold = d.revision.threshold + '。原方案已保留，复测销量与实际支出，未胜过对照前暂停扩大。'
+    business.metric = t.commercial.period + ' · 最近完整一期实交未退 ' + d.revision.units +
+      selectedRoute(t).unit + '，同口径复测实际结余、退款与获客。'
+  }
   const measure = [
     business?.metric,
+    d.priceTest && '市场对照 · '+d.priceTest+'。单独验证价格变化后的真实销量。',
+    business && t.commercial.portfolio && '同一周期跟踪老款、竞品、未购买及全产品线净增，记录竞争者是否跟进。',
     m.goal && '原目标　' + m.goal,
     m.metric,
     d.metric,
@@ -20154,12 +23388,12 @@ function nextExperiment(t, m, d) {
   return {
     stage: c ? 7 : (hypothesis?.stage ?? 1),
     hypothesis: [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800),
-    method: [d.salesWarning, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
+    method: [d.salesWarning, d.priority, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
       .slice(0, 800),
     metric: [...new Set(measure.filter(Boolean))].join('　').slice(0, 800),
-    threshold: [business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
+    threshold: [d.horizon, business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
       .filter(Boolean)
       .join(' ').slice(0, 800),
   }
@@ -20442,7 +23676,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
     '运营　' + reqPurposes[r.kind][1],
     ...(c.out.length
       ? [
-          '## 同期经济估算 · ' + (r.actual && r.period && r.book ? '用户实账' : '情景，未核对实账'),
+          '## 同期经济估算 · ' + (j.sales.confirmed && r.period && r.book ? '用户实账' : '情景，未核对实账'),
           ...Object.keys(reqNum)
             .filter((k) => r.cost[k] !== '' && r.cost[k] != null)
             .map((k) => reqNum[k] + '　' + r.cost[k]),
@@ -20451,6 +23685,9 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
         ]
       : []),
     salesReport(r, t),
+    r.pyramid && pyramidReport(r),
+    t && cohortsSummary(scopedSales(r, t), t),
+    includeMix && t?.commercial && trialReviewLines(t, scopedSales(r,t)).join('\n'),
     ...marketSignals(r).map(
       ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
     ),
@@ -20739,6 +23976,16 @@ function readStudy(raw) {
     const n = costValue(k, raw.cost?.[k])
     if (n !== null) r.cost[k] = String(n)
   }
+  if (raw.saleBinding !== undefined) {
+    if (typeof raw.saleBinding !== 'string') throw Error('试销核账依据无效。')
+    if (salesGroups(r).some(g => saleBinding(g.rows) === raw.saleBinding)) r.saleBinding = raw.saleBinding
+    else r.actual = false
+  }
+  if (r.actual && r.batches.length) {
+    const match = salesGroups(r).find(g => g.aligned)
+    if (match) r.saleBinding = saleBinding(match.rows)
+    else r.actual = false
+  }
   const ids = new Set()
   let used = 0
   r.ev = raw.ev.map((e) => {
@@ -20770,11 +24017,13 @@ function readStudy(raw) {
   })
   if (Number.isSafeInteger(raw.cursor) && raw.cursor <= maxEvidenceId + 1)
     r.cursor = Math.max(r.cursor, raw.cursor)
-  if (raw.relations !== undefined) {
-    r.relations = readRelations(raw.relations)
+  if (raw.cohorts !== undefined) r.cohorts = readCohorts(raw.cohorts)
+  if (raw.pyramid !== undefined) r.pyramid = readPyramid(raw.pyramid)
+  if (raw.relations !== undefined || r.pyramid) {
+    if (raw.relations !== undefined) r.relations = readRelations(raw.relations)
     // Neither a future id nor a future edit may resurrect an invalid citation.
     const edits = new Map(r.ev.map(e => [e.id, e.edit || 0]))
-    for (const x of r.relations)
+    for (const x of [...(r.relations || []), ...(r.pyramid ? [r.pyramid] : [])])
       for (const ref of x.refs)
         if (Number(ref.id.slice(1)) >= r.cursor || (edits.has(ref.id) && ref.edit > edits.get(ref.id))) throw Error()
   }
@@ -21280,13 +24529,14 @@ function marketSignals(r) {
   const price = rows.filter((e) =>
     /[¥￥$₩€]\s*[\d,.]+|[\d,.]+\s*(?:元|日元|美元|韩元|欧元|港币|円|원|USD|JPY)/i.test(e.text),
   )
+  const rejected = /(?:未|不|没有|拒绝|放弃|停止|取消|不再|不会|没再|不想|不愿)(?:再|有|考虑|继续|打算|想|愿意)?\s*(?:复购|续约|多次购买|再次购买|重复购买|回购|转介绍)|(?:no|not|never|won.t)\s+(?:repurchas|buy again)/i
   const friction = rows.filter(
     (e) =>
       /坏了|开裂|太贵|麻烦|不方便|卡住|异味|退货|退款|投诉|差评|放弃|一星|两星|broken|refund|expensive|doesn.t work|crack|불편|壊れ|面倒/i.test(
         e.text,
-      ) || /· [12] 星/.test(e.via),
+      ) || rejected.test(e.text) || /· [12] 星/.test(e.via),
   )
-  const repeat = rows.filter((e) =>
+  const repeat = rows.filter((e) => !rejected.test(e.text) &&
     /复购|续约|多次购买|再次购买|重复购买|转介绍|买了第二|回购|repurchas|bought again|リピート|재구매/i.test(
       e.text,
     ),
@@ -21633,6 +24883,12 @@ async function saveWorkspace({ plans, research, backup, linked = temp.review, pr
 }
 function revisedStudy(r, changes) {
   const next = { ...r, ...changes, rev: r.rev + 1, date: dayR() }
+  // All ledger writes, including imports, revoke only the confirmation. Keep
+  // the user's cost inputs so the difference can be reviewed before replacing.
+  if (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches)) {
+    next.actual = false
+    delete next.saleBinding
+  }
   // A removed or edited excerpt may have been quoted in either summary.
   if (changes.ev && r.ev.some((e, i) => e !== next.ev[i])) {
     delete next.ai
@@ -21878,6 +25134,8 @@ function rReport() {
       (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
       (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :
         rbutton('tab', '查看关系与反例 →', 'linkbtn', 'relations'))) : '') +
+    (r.pyramid ? section('需求金字塔','<p>'+safe(pyramidSummary(r))+'</p>') : '') +
+    (demand.revision?.text ? section('本版试销修订','<p>'+safe(demand.revision.text)+'</p>') : '') +
     (temp.comparison ? '<details class="rLayers"><summary>查看组合贡献与对照</summary>' +
       contributionPanel(temp, false) + '</details>' : '') +
     fullDetail +
@@ -21891,7 +25149,7 @@ function rReport() {
           '经营边界',
           rMetrics(cost) +
             '<p class="smallr">' +
-            safe(r.actual && r.period && r.book ? '实账 · ' + r.book : '情景测算') +
+            safe(j.sales.confirmed && r.period && r.book ? '实账 · ' + r.book : '情景测算') +
             ' ' +
             rbutton('tab', '编辑测算 →', 'linkbtn', 'cost') +
             '</p>',
@@ -21966,6 +25224,7 @@ function rMetrics(cost) {
 }
 function rCosts() {
   const r = study
+  const sales = salesEvidence(scopedSales(r, temp))
   return (
     '<div class="rdHead"><p class="guideR">单位为元，未知请留空。</p>' +
     rdButton('supply', deliveryProfile(brief) ? '容量与资金 →' : '供应链与资金 →') +
@@ -21977,6 +25236,7 @@ function rCosts() {
         specCost(temp.spec.bom).toFixed(2) +
         '。请分开核算预留支出和逐单履约费，实账按实际支出填写。</p>'
       : '') +
+    (sales.risk ? '<p class="rdNote">' + safe(sales.risk) + '</p>' : '') +
     '<form id="rNumbers">' +
     '<label>统计周期<input maxlength="50" name="period" placeholder="如 2026 年 11 月" value="' +
     safe(r.period) +
@@ -22000,9 +25260,9 @@ function rCosts() {
     '<label>数据出处与限制<input name="book" maxlength="240" placeholder="例如对账单，剔除退款与内部单" value="' +
     safe(r.book) +
     '"></label><label class="checkR"><input type="checkbox" name="actual" ' +
-    (r.actual ? 'checked' : '') +
+    (sales.confirmed ? 'checked' : '') +
     '> 来自同一周期的实际经营记录</label><button type="submit" class="primary">更新判断</button></form>' +
-    '<details class="rLayers"><summary>计算口径</summary><p>每单贡献为净实收减变动成本。获客费用单列，避免重复。回本单量为本期固定费用与获客投入之和除以正的每单贡献，向上取整。同期经营结余用单量乘贡献，再扣两项支出。未填获客费用时另行标记。该结果未考虑其他未列项目。</p><p>获取一个新付费客户的成本为同渠道同期获客支出除以新增付费人数。现金缓冲为可用现金除以稳定的月净消耗，不适用于明显季节性业务。</p></details>'
+    '<details class="rLayers"><summary>计算口径</summary><p>匹配试销时，使用净实收与变动成本的批次总额，单均金额仅展示。手工情景用单量乘每单贡献，再扣固定费用和获客费用。回本单量为两项费用之和除以正的单均贡献，向上取整。未填获客费用时另行标记。该结果未考虑其他未列项目。</p><p>获取一个新付费客户的成本为同渠道同期获客支出除以新增付费人数。现金缓冲为可用现金除以稳定的月净消耗，不适用于明显季节性业务。</p></details>'
   )
 }
 
@@ -22016,13 +25276,29 @@ async function saveCosts(form) {
     if (!field.validity.valid) return
     if (values[name] !== '') values[name] = String(field.valueAsNumber)
   }
+  const confirmed = salesEvidence(scopedSales(study, temp)).confirmed
   const changed =
     Object.keys(values).some((k) => (study.cost[k] ?? '') !== values[k]) ||
     (study.period || '') !== period.trim() ||
     (study.book || '') !== book.trim() ||
-    !!study.actual !== !!actual
+    confirmed !== !!actual
   if (!changed) return
-  const saved = await storeR({ cost: values, period: period.trim(), book: book.trim(), actual: !!actual }, true)
+  const changes = { cost: values, period: period.trim(), book: book.trim(), actual: !!actual }
+  if (confirmed && changes.actual && study.batches?.length) {
+    form.elements.actual.checked = false
+    changes.actual = false
+  }
+  if (changes.actual && study.batches?.length) {
+    const current = scopedSales({ ...study, ...changes, actual: false }, temp)
+    const matched = salesGroups(current).find((g) => g.aligned)
+    if (!matched) {
+      form.elements.actual.checked = false
+      toast('未唯一匹配当前试销组，请从试销台账带入并核实对应批次。')
+      return
+    }
+    changes.saleBinding = saleBinding(matched.rows)
+  }
+  const saved = await storeR(changes, true)
   if (saved && !queuedClick) rReport()
 }
 
@@ -27054,7 +30330,7 @@ function priorStudy(t) {
 function priorReference(q) {
   const own = linkName(temp)
   const prior = priorStudy(temp)
-  const r = own && (own.ev.length || own.relations?.length || own.batches?.length || !prior) ? own : prior
+  const r = own && (own.ev.length || own.pyramid || own.relations?.length || own.batches?.length || !prior) ? own : prior
   if (!r || (r === prior && temp.originRev !== r.rev) || (r.subject && r.subject !== brief.t)) return {}
   return norm(q) === norm(r.q) ? { originStudy: r.uid, originRev: r.rev } : {}
 }
@@ -27074,7 +30350,7 @@ function basisBar() {
       : labButton('revise', b.match || b.custom ? '修改条件' : '通用方案 · 补充条件', 'linkbtn')
   return `<div class="basisText"><div class="resultTitle"><h2>${demo ? '<small>示例</small>' : ''}${safe(b.q)}</h2><small>${types[b.t][0]}</small>${adjust}</div>
  ${r ? '<span>' + safe(basisStatus(r)) + '</span>' : ''}</div>
- <div class="rbuttons">${rbutton('basis', '市场分析', 'outlined', 'market')}${rbutton('fromPlan', '真需求验证')}${rbutton('basis', '成本测算', 'outlined', 'cost')}${rbutton('history', '历史依据', 'linkbtn')}</div>`
+ <div class="rbuttons">${rbutton('basis', '市场分析', 'outlined', 'market')}${rbutton('fromPlan', '真需求验证')}${rbutton('basis', '需求金字塔', 'linkbtn', 'relations')}${rbutton('basis', '成本测算', 'outlined', 'cost')}${rbutton('history', '历史依据', 'linkbtn')}</div>`
 }
 function planLink() {
   const r = linkName(temp),
@@ -27174,7 +30450,7 @@ function nextDirection(r, d, previous) {
   const j = judge(scopedSales(r, temp)),
     markets = r.ev.filter((e) => e.kind === 'market')
   const pick = (ids, reason) => ({ id: ids.find((id) => id !== previous), reason, j })
-  if (!j.noncommercial && (j.items[2].tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over))
+  if (!j.noncommercial && (j.sales.risk || j.items[2].tag === '有反证' || j.cost.loss || j.cost.low || j.cost.over))
     return pick(['15F', '16D'], '交付或成本风险')
   if (j.items[0].tag === '有反证') return pick(['01A', '02A'], '需求反证，缩小人群或场景')
   const sample = latestSample(temp)
@@ -28167,6 +31443,10 @@ function changePreview({ key, title, saved, row, historic, retained }) {
   const labels = key === plansKey ? new Map(edits) : new Map(Object.entries(reqFields))
   labels.set('ev', '研究材料')
   labels.set('relations', '需求关系')
+  labels.set('pyramid', '需求金字塔')
+  labels.set('cohorts', '跨期对照')
+  labels.set('batches', '试销明细')
+  labels.set('saleBinding', '核账依据')
   labels.set('comparison', '组合贡献验证')
   labels.set('commercial', '商业方案与经营假设')
   labels.set('review', '关联研究')
