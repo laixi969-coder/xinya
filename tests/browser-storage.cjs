@@ -7,7 +7,10 @@ module.exports = function browserStorage(page, replacement) {
     open.onupgradeneeded = () => open.transaction.abort()
     open.onsuccess = () => {
       const db = open.result
-      const tx = db.transaction('documents', replacement ? 'readwrite' : 'readonly')
+      const stores = ['documents']
+      if (db.objectStoreNames.contains('migration')) stores.push('migration')
+      const tx = db.transaction(stores, replacement ? 'readwrite' : 'readonly')
+      const marker = stores.length === 2 ? tx.objectStore('migration').get('legacy') : null
       db.close()
       const store = tx.objectStore('documents')
       if (replacement) store.put(replacement.value, replacement.key)
@@ -16,6 +19,7 @@ module.exports = function browserStorage(page, replacement) {
       tx.onabort = () => reject(tx.error)
       tx.oncomplete = () => resolve({
         documents: Object.fromEntries(keys.result.map((key, i) => [key, values.result[i]])),
+        marker: marker?.result,
         local: { ...localStorage },
         session: { ...sessionStorage },
       })

@@ -789,6 +789,13 @@ body:has(dialog[open]) {
   font-size: 14px;
   line-height: 1.75;
 }
+#legacyState + ul {
+  overflow-wrap: anywhere;
+}
+#legacyState + ul summary {
+  color: var(--primary);
+  cursor: pointer;
+}
 .comrow {
   margin-top: 18px;
   padding-top: 14px;

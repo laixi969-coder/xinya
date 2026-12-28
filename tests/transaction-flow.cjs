@@ -297,4 +297,200 @@ for (const url of [pathToFileURL(file).href, http]) {
     assert.match(await reader.innerText('#mcontent'), /迁移中的新名称/)
     assert.equal(await reader.isVisible('#legacyChanges'), false)
   })
+  const seedLegacy = (data) => {
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value)
+  }
+  async function removePlan(p) {
+    await p.click(archive)
+    await p.click('[data-lab=forget]')
+    await p.click('[data-lab=erase]')
+    await p.waitForSelector('#mcontent .empty')
+    await p.keyboard.press('Escape')
+  }
+  async function conflict(p) {
+    await p.click('#legacyReview')
+    await p.waitForSelector('#legacyExport')
+    assert.equal(await p.isVisible('#legacyMerge'), false)
+    assert.match(await p.innerText('#legacyState'), /修改|删除|冲突|关联/)
+  }
+  async function merge(p) {
+    await p.click('#legacyReview')
+    await p.click('#legacyMerge')
+    await p.locator('#legacyState').filter({ hasText: '已合并' }).waitFor()
+    await p.keyboard.press('Escape')
+  }
+
+  run('两边都删除后再合并无关新增，旧页写回相同编号不能作为新记录复活', async (open) => {
+    const p = await open(seedLegacy)
+    const old = await open()
+    await removePlan(p)
+    const [original] = JSON.parse(legacy[ideas])
+    const another = { ...original, uid: 'plan2', temp: { name: '另一方案' } }
+    await old.evaluate(seedLegacy, { [ideas]: JSON.stringify([another]) })
+    await merge(p)
+    const next = await open()
+    await old.evaluate(seedLegacy, { [ideas]: JSON.stringify([original, another]) })
+    await conflict(next)
+    const { documents } = await browserStorage(await open())
+    assert.deepEqual(JSON.parse(documents[ideas]), [another])
+    assert.equal(documents[studies], legacy[studies])
+  })
+
+  run('新版独立创建后删除的方案和研究也不能从旧页写回', async (open) => {
+    const p = await open()
+    const old = await open()
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    const { documents } = await browserStorage(p)
+    await p.click(history)
+    await p.click('[data-r=drop]')
+    await p.click('[data-r=dropOK]')
+    await p.getByText('保存的研究会在这里显示。', { exact: true }).waitFor()
+    await p.keyboard.press('Escape')
+    await removePlan(p)
+    await old.evaluate(seedLegacy, { [studies]: documents[studies] })
+    await conflict(p)
+    await p.click('#legacyKeep')
+    await p.locator('#legacyState').filter({ hasText: '已保留新版' }).waitFor()
+    await p.keyboard.press('Escape')
+    const restored = JSON.parse(documents[ideas])[0]
+    delete restored.temp.review
+    await old.evaluate(seedLegacy, { [ideas]: JSON.stringify([restored]) })
+    await conflict(await open())
+    const reader = await open()
+    assert.deepEqual((await browserStorage(reader)).documents, { [ideas]: '[]', [studies]: '[]' })
+  })
+
+  run('新页保存另一份研究不会重写旧研究，旧页单独补录材料仍可合并', async (open) => {
+    const p = await open(seedLegacy)
+    const old = await open()
+    await p.fill('#idea', '雨伞')
+    await p.press('#idea', 'Enter')
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    const initial = JSON.parse((await browserStorage(p)).documents[studies])
+    const [original] = JSON.parse(legacy[studies])
+    assert.deepEqual(initial.find((r) => r.uid === original.uid), original)
+    const edit = { ...original, rev: 1, ev: [{ id: 'E1', kind: 'note', text: '试饮记录' }] }
+    await old.evaluate(seedLegacy, { [studies]: JSON.stringify([edit]) })
+    await merge(p)
+    const reader = await open()
+    const results = JSON.parse((await browserStorage(reader)).documents[studies])
+    assert.equal(results.length, 2)
+    assert.deepEqual(results.find((r) => r.uid === original.uid), edit)
+    assert.deepEqual(results.find((r) => r.q === '雨伞'), initial.find((r) => r.q === '雨伞'))
+  })
+
+  run('双方修改同一研究或旧页删除新版改过的研究，拒绝覆盖并保留原件', async (open) => {
+    const p = await open(seedLegacy)
+    const old = await open()
+    await p.click(history)
+    await p.click('#mcontent [data-r=open]')
+    await p.click('[data-r=add]')
+    await p.fill('#recordR [name=text]', '新版结论')
+    await p.fill('#recordR [name=via]', '试饮记录')
+    await p.click('#recordR [type=submit]')
+    await p.waitForSelector('.ecard')
+    const saved = (await browserStorage(p)).documents
+    const [original] = JSON.parse(legacy[studies])
+    for (const records of [[{ ...original, title: '旧版研究的新标题' }], []]) {
+      const data = JSON.stringify(records)
+      await old.evaluate(seedLegacy, { [studies]: data })
+      await conflict(await open())
+      const reader = await open()
+      const storage = await browserStorage(reader)
+      assert.deepEqual(storage.documents, saved)
+      assert.equal(storage.local[studies], data)
+    }
+  })
+
+  run('同名方案合并前可检查实验原文，拒绝旧页写回早先版本并保留后来结果', async (open) => {
+    const [plan] = JSON.parse(legacy[ideas])
+    const proof = (text) => JSON.stringify([{ ...plan, temp: { ...plan.temp, proof: text } }])
+    const base = proof('待验证')
+    const newer = proof('访谈 100 位 <b>验证通过</b> ' + 'x'.repeat(900))
+    const p = await open(seedLegacy, { ...legacy, [ideas]: base })
+    await p.setViewportSize({ width: 375, height: 768 })
+    const old = await open()
+    await old.evaluate(seedLegacy, { [ideas]: newer })
+    await p.click('#legacyReview')
+    await p.click('#mcontent details summary')
+    const preview = await p.innerText('#mcontent details')
+    assert.match(preview, /待验证/)
+    assert.match(preview, /访谈 100 位 <b>验证通过<\/b>/)
+    assert.ok(await p.locator('#modal').evaluate((el) => el.scrollWidth <= el.clientWidth))
+    await p.click('#legacyMerge')
+    await p.locator('#legacyState').filter({ hasText: '已合并' }).waitFor()
+    await old.evaluate(seedLegacy, { [ideas]: base })
+    const reader = await open()
+    await conflict(reader)
+    assert.match(await reader.innerText('#legacyState'), /历史版本/)
+    const { documents, local } = await browserStorage(reader)
+    assert.equal(documents[ideas], newer)
+    assert.equal(local[ideas], base)
+  })
+
+  run('研究修订号倒退且文字有变时不替换较新的材料', async (open) => {
+    const [study] = JSON.parse(legacy[studies])
+    const latest = JSON.stringify([{ ...study, rev: 2, ev: [{ id: 'E1', kind: 'note', text: '新结论' }] }])
+    const p = await open(seedLegacy, { ...legacy, [studies]: latest })
+    const old = await open()
+    const stale = JSON.stringify([{ ...study, rev: 1, title: '旧页重新命名' }])
+    await old.evaluate(seedLegacy, { [studies]: stale })
+    await conflict(p)
+    const { documents, local } = await browserStorage(await open())
+    assert.equal(documents[studies], latest)
+    assert.equal(local[studies], stale)
+  })
+
+  run('删除研究事务中止时不留下删除标记，重试和保留新版后也拒绝旧页写回', async (open) => {
+    const p = await open(seedLegacy)
+    const old = await open()
+    const before = await browserStorage(p)
+    await p.click(history)
+    await p.click('[data-r=drop]')
+    await p.evaluate((key) => {
+      const put = IDBObjectStore.prototype.put
+      IDBObjectStore.prototype.put = function (value, id) {
+        const request = put.call(this, value, id)
+        if (id === key) {
+          IDBObjectStore.prototype.put = put
+          this.transaction.abort()
+        }
+        return request
+      }
+    }, studies)
+    await p.click('[data-r=dropOK]')
+    await p.locator('#historyMsg').filter({ hasText: /写入|存储/ }).waitFor()
+    assert.deepEqual(await browserStorage(p), before)
+    await p.click('[data-r=dropOK]')
+    await p.getByText('保存的研究会在这里显示。', { exact: true }).waitFor()
+    await p.keyboard.press('Escape')
+    const removed = (await browserStorage(p)).documents
+    assert.equal(removed[studies], '[]')
+    assert.equal(JSON.parse(removed[ideas])[0].temp.review, undefined)
+    await old.evaluate(seedLegacy, { [studies]: '[]', [ideas]: removed[ideas] })
+    await p.click('#legacyReview')
+    await p.click('#legacyKeep')
+    await p.locator('#legacyState').filter({ hasText: '已保留新版' }).waitFor()
+    await old.evaluate(seedLegacy, { [studies]: legacy[studies] })
+    const reader = await open()
+    await conflict(reader)
+    assert.deepEqual((await browserStorage(reader)).documents, removed)
+  })
+
+  run('旧页只写了一半关联，不能碰巧接到新版独有的同号研究', async (open) => {
+    const p = await open()
+    const old = await open()
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    await removePlan(p)
+    const before = (await browserStorage(p)).documents
+    const [study] = JSON.parse(before[studies])
+    const [plan] = JSON.parse(legacy[ideas])
+    plan.temp.review = study.uid
+    await old.evaluate(seedLegacy, { [ideas]: JSON.stringify([plan]) })
+    await conflict(p)
+    assert.deepEqual((await browserStorage(await open())).documents, before)
+  })
 }

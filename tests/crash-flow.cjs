@@ -3,6 +3,7 @@ const { chromium } = require('playwright-core')
 const { spawn } = require('node:child_process')
 const { once } = require('node:events')
 const { createInterface } = require('node:readline')
+const { createHash } = require('node:crypto')
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
@@ -69,18 +70,27 @@ async function runChrome(profile, task) {
   }
 }
 
-// Stop JS between the first and second document writes, before IndexedDB can commit.
+// Stop JS after enqueuing the marker or between the first and second document writes.
 // The transaction is left active. Recovery must come from the real browser restart.
-function pauseSecondWrite() {
+function pauseWrite(mergeStep) {
   const put = IDBObjectStore.prototype.put
   const keys = []
+  let documents = 0
   IDBObjectStore.prototype.put = function (value, key) {
-    if (this.name === 'documents' && keys.push(key) === 2) debugger
-    return put.call(this, value, key)
+    if (this.name === 'documents') {
+      keys.push(key)
+      if (++documents === 2) debugger
+    }
+    const request = put.call(this, value, key)
+    if (mergeStep && this.name === 'migration') {
+      keys.push(key)
+      if (mergeStep === 'marker') debugger
+    }
+    return request
   }
 }
 
-async function interrupt(p, crash, trigger) {
+async function interrupt(p, crash, trigger, expected = [ideas, studies]) {
   const cdp = await p.context().newCDPSession(p)
   await cdp.send('Debugger.enable')
   const paused = once(cdp, 'Debugger.paused', { signal: AbortSignal.timeout(10000) })
@@ -90,7 +100,7 @@ async function interrupt(p, crash, trigger) {
     expression: 'keys',
     returnByValue: true,
   })
-  assert.deepEqual(result.value.sort(), [ideas, studies])
+  assert.deepEqual(result.value.sort(), expected)
   await crash()
 }
 
@@ -128,20 +138,25 @@ async function draft(p) {
 }
 const research = '#basis [data-r=fromPlan]'
 
-test('Chrome 在迁移、关联保存中途和成功后异常终止，重启均可恢复', async (t) => {
+function privateProfile(t) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'xinya-crash-'))
   t.after(() => fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 }))
-  const start = (task) => runChrome(profile, task)
+  return (task) => runChrome(profile, task)
+}
 
+async function setLegacy(p, records) {
+  await p.evaluate((data) => {
+    for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value)
+  }, records)
+}
+
+test('Chrome 在迁移、关联保存中途和成功后异常终止，重启均可恢复', async (t) => {
+  const start = privateProfile(t)
   // Flush the legacy fixture during a clean shutdown before simulating a crash.
-  await start(async (p) => {
-    await p.evaluate((data) => {
-      for (const [key, value] of Object.entries(data)) localStorage.setItem(key, value)
-    }, legacy)
-  })
+  await start((p) => setLegacy(p, legacy))
   await start(async (p, crash) => {
     assert.deepEqual(await p.evaluate(() => ({ ...localStorage })), legacy)
-    await p.addInitScript(pauseSecondWrite)
+    await p.addInitScript(pauseWrite)
     await interrupt(p, crash, () => p.goto(app + '#lab', { waitUntil: 'commit' }))
   })
   await start(async (p, crash) => {
@@ -151,7 +166,7 @@ test('Chrome 在迁移、关联保存中途和成功后异常终止，重启均�
     await openApp(p)
     assert.deepEqual((await browserStorage(p)).documents, legacy)
     await draft(p)
-    await p.evaluate(pauseSecondWrite)
+    await p.evaluate(pauseWrite)
     await interrupt(p, crash, () => p.click(research))
   })
   await start(async (p, crash) => {
@@ -180,5 +195,72 @@ test('Chrome 在迁移、关联保存中途和成功后异常终止，重启均�
     await p.click(research)
     await p.waitForSelector('#rDoc')
     assert.deepEqual((await browserStorage(p)).documents, documents)
+  })
+})
+
+test('确认合并时 Chrome 连续中断，迁移标记与方案、研究一起回滚，重试成功后不重复', async (t) => {
+  const start = privateProfile(t)
+  const [plan] = JSON.parse(legacy[ideas])
+  const [study] = JSON.parse(legacy[studies])
+  const addition = {
+    uid: 'plan2', choice: plan.choice, brief: { ...plan.brief, q: '咖啡' },
+    temp: { name: '旧页咖啡', review: 'study2' },
+  }
+  const linked = { ...study, uid: 'study2', q: '咖啡', title: '旧页试饮' }
+  const oldPage = {
+    [ideas]: JSON.stringify([addition, plan]),
+    [studies]: JSON.stringify([linked, study]),
+  }
+  let before
+  await start(async (p) => {
+    await setLegacy(p, legacy)
+    await openApp(p)
+    // Save one new pair in IndexedDB, then simulate another pair from an older HTML file.
+    await draft(p)
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    await setLegacy(p, oldPage)
+    before = await browserStorage(p)
+    assert.deepEqual(before.local, oldPage)
+    assert.equal(JSON.parse(before.documents[ideas]).length, 2)
+    assert.equal(JSON.parse(before.documents[studies]).length, 2)
+  })
+  for (const step of ['marker', 'documents', 'success']) {
+    await start(async (p, crash) => {
+      // Check recovery before startup can read or reconcile either copy.
+      assert.deepEqual(await browserStorage(p), before)
+      await openApp(p)
+      await p.click('#legacyReview')
+      await p.waitForSelector('#legacyMerge')
+      const confirm = () => p.click('#legacyMerge')
+      if (step === 'success') {
+        await confirm()
+        await p.locator('#legacyState').filter({ hasText: '已合并' }).waitFor()
+        await crash()
+      } else {
+        await p.evaluate(pauseWrite, step)
+        await interrupt(p, crash, confirm, step === 'marker' ? ['legacy'] : [ideas, studies, 'legacy'])
+      }
+    })
+  }
+  await start(async (p) => {
+    const saved = await browserStorage(p)
+    assert.deepEqual(saved.local, oldPage)
+    const hash = (text) => createHash('sha256').update(text).digest('base64')
+    for (const [key, extra] of [[ideas, addition], [studies, linked]]) {
+      const rows = JSON.parse(saved.documents[key])
+      assert.deepEqual(rows.filter((r) => r.uid === extra.uid), [extra])
+      assert.deepEqual(rows.filter((r) => r.uid !== extra.uid), JSON.parse(before.documents[key]))
+      assert.equal(saved.marker[key].hash, hash(oldPage[key]))
+      assert.equal(new Map(saved.marker[key].rows).get(extra.uid), hash(JSON.stringify(extra)))
+    }
+    await openApp(p)
+    await p.click('.labtitle [data-lab=archive]')
+    await p.locator('#mcontent .summary').filter({ hasText: '旧页咖啡' }).locator('[data-lab=load]').click()
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    assert.equal(await p.innerText('#rname'), '旧页试饮')
+    assert.equal(await p.isVisible('#legacyChanges'), false)
+    assert.deepEqual(await browserStorage(p), saved)
   })
 })

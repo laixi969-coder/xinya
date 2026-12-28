@@ -12,6 +12,21 @@ function fixture(rows) {
   return { open: () => open('records'), saved: () => JSON.parse(data.get('records')) }
 }
 
+test('另一页合入的原始字段即使不在编辑器中显示，也不能被旧表单覆盖', async () => {
+  const { data, open } = memoryStorage()
+  const initial = { uid: 'a', title: '茶杯' }
+  const imported = { ...initial, source: '访谈材料' }
+  data.set('records', JSON.stringify([initial]))
+  const reader = () => open('records', ({ uid, title }) => ({ uid, title, count: 0 }))
+  const stale = reader()
+  const other = reader()
+  await open('records').save([imported])
+  assert.match((await stale.save([{ ...initial, title: '茶碗' }], 'a')).error, /另一页面/)
+  const fresh = { uid: 'b', title: '雨伞' }
+  assert.ok((await other.save([fresh, ...other.rows], 'b')).rows)
+  assert.deepEqual(JSON.parse(data.get('records')), [fresh, imported])
+})
+
 test('保存其他记录时不能把未刷新的编辑页当成已读取最新版本', async () => {
   const a = { uid: 'a', value: '旧版' }
   const b = { uid: 'b' }

@@ -338,7 +338,8 @@ test('两页独立添加能合并，旧页不得覆盖更新或让删除的记�
     d = open()
   await c.save(c.rows.filter((r) => r.uid !== '1'))
   assert.match((await d.save([{ uid: '2' }, { uid: '1', n: 4 }])).error, /另一页面/)
-  assert.deepEqual(JSON.parse(memory.get('shared')), [{ uid: '2', n: 0 }])
+  assert.deepEqual(JSON.parse(memory.get('shared')), [{ uid: '2' }])
+  assert.deepEqual(open().rows[0], { uid: '2', n: 0 })
 })
 test('损坏或重复的记录不会被正常保存流程覆盖', async () => {
   for (const raw of ['bad', 'null', '[{},null]', '[{"uid":"x"},{"uid":"x"}]']) {

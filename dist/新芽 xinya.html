@@ -790,6 +790,13 @@ body:has(dialog[open]) {
   font-size: 14px;
   line-height: 1.75;
 }
+#legacyState + ul {
+  overflow-wrap: anywhere;
+}
+#legacyState + ul summary {
+  color: var(--primary);
+  cursor: pointer;
+}
 .comrow {
   margin-top: 18px;
   padding-top: 14px;
@@ -5614,7 +5621,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 2)
+    const open = indexedDB.open('xinya', 3)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -5623,7 +5630,11 @@ function openDatabase(legacy, baseline) {
     open.onupgradeneeded = (event) => {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
-      if (blocked || !legacy) return tx.abort()
+      if (blocked) return tx.abort()
+      // Fence out v2 writers that would discard deletion and revision history.
+      // Preserve their exact baseline, including any still unreviewed changes.
+      if (event.oldVersion === 2) return
+      if (!legacy) return tx.abort()
       const docs = event.oldVersion ? tx.objectStore('documents') : open.result.createObjectStore('documents')
       const meta = open.result.createObjectStore('migration')
       const count = docs.count()
@@ -5665,10 +5676,10 @@ function warnBeforeLeaving(event) {
   event.preventDefault()
   event.returnValue = true
 }
-async function writeData(keys, update, migration) {
+async function writeData(keys, update, updateMarker) {
   if (++pendingWrites === 1) window.addEventListener('beforeunload', warnBeforeLeaving)
   try {
-    await transact(keys, update, migration)
+    await transact(keys, update, updateMarker)
   } finally {
     if (--pendingWrites === 0) window.removeEventListener('beforeunload', warnBeforeLeaving)
   }
@@ -5676,10 +5687,10 @@ async function writeData(keys, update, migration) {
 
 // Never await in a live transaction. Read, validate and stage all documents
 // synchronously in its last read callback, then publish only on completion.
-function transact(keys, update, migration) {
+function transact(keys, update, updateMarker) {
   return new Promise((resolve, reject) => {
     if (startupError) return reject(Error(startupError))
-    const stores = !update || migration ? ['documents', 'migration'] : ['documents']
+    const stores = !update || updateMarker ? ['documents', 'migration'] : ['documents']
     let tx
     try {
       tx = update
@@ -5701,12 +5712,10 @@ function transact(keys, update, migration) {
         raw.set(key, request.result)
         if (!update || raw.size !== keys.length) return
         try {
-          if (migration) {
-            if (JSON.stringify(marker.result) !== JSON.stringify(migration.before))
-              throw Error('其他页面已处理旧版数据，请刷新后核对。')
-            tx.objectStore('migration').put(migration.after, 'legacy')
-          }
-          for (const [id, value] of update(raw)) store.put(value, id)
+          const nextMarker = updateMarker?.(marker.result)
+          const writes = update(raw)
+          if (updateMarker) tx.objectStore('migration').put(nextMarker, 'legacy')
+          for (const [id, value] of writes) store.put(value, id)
         } catch (err) {
           failure = err
           try {
@@ -5734,7 +5743,7 @@ try {
   try {
     legacy = legacyData()
   } catch {
-    // An existing v2 database can still open without access to localStorage.
+    // An existing migration marker lets us open without localStorage.
   }
   database = await openDatabase(legacy, legacy && await legacyIndex(legacy))
   const snapshot = await transact(dataKeys)
@@ -6702,8 +6711,8 @@ function recordStore(key, parse) {
   let snapshot = new Map()
   let source = startupData.get(key) ?? undefined
   let damaged = false
-  function decode(raw) {
-    const input = JSON.parse(raw ?? '[]')
+  const byUid = (rows) => new Map(rows.map((row) => [row.uid, row]))
+  function decode(input) {
     if (!Array.isArray(input)) throw Error('记录格式无效')
     const ids = new Set(),
       records = []
@@ -6730,13 +6739,20 @@ function recordStore(key, parse) {
   }
   let rows = []
   try {
-    rows = decode(source)
+    rows = decode(JSON.parse(source ?? '[]'))
     snapshot = index(rows)
   } catch {
     damaged = true
   }
-  function stage(rows, state, raw, changed) {
-    const payload = changed ? JSON.stringify(rows) : undefined
+  function stage(rows, raw, prior, originals) {
+    const state = index(rows)
+    let payload
+    if (originals) {
+      // Readers supply defaults. Re-encoding an untouched row would change its
+      // legacy fingerprint and could discard fields unknown to this reader.
+      payload = JSON.stringify(rows.map((row) =>
+        state.get(row.uid) === prior.get(row.uid) ? originals.get(row.uid) : row))
+    }
     return {
       rows,
       payload,
@@ -6750,18 +6766,22 @@ function recordStore(key, parse) {
     // Capture the baseline before queuing. An earlier save in this tab may
     // finish while this command is waiting for its transaction.
     const base = snapshot, original = source
+    const ids = write && new Set(next.map((row) => row.uid))
     return {
       key,
+      removed: write ? [...base.keys()].filter((id) => !ids.has(id)) : [],
       prepare(raw) {
         if (damaged && !write && !editing) return { rows: next }
         if (damaged) throw Error('原记录有损坏，已阻止覆盖。请先导出备份。')
         // An unchanged companion document needs no parsing or serialization.
         if (raw === original) {
           if (!write) return { rows: next }
-          return stage(next, index(next), raw, true)
+          return stage(next, raw, base, byUid(JSON.parse(raw ?? '[]')))
         }
-        const current = decode(raw)
+        const stored = JSON.parse(raw ?? '[]')
+        const current = decode(stored)
         if (damaged) throw Error('检测到损坏的记录，未覆盖原数据。')
+        const previous = byUid(JSON.parse(original ?? '[]')), latest = byUid(stored), local = byUid(next)
         const mine = index(next),
           theirs = index(current),
           changed = new Set()
@@ -6769,19 +6789,20 @@ function recordStore(key, parse) {
           const dirty = base.get(id) !== mine.get(id)
           if (dirty && !write) throw Error('本页有未保存的记录，请先导出备份。')
           if (!dirty && id !== editing) continue
-          if (theirs.get(id) !== base.get(id) && theirs.get(id) !== mine.get(id))
+          // A legacy merge can change fields the editor does not display.
+          const saved = JSON.stringify(latest.get(id))
+          if (saved !== JSON.stringify(previous.get(id)) && saved !== JSON.stringify(local.get(id)))
             throw Error('另一页面已更改此记录。请先导出当前版本，刷新后再对照。')
           if (dirty) changed.add(id)
         }
         // Preserve references held by open forms and pending analyses only
         // when the stored record still matches what the editor has seen.
-        const local = new Map(next.map((x) => [x.uid, x]))
         const merged = next.filter((x) => changed.has(x.uid))
         for (const row of current) {
           if (changed.has(row.uid)) continue
           merged.push(mine.get(row.uid) === theirs.get(row.uid) ? local.get(row.uid) : row)
         }
-        return stage(merged, index(merged), raw, changed.size > 0)
+        return stage(merged, raw, theirs, changed.size ? latest : null)
       },
     }
   }
@@ -6790,6 +6811,14 @@ function recordStore(key, parse) {
 
 async function saveRecords(edits, validate) {
   let staged
+  const deletions = edits.filter((edit) => edit.removed.length)
+  function rememberDeletions(marker) {
+    for (const { key, removed } of deletions) {
+      const entry = marker[key]
+      entry.removed = [...new Set([...(entry.removed || []), ...removed])]
+    }
+    return marker
+  }
   try {
     await writeData(edits.map((edit) => edit.key), (raw) => {
       const writes = new Map()
@@ -6800,7 +6829,7 @@ async function saveRecords(edits, validate) {
       })
       validate?.(...staged.map((result) => result.rows))
       return writes
-    })
+    }, deletions.length ? rememberDeletions : undefined)
   } catch (e) {
     return { error: e.name === 'Error' && e.message ? e.message : '无法写入浏览器存储，请先导出备份。' }
   }
@@ -25243,6 +25272,7 @@ document.addEventListener('click', (e) => {
 const legacyLabels = ['方案', '研究', '选题与收藏', '文字模型', '图片模型']
 const legacyPanel = $('legacyChanges')
 let legacyScan = 0
+class StaleReview extends Error {}
 
 async function checkLegacy() {
   if (startupError) return
@@ -25277,6 +25307,20 @@ function legacyRows(raw, parse) {
   return byId
 }
 
+// A later old tab can write an entire earlier snapshot. Remember displaced
+// fingerprints (which include the uid) and missing ids, never the old contents.
+function retainHistory(before, after) {
+  const next = new Map(after.rows)
+  const removed = new Set(before.removed)
+  const replaced = new Set(before.replaced)
+  for (const [id, hash] of before.rows || []) {
+    if (!next.has(id)) removed.add(id)
+    else if (hash !== next.get(id)) replaced.add(hash)
+  }
+  if (removed.size) after.removed = [...removed]
+  if (replaced.size) after.replaced = [...replaced]
+}
+
 // Never infer deletion from absence in an older, non-transactional writer.
 // Check the pair together so a conflict cannot leave an orphaned study.
 async function planRecovery(before, after, current, legacy) {
@@ -25292,20 +25336,37 @@ async function planRecovery(before, after, current, legacy) {
     const old = legacyRows(legacy.get(key), parse)
     const base = new Map(before[key].rows)
     const next = new Map(after[key].rows)
+    const removed = new Set(before[key].removed)
+    const replaced = new Set(before[key].replaced)
     for (const id of new Set([...base.keys(), ...next.keys()])) {
       if (base.get(id) === next.get(id)) continue
       const saved = rows.get(id)
       const currentHash = saved && await fingerprint(JSON.stringify(saved))
       if (currentHash === next.get(id)) continue
-      if (!old.has(id) || currentHash !== base.get(id))
+      if (!old.has(id) || currentHash !== base.get(id) || (!saved && removed.has(id)))
         throw Error('同一记录在两边有修改或删除。为保留两个版本，本次不自动合并。')
       const row = old.get(id)
+      const olderStudy = key === studiesKey && saved?.rev > 0 &&
+        (!Number.isSafeInteger(row.rev) || row.rev < saved.rev)
+      if (olderStudy || replaced.has(next.get(id)))
+        throw Error('旧页写回了已被替换的历史版本，可能覆盖后续修改。本次不自动合并。')
       rows.set(id, row)
-      changes.push(key === plansKey ? '方案 · ' + (row.temp.name || row.brief.q) : '研究 · ' + (row.title || row.q))
+      const title = key === plansKey ? '方案 · ' + (row.temp.name || row.brief.q) : '研究 · ' + (row.title || row.q)
+      changes.push({ key, title, saved, row })
     }
     if (changes.length > start) writes.set(key, JSON.stringify([...rows.values()]))
   }
   const [plans, studies] = merged
+  // A half-written old plan must not attach itself to an unrelated study
+  // just because the same uid exists in the newer database.
+  const oldStudies = new Map(after[studiesKey].rows)
+  for (const { key, row, saved } of changes) {
+    if (key !== plansKey) continue
+    const id = row.temp.review
+    if (!id || id === saved?.temp.review) continue
+    if (!oldStudies.has(id) || oldStudies.get(id) !== await fingerprint(JSON.stringify(studies.get(id))))
+      throw Error('无法确认旧方案关联的研究版本，本次不自动合并。')
+  }
   const linked = new Set()
   for (const plan of plans.values()) {
     const id = plan.temp.review
@@ -25314,6 +25375,29 @@ async function planRecovery(before, after, current, legacy) {
     linked.add(id)
   }
   return { writes, changes }
+}
+
+function changePreview({ key, title, saved, row }) {
+  if (!saved) return '<li>新增' + safe(title) + '</li>'
+  const labels = key === plansKey ? new Map(edits) : new Map(Object.entries(reqFields))
+  labels.set('ev', '研究材料')
+  labels.set('review', '关联研究')
+  const fields = []
+  function compare(a, b) {
+    for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      if (name === 'temp' && a === saved && key === plansKey) {
+        compare(a.temp, b.temp)
+        continue
+      }
+      const previous = JSON.stringify(a[name]), incoming = JSON.stringify(b[name])
+      if (previous === incoming) continue
+      fields.push(`<p><b>${safe(labels.get(name) || name)}</b><br>当前　${safe(previous ?? '无')}
+        <br>将写入　${safe(incoming ?? '无')}</p>`)
+    }
+  }
+  compare(saved, row)
+  return `<li>替换${safe(title)}<details><summary>查看变更内容</summary>
+    ${fields.join('') || '仅字段顺序变化'}</details></li>`
 }
 
 async function reviewLegacy() {
@@ -25329,6 +25413,7 @@ async function reviewLegacy() {
     return
   }
   const { raw, baseline: before } = snapshot
+  for (const key of [plansKey, studiesKey]) retainHistory(before[key], after[key])
   let result
   try {
     result = await planRecovery(before, after, raw, legacy)
@@ -25339,7 +25424,7 @@ async function reviewLegacy() {
   if (result) state.textContent = result.changes.length
     ? '可一起合并以下记录。'
     : '没有需要合并的方案或研究。'
-  const list = (result?.changes || []).map((title) => '<li>' + safe(title) + '</li>').join('')
+  const list = (result?.changes || []).map(changePreview).join('')
   state.insertAdjacentHTML('afterend', `
     ${list ? '<ul>' + list + '</ul>' : ''}
     <p>选题、收藏和模型设置请在新版手动核对。旧版副本含私人资料，仅供本地查阅，不能直接导入。</p>
@@ -25355,22 +25440,27 @@ async function reviewLegacy() {
     const accepted = merge
       ? { ...before, [plansKey]: after[plansKey], [studiesKey]: after[studiesKey] }
       : after
-    const buttons = state.parentNode.querySelectorAll('button')
+    const buttons = state.parentNode.querySelectorAll('#legacyMerge, #legacyKeep')
     buttons.forEach((button) => (button.disabled = true))
     try {
       await writeData(dataKeys, (latest) => {
         const previous = legacyData()
         if (dataKeys.some((k) => previous.get(k) !== legacy.get(k) || latest.get(k) !== raw.get(k)))
-          throw Error('核对期间数据又有变化，请关闭窗口后重新核对。')
+          throw new StaleReview('核对期间数据又有变化，请关闭窗口后重新核对。')
         return merge ? result.writes : new Map()
-      }, { before, after: accepted })
+      }, (marker) => {
+        if (JSON.stringify(marker) !== JSON.stringify(before))
+          throw new StaleReview('其他页面已处理旧版数据，请关闭窗口后重新核对。')
+        return accepted
+      })
       checkLegacy()
       const message = merge ? '已合并。请先保留本页未保存的内容，再刷新查看。' : '已保留新版，旧版原件未更改。'
       state.textContent = message
       toast(message)
     } catch (e) {
+      if (e instanceof StaleReview) await checkLegacy()
+      else buttons.forEach((button) => (button.disabled = false))
       state.textContent = e.name === 'Error' ? e.message : '保存失败，未合并。请检查浏览器存储。'
-      buttons.forEach((button) => (button.disabled = false))
     }
   }
   if ($('legacyMerge')) $('legacyMerge').onclick = () => commit(true)

@@ -51,7 +51,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 2)
+    const open = indexedDB.open('xinya', 3)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -60,7 +60,11 @@ function openDatabase(legacy, baseline) {
     open.onupgradeneeded = (event) => {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
-      if (blocked || !legacy) return tx.abort()
+      if (blocked) return tx.abort()
+      // Fence out v2 writers that would discard deletion and revision history.
+      // Preserve their exact baseline, including any still unreviewed changes.
+      if (event.oldVersion === 2) return
+      if (!legacy) return tx.abort()
       const docs = event.oldVersion ? tx.objectStore('documents') : open.result.createObjectStore('documents')
       const meta = open.result.createObjectStore('migration')
       const count = docs.count()
@@ -102,10 +106,10 @@ function warnBeforeLeaving(event) {
   event.preventDefault()
   event.returnValue = true
 }
-async function writeData(keys, update, migration) {
+async function writeData(keys, update, updateMarker) {
   if (++pendingWrites === 1) window.addEventListener('beforeunload', warnBeforeLeaving)
   try {
-    await transact(keys, update, migration)
+    await transact(keys, update, updateMarker)
   } finally {
     if (--pendingWrites === 0) window.removeEventListener('beforeunload', warnBeforeLeaving)
   }
@@ -113,10 +117,10 @@ async function writeData(keys, update, migration) {
 
 // Never await in a live transaction. Read, validate and stage all documents
 // synchronously in its last read callback, then publish only on completion.
-function transact(keys, update, migration) {
+function transact(keys, update, updateMarker) {
   return new Promise((resolve, reject) => {
     if (startupError) return reject(Error(startupError))
-    const stores = !update || migration ? ['documents', 'migration'] : ['documents']
+    const stores = !update || updateMarker ? ['documents', 'migration'] : ['documents']
     let tx
     try {
       tx = update
@@ -138,12 +142,10 @@ function transact(keys, update, migration) {
         raw.set(key, request.result)
         if (!update || raw.size !== keys.length) return
         try {
-          if (migration) {
-            if (JSON.stringify(marker.result) !== JSON.stringify(migration.before))
-              throw Error('其他页面已处理旧版数据，请刷新后核对。')
-            tx.objectStore('migration').put(migration.after, 'legacy')
-          }
-          for (const [id, value] of update(raw)) store.put(value, id)
+          const nextMarker = updateMarker?.(marker.result)
+          const writes = update(raw)
+          if (updateMarker) tx.objectStore('migration').put(nextMarker, 'legacy')
+          for (const [id, value] of writes) store.put(value, id)
         } catch (err) {
           failure = err
           try {
@@ -171,7 +173,7 @@ try {
   try {
     legacy = legacyData()
   } catch {
-    // An existing v2 database can still open without access to localStorage.
+    // An existing migration marker lets us open without localStorage.
   }
   database = await openDatabase(legacy, legacy && await legacyIndex(legacy))
   const snapshot = await transact(dataKeys)
