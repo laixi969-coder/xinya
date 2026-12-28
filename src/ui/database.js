@@ -52,7 +52,7 @@ async function legacyIndex(data) {
 
 function openDatabase(legacy, baseline) {
   return new Promise((resolve, reject) => {
-    const open = indexedDB.open('xinya', 5)
+    const open = indexedDB.open('xinya', 6)
     let blocked = false
     open.onblocked = () => {
       blocked = true
@@ -62,7 +62,7 @@ function openDatabase(legacy, baseline) {
       const tx = open.transaction
       // A blocked request can still resume after we have entered read-only mode.
       if (blocked) return tx.abort()
-      // v4 writers can acknowledge changes without expiring pending restores.
+      // v5 does not advance versions on ordinary edits or pin removal prompts.
       // Preserve their exact baseline, including any still unreviewed changes.
       if (event.oldVersion >= 2) return
       if (!legacy) return tx.abort()

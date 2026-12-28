@@ -197,18 +197,17 @@ async function reviewLegacy() {
     // Even a sequence of keep/merge decisions that returns to the same
     // hashes invalidates previews opened before those decisions.
     accepted.review = (before.review || 0) + 1
-    if (merge) {
-      for (const key of [plansKey, studiesKey]) {
-        const ids = result.changes.filter((change) => change.key === key).map(({ row }) => row.uid)
-        accepted[key] = { ...after[key] }
-        if (before[key].kept) accepted[key].kept = before[key].kept
-        if (ids.length) advanceRecords(accepted[key], ids)
-      }
-    }
     const buttons = state.parentNode.querySelectorAll('#legacyMerge, #legacyKeep, #legacyRestore, #legacyRestoreAck')
     buttons.forEach((button) => (button.disabled = true))
     try {
-      if (!merge) {
+      if (merge) {
+        for (const key of [plansKey, studiesKey]) {
+          const ids = result.changes.filter((change) => change.key === key).map(({ row }) => row.uid)
+          accepted[key] = { ...after[key] }
+          if (before[key].kept) accepted[key].kept = before[key].kept
+          if (ids.length) advanceRecords(accepted[key], ids)
+        }
+      } else {
         // Acknowledging an old snapshot does not make it the installed one.
         // Record the divergent local versions the user explicitly retained.
         const local = await legacyIndex(new Map([plansKey, studiesKey].map((key) => [key, raw.get(key)])))
@@ -227,10 +226,11 @@ async function reviewLegacy() {
         }
       }
       await writeData(dataKeys, (latest, marker) => {
-        if (JSON.stringify(marker) !== JSON.stringify(before))
+        if (marker.review !== before.review)
           throw new StaleReview('其他页面已处理旧版数据，请关闭窗口后重新核对。')
         const previous = legacyData()
-        if (dataKeys.some((k) => previous.get(k) !== legacy.get(k) || latest.get(k) !== raw.get(k)))
+        if (JSON.stringify(marker) !== JSON.stringify(before) ||
+            dataKeys.some((k) => previous.get(k) !== legacy.get(k) || latest.get(k) !== raw.get(k)))
           throw new StaleReview('核对期间数据又有变化，请关闭窗口后重新核对。')
         return merge ? result.writes : new Map()
       }, () => accepted)

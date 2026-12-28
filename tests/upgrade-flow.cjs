@@ -1,4 +1,4 @@
-// Upgrade actual v1 through v4 databases in Chrome. The fixture tab represents an older
+// Upgrade actual v1 through v5 databases in Chrome. The fixture tab represents an older
 // page on the same origin, with its own connection and localStorage writes.
 const { chromium } = require('playwright-core')
 const { test, before, after } = require('node:test')
@@ -6,7 +6,7 @@ const { createHash } = require('node:crypto')
 const assert = require('node:assert/strict')
 const fs = require('node:fs')
 const browserStorage = require('./browser-storage.cjs')
-const currentVersion = 5
+const currentVersion = 6
 const file = 'dist/新芽 xinya.html'
 const url = 'http://127.0.0.1:17361/'
 const html = fs.readFileSync(file, 'utf8')
@@ -117,7 +117,7 @@ async function recover(page, old) {
   await verifySave(page, old)
 }
 
-for (const version of [2, 3, 4]) test('升级 v' + version + ' 后旧连接不能提交或重开，未核对的修改仍可合并且保留新版独有方案', async (t) => {
+for (const version of [2, 3, 4, 5]) test('升级 v' + version + ' 后旧连接不能提交或重开，未核对的修改仍可合并且保留新版独有方案', async (t) => {
   const [base] = JSON.parse(current[ideas])
   const extra = { ...base, uid: 'v2plan', temp: { name: '新版独有方案' } }
   const documents = { [ideas]: JSON.stringify([base, extra]) }
@@ -135,7 +135,7 @@ for (const version of [2, 3, 4]) test('升级 v' + version + ' 后旧连接不�
     marker[ideas].removed = ['deleted1']
     marker[ideas].replaced = [hash(plans('历史版本'))]
   }
-  if (version === 4) {
+  if (version >= 4) {
     marker.review = 9
     marker[ideas].generations = [[base.uid, 3], ['deleted1', 1]]
     marker['category-room/req-1'].generations = [['study1', 4]]
@@ -175,7 +175,7 @@ for (const version of [2, 3, 4]) test('升级 v' + version + ' 后旧连接不�
   const result = await inspect(old)
   assert.deepEqual(JSON.parse(result.documents[ideas]), [...JSON.parse(legacy[ideas]), extra])
   assert.deepEqual(result.legacy, legacy)
-  if (version === 4) {
+  if (version >= 4) {
     const latest = (await browserStorage(reader)).marker
     assert.equal(latest.review, marker.review + 1)
     assert.deepEqual(latest['category-room/req-1'], marker['category-room/req-1'])
@@ -292,9 +292,7 @@ test('写入迁移标记时事务中止，数据库仍为 v1，刷新可安全�
   await recover(page, old)
 })
 
-test('收到更高版本的升级请求后释放连接，即使对方回滚也持续提示只读', async (t) => {
-  const { open, old } = await session(t)
-  const page = await open()
+async function interruptUpgrade(old) {
   await old.evaluate((nextVersion) => new Promise((resolve, reject) => {
     const request = indexedDB.open('xinya', nextVersion)
     request.onblocked = () => reject(Error('旧页面未释放连接'))
@@ -302,6 +300,44 @@ test('收到更高版本的升级请求后释放连接，即使对方回滚也�
     request.onerror = () => request.error.name === 'AbortError' ? resolve() : reject(request.error)
     request.onsuccess = () => reject(Error('应中止升级'))
   }), currentVersion + 1)
+}
+
+test('升级中断后旧窗口无法重新核对或恢复，只能主动下载标为过期的本页副本', async (t) => {
+  const key = 'category-room/req-1'
+  const study = { uid: 'study1', title: '原研究', kind: 'goods', stage: 'blind', ev: [] }
+  const { open, old } = await session(t, { [key]: JSON.stringify([study]) }, {})
+  const p = await open()
+  const before = await browserStorage(old)
+  const file = {
+    name: '备份.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'pinlei-req-1', records: [{ ...study, title: '过期替换' }] })),
+  }
+  await p.click('#basis [data-r=history]')
+  await p.setInputFiles('#restoreFile', file)
+  await p.check('#backupChoices input')
+  await interruptUpgrade(old)
+  await p.click('#backupRestore')
+  await p.locator('#historyMsg').filter({ hasText: '只读' }).waitFor()
+  await p.click('#backupRecheck')
+  await p.locator('#historyMsg').filter({ hasText: '未重新核对' }).waitFor()
+  assert.equal(await p.locator('#backupRestore').count(), 0)
+  const downloads = []
+  p.on('download', (file) => downloads.push(file))
+  await p.click('[data-r=backup]')
+  await p.waitForSelector('#backupLocal')
+  assert.equal(downloads.length, 0)
+  const [copy] = await Promise.all([p.waitForEvent('download'), p.click('#backupLocal')])
+  assert.match(copy.suggestedFilename(), /可能过期/)
+  assert.equal(JSON.parse(fs.readFileSync(await copy.path(), 'utf8')).records[0].title, study.title)
+  await p.setInputFiles('#restoreFile', file)
+  await p.locator('#historyMsg').filter({ hasText: '无法读取最新记录' }).waitFor()
+  assert.deepEqual(await browserStorage(old), before)
+})
+
+test('收到更高版本的升级请求后释放连接，即使对方回滚也持续提示只读', async (t) => {
+  const { open, old } = await session(t)
+  const page = await open()
+  await interruptUpgrade(old)
   await assertReadOnly(page)
   await tryWrite(page)
   await page.locator('#toast').filter({ hasText: /只读|未保存|失败/ }).waitFor()

@@ -1,11 +1,16 @@
-// Keep the last lifecycle change per uid, not a copy of the record.
-// Reusing an id must never make an earlier edit or delete valid again.
+// An edit followed by a revert can return to identical bytes. Advance the
+// version for every changed uid in the same transaction as its contents.
 function bumpGenerations(entry, ids) {
   const generations = new Map(entry.generations)
-  for (const id of ids) generations.set(id, (generations.get(id) || 0) + 1)
+  for (const id of ids) {
+    const version = generations.get(id) ?? 0
+    if (!Number.isSafeInteger(version) || version < 0 || !Number.isSafeInteger(version + 1))
+      throw Error('记录版本号无效，未覆盖原数据。')
+    generations.set(id, version + 1)
+  }
   entry.generations = [...generations]
 }
-function advanceRecords(entry, ids, deleting = false) {
+function advanceRecords(entry, ids, deleted = []) {
   bumpGenerations(entry, ids)
   const removed = new Set(entry.removed)
   if (entry.kept) {
@@ -13,10 +18,8 @@ function advanceRecords(entry, ids, deleting = false) {
     entry.kept = entry.kept.filter(([id]) => !changed.has(id))
     if (!entry.kept.length) delete entry.kept
   }
-  for (const id of ids) {
-    if (deleting) removed.add(id)
-    else removed.delete(id)
-  }
+  for (const id of ids) removed.delete(id)
+  for (const id of deleted) removed.add(id)
   if (removed.size) entry.removed = [...removed]
   else delete entry.removed
 }
@@ -45,7 +48,7 @@ function stageBackup(backup, entry, versions, stored, normalized) {
         continue
       }
       // Rechecking an expired selection never authorizes an insertion.
-      if (backup.recheck) {
+      if (backup.mode === 'recheck' || (backup.mode === 'retry' && generation !== backup.seen.get(row.uid))) {
         backup.deleted++
         continue
       }
@@ -111,7 +114,7 @@ function recordStore(key, parse) {
         const currentVersions = new Map(entry.generations)
         const check = (id) => {
           if (currentVersions.get(id) !== seen.get(id))
-            throw Error('另一页面已删除、恢复或核对此记录，请先保留输入并刷新。')
+            throw Error('另一页面已更改、删除或核对此记录，请先保留输入并刷新。')
         }
         if (editing) {
           if (backup) backup.needsRefresh = currentVersions.get(editing) !== seen.get(editing)
@@ -152,17 +155,16 @@ function recordStore(key, parse) {
           }
         }
 
-        if (removed.length) advanceRecords(entry, removed, true)
         if (backup) {
           const incoming = stageBackup(backup, entry, currentVersions, originals, prior)
           if (incoming.size) {
             rows = backup.replacements
               ? rows.map((row) => incoming.get(row.uid) || row)
               : [...rows, ...incoming.values()]
-            advanceRecords(entry, [...incoming.keys()])
             for (const id of incoming.keys()) changed.add(id)
           }
         }
+        if (changed.size) advanceRecords(entry, changed, removed)
         const state = rows === next ? mine : index(rows)
         let payload
         if ((write && raw === original) || changed.size) {
@@ -173,7 +175,7 @@ function recordStore(key, parse) {
         return {
           rows,
           payload,
-          markerChanged: removed.length || (backup && changed.size),
+          markerChanged: changed.size > 0,
           accept() {
             if (backup?.needsRefresh) return
             source = payload ?? raw
@@ -194,7 +196,10 @@ function recordStore(key, parse) {
     }
     generations = next
   }
-  return { rows, edit, damaged, acceptKeep }
+  // A background save can advance the in-memory baseline while a removal
+  // prompt is still open. Bind the action to what the list actually showed.
+  const version = (id) => generations?.get(id) ?? 0
+  return { rows, edit, damaged, acceptKeep, version }
 }
 
 async function saveRecords(edits, validate) {

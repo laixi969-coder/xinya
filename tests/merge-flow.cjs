@@ -137,32 +137,10 @@ for (const choices of [[merge, merge, merge], [keep, merge]]) {
   })
 }
 
-// Hold the head of the transaction queue until both UI actions have run.
-// No sleeps or assumptions about relative storage event delivery.
-async function holdWrites(p) {
-  return p.evaluateHandle(() => new Promise((resolve, reject) => {
-    const request = indexedDB.open('xinya')
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => {
-      const tx = request.result.transaction(['documents', 'migration'], 'readwrite')
-      request.result.close()
-      const store = tx.objectStore('documents')
-      let hold = true
-      function wait() {
-        if (hold) store.get('fixture').onsuccess = wait
-      }
-      store.get('fixture').onsuccess = () => {
-        wait()
-        resolve(() => { hold = false })
-      }
-    }
-  }))
-}
-
 test('确认已排队后旧页面再次写入，拒绝过期预览，同页重新核对可合并最新版本', async (t) => {
   const { pages: [p], old, open, edit } = await session(t)
   const before = await browserStorage(old)
-  const release = await holdWrites(old)
+  const release = await browserStorage.holdWrites(old)
   try {
     await p.click(merge)
     await edit(later)
@@ -186,7 +164,7 @@ test('新版收藏排在确认前写入，旧预览不能代替用户保留新�
   const writer = await open()
   await writer.click('[data-page=matrix]')
   await writer.click('#results [data-open="06A"]')
-  const release = await holdWrites(old)
+  const release = await browserStorage.holdWrites(old)
   try {
     await writer.click('#detail [data-act=star]')
     await p.click(keep)
@@ -277,7 +255,7 @@ for (const mergeFirst of [true, false]) {
     await writer.click('#mcontent [data-lab=load]')
     await writer.click('#plan [data-lab=edit]')
     await writer.fill('#edit-proof', '新版补充的实测记录')
-    const release = await holdWrites(old)
+    const release = await browserStorage.holdWrites(old)
     try {
       if (mergeFirst) await p.click(merge)
       await writer.click('[data-lab=edited]')

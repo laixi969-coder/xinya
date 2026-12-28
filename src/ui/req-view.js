@@ -43,6 +43,7 @@ const rbutton = (act, text, cls = 'outlined', key = '') =>
   act +
   '" data-rkey="' +
   safe(key) +
+  (act === 'drop' ? '" data-version="' + Number(researchShelf.version(key)) : '') +
   '">' +
   text +
   '</button>'

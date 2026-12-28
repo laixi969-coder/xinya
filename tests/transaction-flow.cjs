@@ -86,17 +86,17 @@ for (const url of [pathToFileURL(file).href, http]) {
     assert.deepEqual((await browserStorage(q)).documents, latest)
   })
 
-  run('首次建立研究时中止第二次写入，方案和研究一并回滚，同页重试后只保存一对', async (open) => {
+  run('首次建立研究时中止第二份文档写入，版本号、方案和研究一并回滚，同页重试后只保存一对', async (open) => {
     const p = await open()
     await p.fill('#idea', '便携茶杯')
     await p.press('#idea', 'Enter')
-    const before = (await browserStorage(p)).documents
+    const before = await browserStorage(p)
     await p.evaluate(() => {
       const put = IDBObjectStore.prototype.put
       window.attempted = []
       IDBObjectStore.prototype.put = function (value, key) {
         const request = put.call(this, value, key)
-        window.attempted.push(key)
+        if (this.name === 'documents') window.attempted.push(key)
         if (window.attempted.length === 2) {
           IDBObjectStore.prototype.put = put
           this.transaction.abort()
@@ -107,7 +107,7 @@ for (const url of [pathToFileURL(file).href, http]) {
     await p.click(research)
     await p.locator('#toast').filter({ hasText: /写入|未保存|存储|失败/ }).waitFor()
     assert.deepEqual((await p.evaluate(() => window.attempted)).sort(), [ideas, studies])
-    assert.deepEqual((await browserStorage(p)).documents, before)
+    assert.deepEqual(await browserStorage(p), before)
     assert.equal(await p.isVisible('#rDoc'), false)
     await p.click(research)
     await p.waitForSelector('#rDoc')
@@ -883,5 +883,188 @@ for (const url of [pathToFileURL(file).href, http]) {
     assert.deepEqual(await browserStorage(await open()), kept)
     assert.match(await importFile(p, studyBackup()), /导入 1 份/)
     assert.deepEqual(await titles(open), [[first.uid, first.title]])
+  })
+
+  async function recheck(p) {
+    await p.click('#backupRecheck')
+    await p.locator('#historyMsg').filter({ hasText: '已重新核对' }).waitFor()
+    assert.equal(await p.locator('#backupChoices input:checked').count(), 0)
+  }
+
+  run('多次重新核对始终覆盖原文件，前次已相同的研究再有修改也能发现', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first, second, third))
+    const desired = [variant(first, '要恢复的第一份'), variant(second, '要恢复的第二份')]
+    await preview(p, desired)
+    const q = await open()
+    await preview(q, [desired[0]])
+    assert.match(await restore(q), /已恢复 1/)
+    assert.match(await restore(p), /未恢复/)
+    await recheck(p)
+    await p.check('#backupChoices input')
+    const r = await open()
+    await preview(r, [variant(first, '第一份又有改动'), variant(second, '第二份又有改动')])
+    assert.match(await restore(r), /已恢复 2/)
+    const before = await browserStorage(r)
+    assert.match(await restore(p), /未恢复/)
+    await recheck(p)
+    assert.equal(await p.locator('#backupChoices input').count(), 2)
+    assert.deepEqual(await browserStorage(p), before)
+    await p.locator('#backupChoices input').first().check()
+    assert.match(await restore(p), /已恢复 1/)
+    assert.deepEqual(await titles(open), [
+      [first.uid, desired[0].title], [second.uid, '第二份又有改动'], [third.uid, third.title],
+    ])
+  })
+
+  run('重新核对后他页再次替换和删除，下载备份读取已提交内容，不放宽旧确认', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first, second))
+    await preview(p, [variant(first, '过期选择')])
+    const q = await open()
+    await preview(q, [variant(first, '第一次替换')])
+    assert.match(await restore(q), /已恢复 1/)
+    assert.match(await restore(p), /未恢复/)
+    await recheck(p)
+    await p.check('#backupChoices input')
+    const r = await open()
+    await preview(r, [variant(first, '第二次替换')])
+    assert.match(await restore(r), /已恢复 1/)
+    await r.locator('#mcontent [data-r=drop]').last().click()
+    await r.click('#mcontent [data-r=dropOK]')
+    await r.waitForFunction(() => document.querySelectorAll('#mcontent .summary').length === 1)
+    const before = await browserStorage(r)
+    const { records } = JSON.parse((await downloadBackup(p)).buffer)
+    assert.deepEqual(records.map(({ uid, title }) => [uid, title]), [[first.uid, '第二次替换']])
+    assert.match(await restore(p), /未恢复/)
+    assert.deepEqual(await browserStorage(await open()), before)
+  })
+
+  run('方案编辑再改回原文，旧的删除确认仍然失效', async (open) => {
+    const writer = await open(seedLegacy)
+    await writer.click(archive)
+    await writer.click('[data-lab=load]')
+    async function change(text) {
+      await writer.click('#plan [data-lab=edit]')
+      await writer.fill('#edit-proof', text)
+      await writer.click('[data-lab=edited]')
+      await writer.waitForSelector('#modal', { state: 'hidden' })
+    }
+    await change('已核对的结论')
+    const before = await browserStorage(writer)
+    const stale = await open()
+    await stale.click(archive)
+    await stale.click('#mcontent [data-lab=forget]')
+    await change('另一次修改')
+    await change('已核对的结论')
+    const after = await browserStorage(writer)
+    assert.deepEqual(after.documents, before.documents)
+    await stale.click('#mcontent [data-lab=erase]')
+    await stale.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
+    assert.equal(JSON.parse((await browserStorage(await open())).documents[ideas]).length, 1)
+    assert.deepEqual(await browserStorage(stale), after)
+  })
+
+  run('初次导入连续中断，再试只补原先缺失的研究，跳过中途被删的编号', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first))
+    const q = await open()
+    await p.click(history)
+    await q.click(history)
+    const original = await browserStorage(p)
+    await abortStudyWrite(p)
+    assert.match(await importFile(p, studyBackup([first, second])), /没有导入/)
+    assert.deepEqual(await browserStorage(p), original)
+    assert.ok(await p.isVisible('#backupRetry'))
+    await dropStudy(q)
+    const removed = await browserStorage(q)
+    for (let i = 0; i < 2; i++) {
+      await abortStudyWrite(p)
+      await p.click('#backupRetry')
+      await p.locator('#historyMsg').filter({ hasText: '没有导入' }).waitFor()
+      assert.deepEqual(await browserStorage(p), removed)
+    }
+    await p.click('#backupRetry')
+    await p.locator('#historyMsg').filter({ hasText: '导入 1 份' }).waitFor()
+    assert.match(await p.innerText('#historyMsg'), /已删除/)
+    assert.deepEqual(await titles(open), [[second.uid, second.title]])
+    const saved = await browserStorage(p)
+    assert.ok(saved.marker[studies].removed.includes(first.uid))
+    await recheck(p)
+    assert.deepEqual(await browserStorage(p), saved)
+  })
+
+  run('重新核对连续中止再试，丢弃旧勾选，期间又被删除的研究不回填', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first, second))
+    await preview(p, [variant(first, '备份甲'), variant(second, '备份乙')])
+    const q = await open()
+    await q.click(history)
+    for (let i = 0; i < 2; i++) {
+      const before = await browserStorage(p)
+      await p.evaluate((key) => {
+        const get = IDBObjectStore.prototype.get
+        IDBObjectStore.prototype.get = function (id) {
+          const request = get.call(this, id)
+          if (id === key) {
+            IDBObjectStore.prototype.get = get
+            request.addEventListener('success', () => this.transaction.abort())
+          }
+          return request
+        }
+      }, studies)
+      await p.click('#backupRecheck')
+      await p.locator('#historyMsg').filter({ hasText: '未重新核对' }).waitFor()
+      assert.equal(await p.locator('#backupChoices input:checked').count(), 0)
+      assert.deepEqual(await browserStorage(p), before)
+      if (!i) {
+        await q.locator('[data-r=drop]').first().click()
+        await q.click('[data-r=dropOK]')
+        await q.waitForFunction(() => document.querySelectorAll('#mcontent .summary').length === 1)
+      }
+    }
+    await recheck(p)
+    assert.equal(await p.locator('#backupChoices input').count(), 1)
+    await p.check('#backupChoices input')
+    await dropStudy(q)
+    const deleted = await browserStorage(q)
+    assert.match(await restore(p), /未恢复/)
+    for (let i = 0; i < 2; i++) {
+      await recheck(p)
+      assert.match(await p.innerText('#historyMsg'), /2 份已删除/)
+      assert.equal(await p.locator('#backupChoices').count(), 0)
+      assert.deepEqual(await browserStorage(p), deleted)
+    }
+    assert.deepEqual(await titles(open), [])
+  })
+
+  run('重新核对排队期间，先提交的替换应可见，后提交的删除使整批确认失效', async (open) => {
+    const p = await open(seedLegacy, seedStudies(first, second))
+    const writer = await open(), remover = await open()
+    await preview(p, [variant(first, '甲的备份'), variant(second, '乙的备份')])
+    await preview(writer, [variant(first, '排在前面的新版本')])
+    await remover.click(history)
+    await remover.locator('[data-r=drop]').last().click()
+    const release = await browserStorage.holdWrites(p)
+    try {
+      // All three transactions are queued before the first one can read.
+      await writer.click('#backupRestore')
+      await writer.waitForSelector('html[data-saving]')
+      await p.click('#backupRecheck')
+      await p.waitForSelector('html[data-saving]')
+      await remover.click('[data-r=dropOK]')
+      await remover.waitForSelector('html[data-saving]')
+    } finally {
+      await release.evaluate((unlock) => unlock())
+    }
+    await writer.locator('#historyMsg').filter({ hasText: '已恢复 1' }).waitFor()
+    await p.locator('#historyMsg').filter({ hasText: '已重新核对' }).waitFor()
+    await remover.waitForFunction(() => document.querySelectorAll('#mcontent .summary').length === 1)
+    await p.locator('#backupChoices summary').first().click()
+    assert.match(await p.innerText('#backupChoices'), /排在前面的新版本/)
+    assert.equal(await p.locator('#backupChoices input').count(), 2)
+    const before = await browserStorage(remover)
+    for (const box of await p.locator('#backupChoices input').all()) await box.check()
+    assert.match(await restore(p), /未恢复/)
+    await recheck(p)
+    assert.equal(await p.locator('#backupChoices input').count(), 1)
+    assert.deepEqual(await browserStorage(await open()), before)
+    assert.deepEqual(await titles(open), [[first.uid, '排在前面的新版本']])
   })
 }

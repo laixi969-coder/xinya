@@ -80,8 +80,9 @@ function historyFixture() {
     projects: [],
     $: (id) => dom[id],
     modal(title, html) {
-      if (dom.restoreFile) dom.restoreFile.isConnected = false
+      if (dom.restoreFile) dom.restoreFile.isConnected = dom.backupRetry.isConnected = false
       dom.restoreFile = { isConnected: true }
+      dom.backupRetry = { isConnected: true, hidden: true }
       dom.html = html
     },
     temp: {},

@@ -126,6 +126,7 @@ const labButton = (act, txt, cl = '', id = '') =>
   act +
   '" data-id="' +
   safe(id) +
+  (act === 'forget' ? '" data-version="' + Number(projectShelf.version(id)) : '') +
   '">' +
   txt +
   '</button>'
@@ -992,6 +993,11 @@ document.addEventListener('click', async (e) => {
       el.dataset.lab = 'erase'
       break
     case 'erase': {
+      if (Number(el.dataset.version) !== projectShelf.version(id)) {
+        archive()
+        toast('方案已变化，未移除。请重新核对。')
+        break
+      }
       if (!(await saveWorkspace({ plans: projects.filter((x) => x.uid !== id) }))) break
       if (active === id) active = ''
       archive()

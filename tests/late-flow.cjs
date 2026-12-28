@@ -47,23 +47,7 @@ for (const action of [save, research]) {
     const [p, other] = await Promise.all([open(), open()])
     await p.fill('#idea', '茶杯')
     await p.press('#idea', 'Enter')
-    const release = await other.evaluateHandle(() => new Promise((resolve, reject) => {
-      const request = indexedDB.open('xinya')
-      request.onerror = () => reject(request.error)
-      request.onsuccess = () => {
-        const tx = request.result.transaction('documents', 'readwrite')
-        request.result.close()
-        const store = tx.objectStore('documents')
-        let hold = true
-        function read() {
-          if (hold) store.get('fixture').onsuccess = read
-        }
-        store.get('fixture').onsuccess = () => {
-          read()
-          resolve(() => { hold = false })
-        }
-      }
-    }))
+    const release = await browserStorage.holdWrites(other)
     try {
       await p.click(action)
       await p.waitForSelector('html[data-saving]')
@@ -163,3 +147,50 @@ for (const failed of analyses) {
     assert.equal(updated[other.key].texts[0], other.text)
   })
 }
+
+test('研究移除确认打开时，后台保存其他研究不能授权删除另一页刚恢复的版本', async (t) => {
+  let release
+  const gate = new Promise((resolve) => { release = resolve })
+  const open = await session(t, async (route, path) => {
+    if (path !== '/analyze') return route.abort()
+    await gate
+    return route.fulfill({ json: { texts: Array(6).fill('本页分析已完成'), model: 'fixture', used: [] } })
+  })
+  const p = await open()
+  for (const name of ['原来的茶杯', '雨伞']) {
+    await p.fill('#idea', name)
+    await p.press('#idea', 'Enter')
+    await p.click(research)
+    await p.waitForSelector('#rDoc')
+    await p.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
+  }
+  const [current, target] = JSON.parse((await browserStorage(p)).documents[studiesKey])
+  assert.equal(target.q, '原来的茶杯')
+  const request = p.waitForRequest('**/analyze')
+  await p.click('.askAI')
+  await request
+  await p.click('#basis [data-r=history]')
+  await p.click('[data-r=drop][data-rkey="' + target.uid + '"]')
+  const q = await open()
+  await q.click('#basis [data-r=history]')
+  await q.setInputFiles('#restoreFile', {
+    name: '替换.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'pinlei-req-1', records: [{ ...target, title: '刚恢复的茶杯' }] })),
+  })
+  await q.check('#backupChoices input')
+  await q.click('#backupRestore')
+  await q.locator('#historyMsg').filter({ hasText: '已恢复 1' }).waitFor()
+  release()
+  await p.locator('#rDoc').filter({ hasText: '本页分析已完成' }).waitFor()
+  const before = await browserStorage(p)
+  const saved = JSON.parse(before.documents[studiesKey])
+  assert.equal(saved.find((r) => r.uid === current.uid).ai.texts[0], '本页分析已完成')
+  assert.equal(saved.find((r) => r.uid === target.uid).title, '刚恢复的茶杯')
+  await p.click('#mcontent [data-r=dropOK]')
+  await p.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
+  const latest = await browserStorage(await open())
+  assert.equal(JSON.parse(latest.documents[studiesKey]).length, 2)
+  assert.deepEqual(latest.documents, before.documents)
+  assert.deepEqual(latest.marker, before.marker)
+  assert.match(await p.innerText('#historyMsg'), /已变化|刷新|重新核对/)
+})

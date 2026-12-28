@@ -26,3 +26,25 @@ module.exports = function browserStorage(page, replacement) {
     }
   }), replacement)
 }
+
+// Hold the head of the transaction queue until both UI actions have run.
+// No sleeps or assumptions about relative storage event delivery.
+module.exports.holdWrites = async function holdWrites(p) {
+  return p.evaluateHandle(() => new Promise((resolve, reject) => {
+    const request = indexedDB.open('xinya')
+    request.onerror = () => reject(request.error)
+    request.onsuccess = () => {
+      const tx = request.result.transaction(['documents', 'migration'], 'readwrite')
+      request.result.close()
+      const store = tx.objectStore('documents')
+      let hold = true
+      function wait() {
+        if (hold) store.get('fixture').onsuccess = wait
+      }
+      store.get('fixture').onsuccess = () => {
+        wait()
+        resolve(() => { hold = false })
+      }
+    }
+  }))
+}

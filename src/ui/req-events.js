@@ -170,11 +170,10 @@ document.addEventListener('click', async (e) => {
       downloadR(reportText(withDraftAnalyses(study)), '真需求研究-' + study.q.replace(/[^\u4e00-\u9fffa-z0-9]/gi, '') + '.md')
       break
     case 'backup':
-      downloadR(
-        JSON.stringify({ format: 'pinlei-req-1', records: (historySnapshot || rBank).map(withDraftAnalyses) }),
-        '真需求研究-' + dayR() + '.json',
-        'application/json',
-      )
+      await exportStudies(button)
+      break
+    case 'backupLocal':
+      downloadStudies((historySnapshot || rBank).map(withDraftAnalyses), '本页研究副本-可能过期')
       break
     case 'restore':
       $('restoreFile').click()
@@ -187,6 +186,11 @@ document.addEventListener('click', async (e) => {
       button.dataset.r = 'dropOK'
       break
     case 'dropOK': {
+      if (Number(button.dataset.version) !== researchShelf.version(key)) {
+        $('historyMsg').textContent = '研究已变化，未移除。请重新打开历史依据并核对。'
+        button.disabled = true
+        break
+      }
       const plans = projects.map((p) => {
         if (p.temp.review !== key) return p
         const draft = { ...p.temp }
