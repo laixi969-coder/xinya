@@ -16,6 +16,7 @@ const categoryActions = [
   '完成预约',
   '实际下单',
   '实际付款',
+  '双方确认交接',
   '实际到访',
   '完成核心操作',
   '完成首段体验',
@@ -359,6 +360,7 @@ function categoryRoundForm(c, kind, index) {
     `<label>${title}<input type="text" inputmode="numeric" name="${name}" required pattern="[0-9]{1,7}" maxlength="7" placeholder="${lower ? '至少 1 人' : '可填 0'}" value="${row?.[name] ?? ''}"></label>`
   const fields = choiceTest
     ? `<p>A「${safe(d.old)}」与 B「${safe(d.name)}」都展示「${safe(d.benefit)}」。每人只看一个版本，按实际行为计一次。意向不能计入。</p>
+     ${isTradingPlatform(brief.q, brief.t) ? '<p class="rdNote">两组采用同一侧的参与人数。选择双方确认交接时，逐单核对双方凭据，同一人只计一次。平台收费与代收货款分开。</p>' : ''}
      <div class="fields">
        ${categorySelect('action', '实际选择口径', categoryActions, row?.action || deliveryProfile(brief)?.choice)}
        <label>两组同价（元）<input name="price" inputmode="decimal" maxlength="11" value="${safe(row?.price)}" required></label>

@@ -54,6 +54,16 @@ const deliveryProfiles = {
 }
 function deliveryProfile(b) {
   const profile = deliveryProfiles[b.t]
+  if (b.t === 'app' && isTradingPlatform(b.q, b.t))
+    return {
+      ...profile,
+      trading: true,
+      choice: '双方确认交接',
+      standard: '可匹配的供需、交接条件与平台费用',
+      unit: '一笔平台收费',
+      cost: '按佣金、会员或广告分别核算平台收入。计入撮合、审核与争议处理成本，代收货款单列。',
+      tension: ['condition', '快速撮合时仍需双方核验', '实际交接率与争议率'],
+    }
   if (b.t === 'content' && contentMedia(b.q))
     return {
       ...profile,
@@ -114,7 +124,7 @@ function specDraft(m, r, t = {}) {
     ].filter(Boolean).join('\n').slice(0,4000),
     items: [{
       promise: r?.task || m.goal,
-      metric: d.metric ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
+      metric: d.metric && !m.delivery?.trading ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
       target: '',
       method: test ? [m.trial, '关联验证　' + test.method, test.threshold].filter(Boolean).join(' ').slice(0,4000) : m.trial,
     }],

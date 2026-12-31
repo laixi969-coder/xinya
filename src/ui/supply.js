@@ -571,7 +571,10 @@ function supplyPresets(t, r) {
   for (const group of salesGroups(current)) {
     const { orders, retained, spend } = group.total
     if (!group.total.valid || !orders || orders > supplyPlanFields.sales[2] || group.rows.some(needsSupplyConversion)) continue
-    const price = group.rows[0].price
+    // Use the platform's retained fee before applying the scenario's return ratio.
+    const commission = group.rows[0].trade?.model === 'commission'
+    if (commission && !retained) continue
+    const price = commission ? averageCents(group.total.revenue, retained) / 100 : group.rows[0].price
     presets.push({
       label: '试销 ' + group.period + ' · ' + (group.rows[0].channel || '渠道待核') + ' · ¥' + price + ' · ' + orders + ' 单',
       values: {
@@ -584,6 +587,7 @@ function supplyPresets(t, r) {
   }
   // Do not reintroduce an incompatible group via the rounded cost fields.
   if (current?.batches?.some(needsSupplyConversion)) return presets
+  if (r?.kind === 'platform' && !current.actual) return presets
   const c = r?.cost || {}
   const values = {}
   if (Number(c.revenue) > 0) {

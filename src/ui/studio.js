@@ -191,7 +191,14 @@ function brandNames(b, m, set = 0) {
   const mode = studioModes[b.t]
   if (mode) {
     let { names, ideas } = mode
-    if (isRetailSpace(b) && /零食|食品|生鲜|便利店|量贩/.test(b.q)) {
+    if (isTradingPlatform(b.q, b.t)) {
+      names = '相交集 双方见 约好交 易手集 两相合 有约集 合意集 交个好 对上了'
+      ideas = [
+        '让名字体现买卖双方在这里相遇。',
+        '从双方都看过并同意的交易条件取意。',
+        '强调约定之后的实际交接。',
+      ]
+    } else if (isRetailSpace(b) && /零食|食品|生鲜|便利店|量贩/.test(b.q)) {
       names = '巷口集 寻味里 逛一圈 近邻铺 味道街 顺路集 小街口 百味巷 走走铺'
       ideas = [
         '把入口当作熟悉的街角，方便相约碰面。',
@@ -360,7 +367,7 @@ function defaultPack(b = brief, m = studioContext()) {
     names,
     label: (demoCoffee ? m.name : b.q).slice(0, 28),
     sub: demoCoffee ? '挂耳咖啡   /   DRIP COFFEE' : '',
-    series: studioSeries[mode] || (demoCoffee ? 'S E R I E S   /   01' : ''),
+    series: isTradingPlatform(b.q, b.t) ? '发布 / 撮合 / 交接' : studioSeries[mode] || (demoCoffee ? 'S E R I E S   /   01' : ''),
     pref: '',
     ink: demoCoffee ? 0 : (palette[look] ?? 0),
     style: demoCoffee ? 'rings' : look === 'garden' ? 'petals' : 'slope',

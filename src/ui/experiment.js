@@ -81,9 +81,13 @@ function expShow(v) {
   return r.text ? '<p class="edata">' + safe(r.text) + '</p>' : ''
 }
 function experimentForm() {
+  const current = model(brief, choice, temp)
   modal(
-    '小试数据 · ' + model(brief, choice, temp).name,
-    '<p class="muted">同一时段、可比人群、同一选择标准。先确定统计的是预约、付费还是再次选择。' +
+    '小试数据 · ' + current.name,
+    '<p class="muted">同一时段、可比人群、同一选择标准。' +
+      (current.delivery?.trading
+        ? '按「' + safe(current.metric) + '」跟踪同一侧的选择，另查双方交接凭据。每单实收只填平台收入，代收货款不计入。'
+        : '先确定统计的是预约、付费还是再次选择。') +
       (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。') +
       '</p><div class="fields expinputs">' +
       expNames

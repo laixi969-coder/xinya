@@ -80,8 +80,8 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   }
   return null
 }
-function trialLimit(t) {
-  const cards = t.gates?.cards || []
+function trialLimit(t, stage) {
+  const cards = (t.gates?.cards || []).filter(c => stage === undefined || c.stage === stage)
   const failed = cards.find(unresolvedTrial)
   if (failed)
     return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请在原实验卡按相同条件复测，达标后复核结案。' }
@@ -176,7 +176,7 @@ function gateChecks(t, m, study) {
     ? '当前为' + sample.stage + '，请补充' + acceptance.nextStage + '验收。'
     : acceptance.detail
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const sales = salesStatus(r, j)
+  const sales = salesStatus(r, j, delivery?.trading)
   // All delivery types require an accepted current version, even with just one trial stage.
   const awaitingVersion = delivery && t.spec && t.samples?.length && !technical
   if (
@@ -200,7 +200,7 @@ function gateChecks(t, m, study) {
       ? ' 单，实际到访 ' + salesGroup.rows.reduce((n, b) => n + (b.passUses ? venuePassBalance(b).used : b.seats || 0), 0) + ' 人次'
       : r.subject === 'event'
       ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
-      : ' 人'
+      : r.kind === 'platform' ? ' 单' : ' 人'
     business.detail =
       salesGroup.period +
       ' · ' +
@@ -249,12 +249,12 @@ function gateChecks(t, m, study) {
     : test(
         renewal.risk ? 'sales' : sales.target,
         sales.done && j.sales.crossDay && !renewal.risk,
-        r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
+        isSubscription(r) ? '已记录到期续费' : '已有跨日交付',
         renewal.risk ? '待核实同客续费' : '待跨期验证',
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               salesGroup.deliveryDays +
-              (r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              (r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
               '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),
@@ -308,7 +308,14 @@ function gateChecks(t, m, study) {
       detail: todo.map((x) => x.title + ' · ' + x.status).join('、') + '。' + current.detail,
     }
   }
-  for (let i = 0; i < rows.length; i++) checkTasks(i)
+  for (let i = 0; i < rows.length; i++) {
+    checkTasks(i)
+    const issue = trialLimit(t, i)
+    if (issue && !rows[i].blocked) {
+      rows[i] = test('gates', false, '', issue.blocked ? '实验待复核' : '实验待记录',
+        issue.detail + ' ' + rows[i].detail, issue.blocked)
+    }
+  }
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
   // G4 already describes a blocked ledger. Do not promote the same warning above

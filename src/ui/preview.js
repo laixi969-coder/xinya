@@ -1063,7 +1063,9 @@ function experienceSvg(
     const { kind, topic, detail } = serviceDesign(q)
     const delivery = kind === 'delivery'
     const remote = kind === 'online' || kind === 'subscription'
-    const booking = appTask(q) === 'booking'
+    const flow = appTask(q)
+    const booking = flow === 'booking'
+    const trading = app && flow === 'trading'
     const memo = /笔记|待办|日程|任务|清单|计划/.test(q)
     const money = /记账|账本|开销|预算/.test(q)
     const exercise = !booking && /运动|健身|跑步|体能/.test(q)
@@ -1072,7 +1074,7 @@ function experienceSvg(
     const rework = has(/异常|返工|补救|改约/, 8)
     const progress = has(/进度|状态|可查|跟踪/, 5, 11)
     const price = has(/报价|计费|结算/, 14)
-    const shopApp = !booking && appTask(q) === 'shopping'
+    const shopApp = flow === 'shopping'
     const task = booking
       ? '预约'
       : shopApp
@@ -1085,7 +1087,7 @@ function experienceSvg(
               ? '日程'
               : '任务'
     const submit = booking ? '确认预约' : shopApp ? '提交订单' : pair ? '确认并保存' : '保存' + task
-    const steps = app
+    const steps = trading ? ['卖家发布', '买家核对', '双方确认交接'] : app
       ? [
           quick ? '快捷入口' : '首页概览',
           booking
@@ -1118,7 +1120,7 @@ function experienceSvg(
                   ? '结果确认'
                   : '交付验收',
         ]
-    const details = app
+    const details = trading ? ['附上凭据，说明交易条件', '核对撮合结果，预约交接', '双方验收，留存交接凭据'] : app
       ? booking
         ? ['查询可约时段', '选择时间并核对信息', '查看预约，可申请改期']
         : shopApp
@@ -1328,12 +1330,33 @@ function experienceSvg(
           : ''
       return background + first + mid() + last + tracking
     }
+    function tradePanel(i) {
+      const secondhand = /二手|闲置|成色|验货|瑕疵/.test(text)
+      const handover = /面交|自提|当面/.test(text) ? '预约面交' : '预约交接'
+      const titles = [secondhand ? '物品信息' : '可用供给', '匹配成功', '交接完成']
+      const rows = [
+        [secondhand ? '成色与瑕疵' : '供给说明', '上传凭据', '交接条件'],
+        ['查看卖家凭据', handover, '修改或取消'],
+        ['卖家已确认', '买家已验收', '争议与退款'],
+      ][i]
+      return (
+        box(17, 112, 274, 105, wallInk, 16) +
+        left(34, 150, label, 16, 232, chalk) +
+        left(34, 193, titles[i], 30, 190, chalk, 700) +
+        check(249, 181, 0.8, leaf) +
+        repeat(3, (j) =>
+          box(17, 238 + j * 75, 274, 63, '#fff', 10) +
+          left(33, 277 + j * 75, rows[j], 18, 197) +
+          (i === 2 && j < 2 ? check(261, 269 + j * 75, 0.6, leaf) : field(261, 276 + j * 75, '›', 24, 18, dark)),
+        )
+      )
+    }
     function screen(i) {
       const primary = wallInk,
         base = '#eff1f6'
       const icon = (x, y) =>
         at(x, y, box(0, 0, 35, 35, primary, 10) + stroke('M10 12H25M10 19H21M10 26H18', chalk, 2))
-      const content =
+      const content = trading ? tradePanel(i) :
         i === 0
           ? box(17, 112, 274, 119, primary, 16) +
             left(34, 151, '今日' + task, 20, 140, chalk) +
@@ -1435,7 +1458,7 @@ function experienceSvg(
           field(
             154,
             449,
-            [
+            trading ? ['发布并匹配', '确认预约', '查看交易记录'][i] : [
               steps[1],
               submit,
               booking ? '申请改期' : shopApp ? '查看订单' : back ? '同步给成员' : '返回首页',

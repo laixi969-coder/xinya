@@ -196,10 +196,11 @@ function assetRecords(t, r) {
       'sale',
       r.uid + ':' + b.id,
       b.channel + ' · ' + saleLabel(b),
-      saleSummary(b),
+      saleSummary(b, r),
       b.date + ' · ' + b.proof,
       [saleConditions[b.bias], b.source].join('、'),
-      !!b.refunded || !totals.retained || totals.balance <= 0,
+      !!b.refunded || !totals.retained || totals.balance <= 0 ||
+        !!b.trade?.disputes || (r.kind === 'platform' && !b.trade),
     )
   }
   for (const [i, d] of (t.gates?.history || []).entries()) {

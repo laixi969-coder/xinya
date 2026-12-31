@@ -249,7 +249,7 @@ function gatesPanel(t, m, r) {
   const automatic = !paused && suggestedExperiment(t,m,r)
   const stageLinks = checks
     .map(
-      (c, i) => `<li><button type="button" data-rd="${safe(c.target)}"
+      (c, i) => `<li><button type="button" data-rd="${safe(c.target)}" data-stage="${i}"
       ${i === s.stage ? 'aria-current="step"' : ''} title="${safe(c.label + ' · ' + c.detail)}">
       <span>G${i}　${c.blocked ? '风险' : c.done ? '已记录' : '待核'}</span>${gateNames[i]}</button></li>`,
     )
@@ -264,7 +264,7 @@ function gatesPanel(t, m, r) {
           ? gateButton('resolve', '复核结案', 'primary', i)
           : gateButton('retest', '同条件复测', 'outlined', i)
       }
-      return `<div class="rdRow"><div><b>${safe(lines[0])}</b><p>${safe(c.hypothesis)}</p>
+      return `<div class="rdRow" data-trial="${i}" tabindex="-1"><div><b>${safe(lines[0])}</b><p>${safe(c.hypothesis)}</p>
       <p class="rdNote">${safe(lines[1])}</p><details><summary>方法与通过条件${c.result ? '、实测结果' : ''}${c.resolution ? '与复核记录' : ''}</summary>
       <p class="gateReading">${safe(lines.slice(3).join('\n'))}</p></details></div>${action}</div>`
     })

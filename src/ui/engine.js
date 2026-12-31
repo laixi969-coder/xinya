@@ -400,6 +400,13 @@ const digitalView =
   /^(?:产品|首页|主页|首屏|页面|界面|购物车|订单|会员|登录|注册|搜索|预约|付款|下单|结账|支付|收银台|导航|后台|个人|功能|原型|ui|ux|交互|安卓|ios|移动|新|商家|用户|客户端|图标|详情|结果|展示|小组件|内购|体验|使用|操作|设计|改版|升级|优化|更新|引导|欢迎|结算|消息|中心|卡|页|版|端)+$/
 const digitalAction =
   /^(?:搜索|下单|付款|支付|登录|注册|购买|预订|预约|挂号|查找|结账|退款|打开|提交|点单|点餐|点外卖|找不到|闪退|卡顿|崩溃|加载|同步|转账|订|买|查|选|搜|看)/
+// A marketplace may be the product or just the channel for another object.
+// Strip role and pricing modifiers only when they qualify a marketplace.
+const tradingCarrier = /(?:交易|撮合|双边|供需匹配|二手|闲置(?:物品)?)(?:平台|小程序|app|网站|应用|软件|客户端)(?:小程序|app|网站|客户端)?$/
+const tradingQualifier = /^(?:(?:买家|卖家|商家|广告主|供给方|需求方|校园|同城自提|寄售|验货|担保|面交|端|版|会员|订阅|付费|收费|包月|包年|按月|按年|按单|按次|按?成交额?|抽佣|收佣|佣金|广告|投放|收入|模式|\d+(?:\.\d+)?%)+|[^的]{0,12}专区)$/
+function isTradingPlatform(q, subject) {
+  return !!q && (!subject || subject === 'app') && tradingCarrier.test(digitalSubject(objectName(q)))
+}
 function digitalSubject(s) {
   for (const m of s.matchAll(digitalCarrier)) {
     const end = m.index + m[0].length
@@ -408,6 +415,7 @@ function digitalSubject(s) {
     const tail = rest
       .replace(/^(?:v?\d+(?:\.\d+)+|v\d+)(?:版)?/, '')
       .replace(/^(?:里面|里|上|中|内)?(?:的)?(?:在线|手机|我的|想要|想)?/, '')
+    if (tradingCarrier.test(s.slice(0, end)) && tradingQualifier.test(tail)) return s.slice(0, end)
     if (digitalView.test(tail) || /(?:页面|界面|流程|入口|详情页|列表页|商品页|直播间)$/.test(tail))
       return s.slice(0, end)
     // An action in the app still belongs to the app. A new deliverable
@@ -465,6 +473,7 @@ function designObject(b) {
 }
 // The delivery channel and the user's task are independent.
 function appTask(q) {
+  if (isTradingPlatform(q)) return 'trading'
   if (/进销存|库存管理|排班|考勤|会员管理|管理后台|商家端|财务管理/.test(q)) return ''
   if (/预约|预订|约课|挂号|订酒店|排期/.test(q)) return 'booking'
   if (/商城|购物|配送|外卖|点餐|点单|订餐|电商|买菜|网店|网购/.test(q)) return 'shopping'
@@ -482,6 +491,19 @@ function contentMedia(q) {
 }
 function experienceBrief(q, t) {
   const digital = t === 'app' && appTask(q)
+  if (digital === 'trading')
+    return [
+      '发布供给的卖家和寻找合适交易的买家',
+      '卖家发布后，买家核对交易条件时',
+      '买卖双方核对约定，完成撮合并确认交接',
+      '发布信息不全，双方反复询问，直到交接时才发现条件不符。',
+      '在群里发布，私聊核对后约定交接',
+      '卖家发布、买家匹配和双方确认交接',
+      '争议处理与退款',
+      '交易凭据与履约状态',
+      '发布页与撮合记录',
+      '双边撮合率、实际交接率与争议率',
+    ]
   if (digital === 'shopping')
     return [
       '首次来选购的用户',

@@ -8,6 +8,7 @@ const receiptHeaders = {
 const eventReceiptHeader = receiptHeaders.sales + ',场次编号,实际到场日,到场前全退,实际到场人次'
 const slotReceiptHeader = receiptHeaders.sales + ',场地与分区,预约日,开始时间,结束时间,实际到访日,到访前全退,实际到访人次'
 const venueReceiptHeader = slotReceiptHeader + ',激活日,每卡次数,后续核销,失效次数'
+const platformReceiptHeader = receiptHeaders.sales + ',交付前全退,有效供给,有效求购,成功撮合,实际交接,实际交接日,未结争议'
 function receiptRows(text, mode, subject) {
   if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
   const lines = text
@@ -16,7 +17,8 @@ function receiptRows(text, mode, subject) {
     .split(/\r?\n/)
   // Keep the legacy template importable. Missing attendance remains unverified.
   const header = lines.shift()
-  const templates = subject === 'venue' ? [slotReceiptHeader, venueReceiptHeader] : subject === 'event' ? [eventReceiptHeader] : []
+  const templates = subject === 'platform' ? [platformReceiptHeader] :
+    subject === 'venue' ? [slotReceiptHeader, venueReceiptHeader] : subject === 'event' ? [eventReceiptHeader] : []
   if (header !== receiptHeaders[mode] && !templates.includes(header)) throw Error('列名或顺序不符，请下载模板。')
   if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
   const size = header.split(',').length
@@ -55,7 +57,10 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
     changes = []
   let added = 0,
     updated = 0
-  const type = sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
+  const platform = sales && study?.kind === 'platform'
+  const rule = platform && platformRule(study)
+  if (platform && !rule) throw Error('请先在验证条件中确认平台收费规则。')
+  const type = platform ? 'platform' : sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
   for (const [i, cells] of receiptRows(text, mode, type).entries()) {
     try {
       const bool = (s) => {
@@ -128,7 +133,16 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
           competitor: n(competitor, true),
           own: n(own, true),
         }
-        if (visit.length) {
+        if (platform) {
+          const [cancelled, supply, demand, matched, handed, handoverOn, disputes] = visit
+          item.trade = { rule }
+          if (visit.length) {
+            item.cancelled = n(cancelled, true)
+            for (const [k, v] of Object.entries({ supply, demand, matched, handed, disputes }))
+              if (v) item.trade[k] = n(v)
+            if (handoverOn) item.trade.handoverOn = handoverOn
+          }
+        } else if (visit.length) {
           if (type === 'venue') {
             const [resource, scheduledOn, startTime, endTime] = visit.splice(0, 4)
             Object.assign(item, { resource, scheduledOn, startTime, endTime })
@@ -183,6 +197,12 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
           throw Error('请使用空间模板更正，保留分区、时段、到访与卡种信息。')
         if (old?.session && !old.resource && item.session === undefined)
           throw Error('请使用活动模板更正，保留场次、签到与退票记录。')
+        if (old?.trade) {
+          if (old.trade.rule !== rule) throw Error('原凭据属于另一收费规则。请编辑原批次更正，或用新凭据记录当前交易。')
+          for (const k of Object.keys(tradeCounts))
+            if (item.trade[k] == null) item.trade[k] = old.trade[k]
+          if (item.trade.handed && !item.trade.handoverOn) item.trade.handoverOn = old.trade.handoverOn
+        }
         // Missing follow-up columns do not reverse an already confirmed refund.
         if (old)
           for (const k of [...Object.keys(saleOrigins), ...Object.keys(saleOptional), 'repeat', 'oldOrders', 'cancelled',
@@ -224,6 +244,7 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
     if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
     changes.push(
       '本版导入后结余 ' + saleMoney(totals.balance),
+      platform && platformCoverage(current.batches),
       ledgerRisk(current)?.detail || current.saleRestriction || trialPeriods(current, t).restriction,
     )
     patch = { batches }
@@ -247,7 +268,10 @@ function receiptForm(mode) {
     sales = mode === 'sales'
   const event = sales && brief.t === 'event'
   const venue = sales && brief.t === 'venue'
-  const header = venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
+  const platform = sales && platformLedger(r)
+  const rule = platform && platformRule(r)
+  if (platform && !rule) return toast('请先在验证条件中确认平台收费规则。')
+  const header = platform ? platformReceiptHeader : venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
   const sample = sales && currentSaleSample(t)
   const hint = sales
     ? '当前样品 · ' +
@@ -260,6 +284,7 @@ function receiptForm(mode) {
     sales ? '导入试销与退款' : '导入市场报价',
     `<form class="rdForm" id="receiptForm">
     <p class="rdNote">${safe(hint)}</p>
+    ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '日期填付款或登记日，实际交接日用 YYYY-MM-DD。更正时空白保留原值，清零请填 0。</p>' : ''}
     ${venue ? '<p class="rdNote">日期填付款日（未付填登记日），共用席位须用相同场地与分区。预约日、实际到访日用 YYYY-MM-DD，起止时间用 HH:mm。交付与全退按单，未退件数填首访未退席位或卡数。到访前全退只填已退订单，实际人次含到访后全退。未到访留空实际日和人次。</p><p class="rdNote">月卡留空激活日按首次到访起算。次卡每张首访核销一次，后续核销填 日期|开始|结束|人次，多笔用分号分开。末四列选填，空白保留旧值，填 - 清除对应字段。</p>' : ''}
     ${event ? '<p class="rdNote">日期填付款日（未付款填登记日）。同场跨渠道使用同一编号。付款、交付和全退按单，未退件数填到场未退人次。到场前全退填已退单数，实际到场人次含到场后全退。未到场时留空到场日和人次。</p>' : ''}
     ${sales && t.commercial ? '<div class="trialScope">' + scopeCaption(t) + '完整一期指上述客群、周期和费用全部可比。自定义期长请自行核对不重叠。</div>' : ''}

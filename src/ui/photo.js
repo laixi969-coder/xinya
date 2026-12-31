@@ -314,6 +314,7 @@ function experiencePrompt(p, m, b, mode) {
         : service.topic + '。' + service.detail + '，人物和道具符合实际项目。'),
     app === 'booking' && '呈现可选时段、预约确认或改期的相应状态，避免混入购物车和配送步骤。',
     app === 'shopping' && '围绕查找商品、核对购物车和查看订单状态组织界面。',
+    app === 'trading' && '突出卖家发布、买家核对撮合结果、双方验收与交接凭据，在订单中提供争议和退款入口。',
     '围绕「' + b.q + '」呈现' + studioModes[mode].subject + '。使用场景为' + location + '。',
     '使用者希望' + String(m.goal).slice(0, 180) + '。',
     '依据当前方案呈现关键改动，以下内容用于理解设计，无需逐字显示。' + String(m.plan).slice(0, 1000),

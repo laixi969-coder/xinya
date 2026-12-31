@@ -27,9 +27,16 @@ const reqPurposes = {
   business: ['企业采购', '分别确认使用人、预算负责人、采购人、验收人和付款条件，列出采购迟滞的其他原因。'],
   platform: [
     '免费或双边平台',
-    '记录两侧匹配、信任成本、实际履约及付费方。免费用户和广告主分别验证，融资不计作客户收入。',
+    '分开核实供给、求购、撮合、实际交接、争议与付款方。平台收入不含代收货款或融资。',
   ],
   internal: ['个人或内部使用', '按个人目标或节省的工时、结果质量与长期维护判断，不要求对外收费。'],
+}
+function platformTerms(r) {
+  const rule = r.platform
+  if (!rule || rule.model === 'undecided') return '请在验证条件确认平台收费方式与付款角色。'
+  const rate = rule.model === 'commission' ? ' · 退款后净成交额 × ' + rule.rate + '%' : ''
+  return platformModels[rule.model] + rate + ' · ' + platformRoles[rule.role] + '付费 · ' +
+    (rule.shared ? '各渠道共用同期交付上限' : '按渠道分别核对交付上限')
 }
 const reqStatus = ['需求存在', '方案被选择', '模式可持续']
 const reqAIKeys = ['用户任务', '可能的动机', '替代解释', '差异化方向', '概念名', '原型建议']
@@ -154,7 +161,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
-    renewal = r.kind === 'subscription' && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
+    renewal = isSubscription(r) && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
     cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
@@ -163,7 +170,7 @@ function judge(r) {
     delivered = !!match('paid', 'cycle').length || sales.paid,
     sold = !!match('sale').length || sales.sold,
     noncommercial = r.kind === 'internal',
-    ads = r.kind === 'platform',
+    platform = r.kind === 'platform',
     scope = r.kind === 'feature',
     pos = [match(...supportive), match('use', 'sale', 'paid', 'cycle'), []],
     hasProblem = !!pos[0].length || sales.paid || sales.sold,
@@ -266,7 +273,14 @@ function judge(r) {
     scene = r.scene || '上次使用的现场',
     old = r.alt || '原来的处理方式',
     plan = r.title || r.q || '当前方案'
-  if (!noncommercial && r.saleRestriction) {
+  if (platform && !platformRule(r) && hasProblem && !stop.some(Boolean)) {
+    resource = '确认平台收费规则'
+    why = '请在验证条件核实付款方、收费方式和交易范围，按约定记录平台实际收入。'
+    what = '区分买卖双方和付款角色，确认服务费、佣金、会员订阅或广告收入。'
+    measure = '供给、求购、撮合、实际交接、未结争议和各项平台实收。'
+    goOn = '确认收费口径并双向核实交接后，再评估投入。'
+    halt = '尚无实际交接或有未结争议时暂停扩量。'
+  } else if (!noncommercial && r.saleRestriction) {
     resource = '先核对试销口径'
     why = sales.summary
     what = '核对当前验收样品、目标顾客、成交价、渠道及完整周期。另组交易单列，重新核账。'
@@ -346,7 +360,11 @@ function judge(r) {
   } else if (strong && !sales.crossDay) {
     resource = '补充跨日交付记录'
     what = '在试销台账补录同版本、同渠道、同价的另一天交付，再按实际日期重新核账。'
-    if (r.subject === 'venue') {
+    if (platform) {
+      why = '本次核账只覆盖一个实际交接日。不同日期收费不能证明分日履约。'
+      measure = '同一收费规则下的实际交接日期、撮合、争议和平台净收入。'
+      what = '按买卖双方的交接凭据补齐另一天的独立交接批次，再核实收费和退费。'
+    } else if (r.subject === 'venue') {
       why = '本次核账只覆盖一个实际到访日。不同日期付款不能证明分日履约。'
       measure = '分区、时段、实际到访日期、人次、退订与结余。'
     } else if (r.subject === 'event') {
@@ -392,8 +410,12 @@ function judge(r) {
                   : needsKind
                     ? items[2].why
                     : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
-  const alt = ads
-    ? '使用方可能欢迎免费服务，但广告主未必愿为这种触达付费。'
+  const alt = platform
+    ? r.platform?.model === 'ads'
+      ? '免费用户的成交不能证明广告主愿意付费。分开核实投放交付、退款和买卖双方交接。'
+      : isSubscription(r)
+        ? '首期会员付费不证明双方已成交。分别核对交接、到期人数与同客续费。'
+        : '单边发布或求购不能证明撮合成功。核对双方交接、退款、未结争议和平台实收。'
     : scope
       ? '客户关系可能只证明原产品的价值，新增功能是否会改变使用、增购或留存要单测。'
       : r.kind === 'business'
@@ -406,7 +428,15 @@ function judge(r) {
   const rank = ['cycle', 'paid', 'sale', 'use', 'old', 'commit', 'voice'],
     support = rank.flatMap((k) => match(k))[0],
     against = neg.flat()[0]
-  if (ads && !r.payer?.trim() && !stop[2]) items[2].why = '广告主或其他付费方的独立价值与付款记录未核实。'
+  if (platform && !platformRule(r) && !stop[2]) items[2].why = '平台收费方式或实际付款方尚未核实。'
+  if (platform && sales.ledgerIssue && !stop[0] && !stop[1]) {
+    why = sales.risk
+    if (sales.ledgerIssue.target === 'sales') {
+      resource = '先复核试销台账'
+      what = '核对原始凭据中的履约、退款和未结争议，分别登记收费订单与双边交易。'
+      measure = '供需两侧撮合覆盖率、实际交接数、争议与平台净收入。'
+    }
+  }
   return {
     items,
     needsKind,

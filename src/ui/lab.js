@@ -360,7 +360,12 @@ function model(b, c, ed = {}) {
   // A saved task sheet takes precedence over the control snapshot and the
   // matrix suggestion. Keep authored proposals and test instructions intact.
   const criterion = ed.spec?.items[0]
-  const measure = criterion?.metric || ed.base?.metric
+  const delivery = deliveryProfile(b)
+  // Keep the team's stated matching or handover criterion verbatim. The
+  // target field still requires a separate decision before acceptance.
+  const tradingTest = delivery?.trading && !b.custom && !ed.layers && ed.trial &&
+    /交接|交付|验收|面交|匹配|撮合|成交|争议|纠纷/.test(ed.trial)
+  const measure = criterion?.metric || ed.base?.metric || (tradingTest ? ed.trial.slice(0, 240) : undefined)
   let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
@@ -425,7 +430,7 @@ function model(b, c, ed = {}) {
   return {
     t: b.t,
     firstVisit: firstVisit(b),
-    delivery: deliveryProfile(b),
+    delivery,
     methods,
     d,
     a,

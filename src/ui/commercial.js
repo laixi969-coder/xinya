@@ -15,10 +15,13 @@ function validCommercial(t, main) {
       !Object.values(c.context).every(v => typeof v === 'string' && v.length <= 1800) || ![0,1,2].includes(c.index) || !text(c.period, 32) ||
       !Array.isArray(c.routes) || c.routes.length !== 3 || !t.alternative) return false
   const fields = [...Object.keys(routeFields), 'unit']
+  const platform = c.routes.some(r => r?.billing !== undefined)
   if (![...c.routes].every(r =>
-      teamKeys(r, [...fields,'steps','row']) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
+      teamKeys(r, [...fields,'steps','row', ...(platform ? ['billing'] : [])]) &&
+      (!platform || ['commission', 'subscription', 'ads'].includes(r.billing)) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
       validEconomics(r.row) && validRouteSteps(r.steps,main))) return false
-  if (new Set(c.routes.map(r => norm(r.title))).size !== 3 ||
+  if ((platform && new Set(c.routes.map(r => r.billing)).size !== 3) ||
+      new Set(c.routes.map(r => norm(r.title))).size !== 3 ||
       (c.portfolio !== undefined && !validLine(c.portfolio,c.routes))) return false
   const route = c.routes[c.index]
   return c.routes.every(r => r.unit === route.unit) && t.layers?.length === route.steps.length &&
@@ -66,7 +69,7 @@ function routeExperiment(c) {
   const x = results[i]
   return {
     method: '先核实' + r.resource + '。' + r.test + '。按相同周期核对实际付款、履约与退款，另记损耗和费用。',
-    metric: c.period + ' · 每' + r.unit + '报价 ' + r.row.price + ' 元，预计 ' + r.row.volume + r.unit +
+    metric: c.period + ' · 每' + r.unit + (r.billing ? '预计平台收入 ' : '报价 ') + r.row.price + ' 元，预计 ' + r.row.volume + r.unit +
       '，产能 ' + r.row.capacity + r.unit + '。记录实交量与实际结余。',
     threshold: '试算门槛（假设）　' + routeThreshold(c,i,results) +
       (x.net < 0 ? '。当前试算亏损，先修正成本或价格' : '') + '。缺少履约条件或实测亏损时暂停扩大。',

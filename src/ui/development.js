@@ -34,7 +34,7 @@ function developmentState(t, m, stages) {
     spec: specStatus(t),
     sample: sampleStatus(t, m.delivery),
     supply: supplyStatus(t, study),
-    sales: salesStatus(r, j),
+    sales: salesStatus(r, j, m.delivery?.trading),
     category: categoryStatus(t),
     gates: gatesStatus(t, study, stages),
     team: teamStatus(t, study),
@@ -80,6 +80,7 @@ function developmentState(t, m, stages) {
       if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
       return [review.target, review.label, review.detail]
     }
+    if (r?.kind === 'platform' && !platformRule(r)) return saleStep
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -182,6 +183,7 @@ function renderDevelopment(m) {
   const parent = projects.find((z) => z.uid === temp.parentId)
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
+  const coverage = current?.kind === 'platform' && ['sales', 'review', 'gates'].includes(rdView) && platformCoverage(current.batches)
   const balance = current?.subject === 'venue' && ['sales', 'review', 'gates', 'supply'].includes(rdView) && venuePassNotice(current.batches)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
@@ -189,7 +191,9 @@ function renderDevelopment(m) {
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${notice ? `<aside class="saleReminder">${safe(notice)}
-      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
+      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.kind === 'platform' ? '核对各渠道 →' : current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
+    ${coverage ? `<aside class="saleReminder">${safe(coverage)}
+      ${rdView === 'sales' ? '' : rdButton('sales', '核对撮合 →')}</aside>` : ''}
     ${balance ? `<aside class="saleReminder">${safe(balance)}
       ${rdView === 'sales' ? '' : rdButton('sales', '核对次卡 →')}</aside>` : ''}
     ${section[rdView]()}
@@ -215,8 +219,15 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-rd]')
   if (!b || b.disabled) return
   if (b.closest('#rdNav') && $('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
-  if (b.dataset.rd === 'gates' && rdView === 'gates' && b.closest('#rdPanel'))
-    return $('gateExperiments').scrollIntoView({ block: 'center' })
+  if (b.dataset.rd === 'gates' && rdView === 'gates' && b.closest('#rdPanel')) {
+    const cards = temp.gates?.cards || []
+    const relevant = card => !b.dataset.stage || b.dataset.stage === '7' || card.stage === Number(b.dataset.stage)
+    const failed = cards.findIndex(card => relevant(card) && unresolvedTrial(card))
+    const index = failed >= 0 ? failed : cards.findIndex(card => relevant(card) && !card.result)
+    const target = document.querySelector('#rdPanel [data-trial="' + index + '"]') || $('gateExperiments')
+    target.focus({ preventScroll: true })
+    return target.scrollIntoView({ block: 'center' })
+  }
   const fromResearch = rdView === 'landscape' && b.dataset.rd === 'category' && b.closest('#rdPanel')
   switchDevelopment(b.dataset.rd)
   if (fromResearch) categoryDefinitionForm(true)

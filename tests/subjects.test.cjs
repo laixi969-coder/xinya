@@ -57,6 +57,26 @@ test('所有品类档案、全部别名和带界面或版本说明的名称都�
     }
   }
 })
+test('双边平台按主交付对象识别，角色和收费描述不改变撮合任务', () => {
+  for (const name of [
+    '二手交易平台', '同城闲置物品撮合平台', '双边平台', '校园二手交易小程序', '二手交易 App',
+    '二手交易平台·买家端', '二手交易平台·卖家端', '二手交易平台·商家端', '二手交易平台·教材专区',
+    '二手交易平台（按成交抽佣）', '二手交易平台·按成交抽佣', '二手交易平台·按成交额收佣 5%',
+    '二手交易平台·按月订阅', '二手交易平台·卖家会员版', '二手交易平台·广告收入', '交易平台·广告主投放',
+  ]) {
+    const b = identify(name)
+    assert.equal(b.t, 'app', name)
+    assert.match(b.vals[2], /撮合.*交接/, name)
+  }
+  for (const [name, type] of [
+    ['交易平台上的二手自行车', 'other'], ['二手交易平台的验货服务', 'service'],
+    ['二手交易平台的验货 App', 'app'], ['电商平台', 'app'], ['记账 App', 'app'],
+  ]) {
+    const b = identify(name)
+    assert.equal(b.t, type, name)
+    assert.doesNotMatch(b.vals[2], /撮合/, name)
+  }
+})
 test('付费专栏按明确的发行媒介识别，保留主题和最终交付对象的区别', () => {
   for (const [edition, medium] of [['图文', ''], ['音频', 'audio'], ['视频', 'video']]) {
     for (const q of [edition + '付费专栏', '付费专栏（' + edition + '版）', '付费专栏·' + edition + '版']) {

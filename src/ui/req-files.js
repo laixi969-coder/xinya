@@ -183,6 +183,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
       reqPurposes[r.kind][0] +
       ' / ' +
       (r.date || dayR()),
+    ...(r.kind === 'platform' ? ['平台交易　' + platformTerms(r)] : []),
     ...Object.keys(reqFields)
       .slice(2)
       .filter((k) => r[k])
@@ -510,6 +511,14 @@ function readStudy(raw) {
     if (typeof raw.subject !== 'string' || !Object.hasOwn(types, raw.subject)) throw Error()
     r.subject = raw.subject
   }
+  if (raw.platform !== undefined) {
+    if (r.kind !== 'platform') throw Error('平台收费规则与验证方式不符。')
+    r.platform = readPlatformConfig(raw.platform)
+  } else if (r.subject === 'app' && r.kind !== 'internal' && isTradingPlatform(r.q, r.subject)) {
+    // Older marketplace plans could be filed under the billing model alone.
+    // Preserve the receipts for review without inferring their revenue basis.
+    r.kind = 'platform'
+  }
   r.actual = raw.actual === true
   r.example = raw.example === true
   r.original = raw.original === true
@@ -518,6 +527,7 @@ function readStudy(raw) {
     const n = costValue(k, raw.cost?.[k])
     if (n !== null) r.cost[k] = String(n)
   }
+  if (r.kind === 'platform' && (!platformRule(r) || !raw.saleBinding)) r.actual = false
   if (raw.saleBinding !== undefined) {
     if (typeof raw.saleBinding !== 'string') throw Error('试销核账依据无效。')
     if (salesGroups(r).some(g => saleBinding(g.rows) === raw.saleBinding)) r.saleBinding = raw.saleBinding

@@ -29,6 +29,7 @@ SCRIPTS = [
     "spec",
     "category",
     "venue-pass",
+    "platform-ledger",
     "sales",
     "landscape",
     "supply",

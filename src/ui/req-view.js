@@ -233,16 +233,24 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: /订阅|包月|包年|按月付费|按年付费/.test(brief.q)
-        ? 'subscription'
-        : /双边平台|撮合平台|交易平台/.test(brief.q)
-          ? 'platform'
-          : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t)
-            ? 'goods'
-            : 'undecided',
+      kind: isTradingPlatform(brief.q, brief.t) ? 'platform'
+        : /订阅|包月|包年|按月付费|按年付费/.test(brief.q) ? 'subscription'
+        : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t) ? 'goods' : 'undecided',
       trial: m.trial,
       original: true,
     }
+  if (r.kind === 'platform') {
+    const q = brief.q.normalize('NFKC')
+    const percent = q.match(/(?:^|[^\d.])(\d+(?:\.\d{1,2})?)\s*%/)
+    const selected = selectedRoute(temp)?.billing
+    const model = selected || (/订阅|包月|包年|会员|按[年月]付费/.test(q) ? 'subscription' :
+      /广告/.test(q) ? 'ads' : /抽佣|收佣|佣金/.test(q) ? 'commission' : 'undecided')
+    const role = model === 'ads' ? 'advertiser' : /买家付费/.test(q) ? 'buyer' : 'seller'
+    const rate = Number(percent?.[1])
+    // A forecast price is not an agreed commission rate.
+    if (model !== 'commission' || (rate > 0 && rate <= 100))
+      r.platform = readPlatformConfig({ model, role, shared: false, ...(model === 'commission' && { rate }) })
+  }
   if (withExample && !temp.layers && choice === '10A' && brief.q === '咖啡' && !temp.name) {
     r.example = true
     exampleMarket(r)
@@ -342,7 +350,10 @@ function revisedStudy(r, changes) {
   const next = { ...r, ...changes, rev: r.rev + 1, date: dayR() }
   // All ledger writes, including imports, revoke only the confirmation. Keep
   // the user's cost inputs so the difference can be reviewed before replacing.
-  if (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches)) {
+  if (next.kind !== 'platform') delete next.platform
+  const policyChanged = (r.kind === 'platform' || next.kind === 'platform') &&
+    (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared)
+  if (policyChanged || (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches))) {
     next.actual = false
     delete next.saleBinding
   }
@@ -590,6 +601,8 @@ function rReport() {
     '<div class="rdActions"><button type="button" class="linkbtn" data-rd="sales">试销台账 · ' +
     (r.batches?.length || 0) +
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
+    (r.kind === 'platform' ? section('平台交易', '<p>' + safe(platformTerms(r)) + '</p><p>' +
+      safe(platformCoverage(scopedSales(r, temp).batches)) + '</p>' + rbutton('setup', '核对平台收费规则 →', 'linkbtn')) : '') +
     (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
       (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
       (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :

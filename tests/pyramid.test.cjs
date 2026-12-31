@@ -5,8 +5,8 @@ const vm = require('node:vm')
 const src = ['sales', 'relations', 'order', 'pyramid']
   .map((k) => fs.readFileSync('src/ui/' + k + '.js', 'utf8'))
   .join('\n;\n')
-const { readPyramid, pyramidReport, pyramidSummary, pyramidFocus } = vm.runInNewContext(
-  src + '\n;({readPyramid, pyramidReport, pyramidSummary, pyramidFocus})',
+const { readPyramid, pyramidContext, pyramidReport, pyramidSummary, pyramidFocus } = vm.runInNewContext(
+  src + '\n;({readPyramid, pyramidContext, pyramidReport, pyramidSummary, pyramidFocus})',
   { document: { addEventListener() {} } },
 )
 const context = { user: '早餐客', scene: '食堂', payer: '本人', price: '10 元', kind: 'goods' }
@@ -114,6 +114,16 @@ test('修改引用、移除证据、改变阶段或人群和报价后不得继�
       assert.doesNotMatch(view(changed), /72 人/)
     }
   }
+})
+
+test('平台改费率应复核需求优先级，单独调整共享容量不影响原选择', () => {
+  const platform = { model: 'commission', role: 'seller', rate: 5, shared: false }
+  const r = { ...context, kind: 'platform', platform }
+  r.pyramid = readPyramid({ ...complete(), context: pyramidContext(r) })
+  platform.shared = true
+  assert.match(pyramidSummary(r), /72 人/)
+  platform.rate = 6
+  assert.match(pyramidSummary(r), /暂停采用/)
 })
 
 const upgrade = () => ({

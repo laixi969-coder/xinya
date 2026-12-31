@@ -27,6 +27,10 @@ function ri(k, v, desc = '', rows = 0, alt = '') {
 }
 function setupR() {
   const s = study
+  const marketplace = isTradingPlatform(s.q, s.subject)
+  const commission = marketplace && (selectedRoute(temp)?.billing === 'commission' || /收佣|佣金|抽佣/.test(s.q))
+  const preset = s.platform || { model: commission ? 'commission' : 'undecided', role: 'seller' }
+  const kinds = Object.entries(reqPurposes).filter(([k]) => !marketplace || ['platform', 'internal'].includes(k))
   modal(
     '当前方案的验证条件',
     '<form id="setupR" class="rform"><small></small><div class="fields">' +
@@ -35,7 +39,7 @@ function setupR() {
       '<label>交付与收费方式' +
       selectR(
         'rKind',
-        Object.fromEntries(Object.entries(reqPurposes).map(([k, a]) => [k, a[0]])),
+        Object.fromEntries(kinds.map(([k, a]) => [k, a[0]])),
         s.kind,
         '交付与收费方式',
       ) +
@@ -47,7 +51,17 @@ function setupR() {
       ri('alt', s.alt, '已有做法，包括不做') +
       ri('pain', s.pain, '当前付出的时间、费用或承担的风险', 2) +
       ri('plan', s.plan, '先描述原型和购买方式', 2) +
-      ri('price', s.price, '如每盒 19 元，或无偿使用') +
+      `<div id="platformTerms" style="grid-column:1/-1" hidden>
+        <div class="fields">
+          <label>平台收费方式<select name="platformModel">${option(Object.entries(platformModels), preset.model)}</select></label>
+          <label>付款角色<select name="platformRole">${option(Object.entries(platformRoles), preset.role)}</select></label>
+          <label>退款后净成交额的佣金比例（%）<input name="platformRate" type="number" min="0.01" max="100" step="0.01"
+            value="${safe(preset.rate)}" placeholder="如 5 表示 5%"></label>
+        </div>
+        <label class="checkR"><input type="checkbox" name="platformShared" ${preset.shared ? 'checked' : ''}>各渠道共用同期交付上限（按收费订单计，含交付后退款）</label>
+        <p class="rdNote">一个核账组只核对一种收费规则。切换付款方、收费方式或价格后须重新核账，原凭据和签字保留。免费侧另记供需、撮合和实际交接。</p>
+      </div>` +
+      ri('price', s.price, marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
       ri('payer', s.payer, '区分使用者、受益者和决策者') +
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
@@ -59,6 +73,20 @@ function setupR() {
       '</div></form>',
   )
   const f = $('setupR')
+  const { platformModel, platformRole, platformRate, platformShared } = f.elements
+  function showTerms() {
+    const on = $('rKind').value === 'platform'
+    $('platformTerms').hidden = !on
+    const commission = on && platformModel.value === 'commission'
+    platformRate.parentElement.hidden = !commission
+    platformRate.required = commission
+    platformRate.disabled = !commission
+    if (platformModel.value === 'ads') platformRole.value = 'advertiser'
+    else if (platformRole.value === 'advertiser') platformRole.value = 'seller'
+    for (const o of platformRole.options) o.disabled = (o.value === 'advertiser') !== (platformModel.value === 'ads')
+  }
+  $('rKind').onchange = platformModel.onchange = showTerms
+  showTerms()
   // Product identity and design belong to the plan. Changing them creates a new version.
   for (const key of ['q', 'title', 'plan', 'task']) f.elements[key].readOnly = true
   f.onsubmit = async (e) => {
@@ -66,6 +94,18 @@ function setupR() {
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
+    if (changes.kind === 'platform') {
+      const model = platformModel.value
+      try {
+        changes.platform = readPlatformConfig({
+          model, role: platformRole.value, shared: platformShared.checked,
+          ...(model === 'commission' && { rate: platformRate.valueAsNumber }),
+        })
+      } catch (error) {
+        f.querySelector('.rdError').textContent = error.message
+        return
+      }
+    }
     if (!(await storeR(changes))) return (f.querySelector('.rdError').textContent = studyWarning)
     $('modal').close()
     openStudy()
@@ -386,7 +426,7 @@ async function doAI() {
     价格: r.price,
     付费角色: r.payer,
     决策: r.decision,
-    交付与收费方式: reqPurposes[r.kind][0],
+    交付与收费方式: r.kind === 'platform' ? platformTerms(r) : reqPurposes[r.kind][0],
     需要核实: b.gap,
     指定的创新方法: methodTag(inferred, pivot),
     优先采用的设计思路: variable.what,

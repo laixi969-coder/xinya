@@ -1,6 +1,12 @@
 // These are optional assumptions and control observations, never stored verdicts.
 // The sales ledger is the only source for volume and observed first-window repeat.
-const cohortKey = (x) => JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), x.price])
+// An observation window belongs to one set of terms. Variable merchandise
+// prices still share the same commission agreement.
+function cohortKey(x) {
+  const rule = x.trade?.rule || x.rule
+  const commission = rule && readPlatformRule(rule).model === 'commission'
+  return JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), commission ? null : x.price, rule])
+}
 const cohortGrowthFields = {
   pool: '剩余新客池（人）',
   capacity: '每期最多服务（人）',
@@ -39,7 +45,9 @@ function readCohorts(raw) {
     '跨期资料过多，请分开研究。',
   )
   for (const plan of raw) {
-    fields(plan, ['sampleId', 'sampleName', 'channel', 'price', 'days', 'source', 'growth', 'evolution', 'tasks'])
+    fields(plan, ['sampleId', 'sampleName', 'channel', 'price', 'days', 'source', 'growth', 'evolution', 'tasks',
+      ...(plan?.rule === undefined ? [] : ['rule'])])
+    if (plan.rule !== undefined) readPlatformRule(plan.rule)
     const { sampleId, sampleName, channel, price, days, source, growth, evolution, tasks } = plan
     cohortCheck(
       typeof sampleId === 'string' &&
@@ -339,7 +347,7 @@ function cohortGroups(r) {
     if (b.bias !== 'regular') continue
     const key = cohortKey(b)
     if (!groups.has(key))
-      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: r.kind === 'subscription' })
+      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: isSubscription(r) })
     groups.get(key).rows.push(b)
   }
   return [...groups.values()]
@@ -406,7 +414,7 @@ function renewalCoverage({ eligible, tracked, latest }) {
 // can block expansion, but its renewals cannot validate the audited group.
 function subscriptionReview(r) {
   const result = { risk: '', pending: false, coverage: '' }
-  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return result
+  if (!isSubscription(r) || !r.actual || !r.batches?.length || r.saleRestriction) return result
   const groups = salesGroups(r)
   const audited = groups.find((g) => g.aligned && g.rows[0].sampleId)
   if (!audited) return result
@@ -456,11 +464,14 @@ function subscriptionRisk(r) {
   return subscriptionReview(r).risk
 }
 
+function cohortPrice(batch) {
+  return batch.trade?.model === 'commission' ? '净成交额佣金 ' + batch.trade.rate + '%' : '每单 ' + batch.price + ' 元'
+}
 function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   const lines = [],
     risks = []
   let projection = []
-  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  const scope = batch.channel + ' · ' + cohortPrice(batch) + (!batch.sampleId ? ' · 未绑定样品' : '')
   if (rows.some((b) => b.stockouts))
     lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
   if (subscription && !plan) {
@@ -617,7 +628,8 @@ function cohortsPanel(r, t) {
   if (!groups.length)
     return '<p class="rdNote">录入正常价批次后，可按渠道和成交价复核同客复购、增长、需求演化与新增任务。</p>'
   return (
-    '<section class="rdSection cohortPanel"><h4>跨期复核</h4><p class="rdNote">仅汇总当前版本、同渠道同价、独立且已结清的正常价首购批次。到期人数和复购人数须使用同一窗口。跨日成交不证明复购。情景值不计入实账。</p>' +
+    '<section class="rdSection cohortPanel"><h4>跨期复核</h4><p class="rdNote">仅汇总当前版本、同渠道同价、独立且已结清的正常价首购批次。' +
+    (r?.kind === 'platform' ? '佣金按同一收费规则分组，商品成交价可不同。' : '') + '到期人数和复购人数须使用同一窗口。跨日成交不证明复购。情景值不计入实账。</p>' +
     (renewal ? '<p class="rdError">' + safe(renewal) + '</p>' : '') +
     groups
       .map((g) => {
@@ -680,7 +692,7 @@ function cohortForm(group) {
   const joined = (rows) =>
     rows?.map((row) => row.map((x) => (Array.isArray(x) ? x.join('/') : x)).join(', ')).join('\n')
   modal(
-    '跨期复核 · ' + channel + ' · ' + price + ' 元',
+    '跨期复核 · ' + channel + ' · ' + cohortPrice(batch),
     `<form id="cohortForm" class="rdForm"><p class="rdNote">可只填观察期和来源。按${batch.resource ? '激活日（留空按首次实际到访日）' : '首购日'}加观察期天数核对到期日。下方模块选填，取消勾选会移除该模块。</p>
     <div class="fields">${num('days', '观察期天数（首次复购或续费）', plan?.days)}
     <label>可比口径与来源<input name="source" maxlength="240" placeholder="${group.subscription ? '如每 30 天续费，按订阅账单去重' : '如 3 月同店早餐组，按小票去重'}" value="${safe(plan?.source)}"></label></div>
@@ -758,6 +770,7 @@ function cohortForm(group) {
         sampleName,
         channel,
         price,
+        ...(batch.trade && { rule: batch.trade.rule }),
         days: number(get('days')),
         source: get('source'),
         growth: data.has('growth')

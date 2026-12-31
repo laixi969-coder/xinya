@@ -122,6 +122,16 @@ const reconciled = {
   period: '2026-03',
   cost: { ...cost, buyers: '10' },
 }
+test('旧版平台订阅保留凭据并重新核对收费与交接，普通订阅不受影响', () => {
+  const old = { ...reconciled, kind: 'subscription', q: '二手交易平台·卖家订阅', subject: 'app' }
+  const migrated = lib.readStudy(old)
+  assert.equal(migrated.kind, 'platform')
+  assert.equal(migrated.actual, false)
+  assert.equal(migrated.batches.length, 2)
+  assert.equal(lib.salesGroups(migrated).length, 0)
+  assert.equal(lib.readStudy({ ...old, q: '记账 App' }).kind, 'subscription')
+  assert.equal(lib.readStudy({ ...old, kind: 'internal' }).kind, 'internal')
+})
 test('独立试销按样品、报价、来源和凭据核验，并与同期实账交叉核对', () => {
   assert.equal(lib.salesStatus().done, false)
   assert.equal(lib.salesStatus(record).done, false)

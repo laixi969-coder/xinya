@@ -58,6 +58,7 @@ const domains = [
   ['共享自习室', 'venue'],
   ['上门保洁服务', 'service'],
   ['排班软件', 'app'],
+  ['同城闲置物品撮合平台', 'app'],
   ['在线课程', 'content'],
   ['咖啡电子书', 'content'],
   ['旅行播客', 'content'],

@@ -7851,6 +7851,13 @@ const digitalView =
   /^(?:产品|首页|主页|首屏|页面|界面|购物车|订单|会员|登录|注册|搜索|预约|付款|下单|结账|支付|收银台|导航|后台|个人|功能|原型|ui|ux|交互|安卓|ios|移动|新|商家|用户|客户端|图标|详情|结果|展示|小组件|内购|体验|使用|操作|设计|改版|升级|优化|更新|引导|欢迎|结算|消息|中心|卡|页|版|端)+$/
 const digitalAction =
   /^(?:搜索|下单|付款|支付|登录|注册|购买|预订|预约|挂号|查找|结账|退款|打开|提交|点单|点餐|点外卖|找不到|闪退|卡顿|崩溃|加载|同步|转账|订|买|查|选|搜|看)/
+// A marketplace may be the product or just the channel for another object.
+// Strip role and pricing modifiers only when they qualify a marketplace.
+const tradingCarrier = /(?:交易|撮合|双边|供需匹配|二手|闲置(?:物品)?)(?:平台|小程序|app|网站|应用|软件|客户端)(?:小程序|app|网站|客户端)?$/
+const tradingQualifier = /^(?:(?:买家|卖家|商家|广告主|供给方|需求方|校园|同城自提|寄售|验货|担保|面交|端|版|会员|订阅|付费|收费|包月|包年|按月|按年|按单|按次|按?成交额?|抽佣|收佣|佣金|广告|投放|收入|模式|\d+(?:\.\d+)?%)+|[^的]{0,12}专区)$/
+function isTradingPlatform(q, subject) {
+  return !!q && (!subject || subject === 'app') && tradingCarrier.test(digitalSubject(objectName(q)))
+}
 function digitalSubject(s) {
   for (const m of s.matchAll(digitalCarrier)) {
     const end = m.index + m[0].length
@@ -7859,6 +7866,7 @@ function digitalSubject(s) {
     const tail = rest
       .replace(/^(?:v?\d+(?:\.\d+)+|v\d+)(?:版)?/, '')
       .replace(/^(?:里面|里|上|中|内)?(?:的)?(?:在线|手机|我的|想要|想)?/, '')
+    if (tradingCarrier.test(s.slice(0, end)) && tradingQualifier.test(tail)) return s.slice(0, end)
     if (digitalView.test(tail) || /(?:页面|界面|流程|入口|详情页|列表页|商品页|直播间)$/.test(tail))
       return s.slice(0, end)
     // An action in the app still belongs to the app. A new deliverable
@@ -7916,6 +7924,7 @@ function designObject(b) {
 }
 // The delivery channel and the user's task are independent.
 function appTask(q) {
+  if (isTradingPlatform(q)) return 'trading'
   if (/进销存|库存管理|排班|考勤|会员管理|管理后台|商家端|财务管理/.test(q)) return ''
   if (/预约|预订|约课|挂号|订酒店|排期/.test(q)) return 'booking'
   if (/商城|购物|配送|外卖|点餐|点单|订餐|电商|买菜|网店|网购/.test(q)) return 'shopping'
@@ -7933,6 +7942,19 @@ function contentMedia(q) {
 }
 function experienceBrief(q, t) {
   const digital = t === 'app' && appTask(q)
+  if (digital === 'trading')
+    return [
+      '发布供给的卖家和寻找合适交易的买家',
+      '卖家发布后，买家核对交易条件时',
+      '买卖双方核对约定，完成撮合并确认交接',
+      '发布信息不全，双方反复询问，直到交接时才发现条件不符。',
+      '在群里发布，私聊核对后约定交接',
+      '卖家发布、买家匹配和双方确认交接',
+      '争议处理与退款',
+      '交易凭据与履约状态',
+      '发布页与撮合记录',
+      '双边撮合率、实际交接率与争议率',
+    ]
   if (digital === 'shopping')
     return [
       '首次来选购的用户',
@@ -8531,9 +8553,13 @@ function expShow(v) {
   return r.text ? '<p class="edata">' + safe(r.text) + '</p>' : ''
 }
 function experimentForm() {
+  const current = model(brief, choice, temp)
   modal(
-    '小试数据 · ' + model(brief, choice, temp).name,
-    '<p class="muted">同一时段、可比人群、同一选择标准。先确定统计的是预约、付费还是再次选择。' +
+    '小试数据 · ' + current.name,
+    '<p class="muted">同一时段、可比人群、同一选择标准。' +
+      (current.delivery?.trading
+        ? '按「' + safe(current.metric) + '」跟踪同一侧的选择，另查双方交接凭据。每单实收只填平台收入，代收货款不计入。'
+        : '先确定统计的是预约、付费还是再次选择。') +
       (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。') +
       '</p><div class="fields expinputs">' +
       expNames
@@ -9730,6 +9756,31 @@ const raceTrack = {
   },
 }
 const digitalTracks = {
+  trading: {
+    ...experienceTracks.app,
+    channel: '交易平台',
+    target: '买卖双方的撮合与交接',
+    control: '原交易方式',
+    route: '从卖家发布、买家匹配到双方确认交接',
+    mock: '制作卖家发布、买家匹配和双方确认交接的可点击原型，分别演练正常验收、取消、争议与退款。',
+    setting: '固定供需条件、收费规则和观察期，',
+    group: '将供需条件相近的买卖双方独立分组，分别体验',
+    terms: {
+      ...appTerms,
+      任务: '发布交易', 进度: '撮合进度', 记录: '交易凭据', 提交: '确认成交',
+      触点: '供需列表', 交付: '双方确认交接', 异常: '一方取消交易',
+      并步: '核验与交接', 合并: '让买卖双方对照同一份成交凭据验收并确认交接', 并步指标: '交接用时和争议率',
+    },
+    changes: {
+      '05A': '交易条件核验|卖家发布时附可核验的凭据，买家标注疑问，双方确认条件后再约定交接|双边撮合率、实际交接率与争议率',
+      '03C': '提前核对条件|在匹配前展示卖家承诺、交易限制与交接方式，买家核对后再预约|完成匹配后因条件不符而取消的比例',
+      '04C': '双方确认交接|买卖双方各自核对交接清单，出现分歧时沿原单发起争议|双方确认交接的比例与未结争议数',
+      '05F': '撤约后重新匹配|买家撤约时释放供给，重新匹配后按最终交接凭据结算|重新撮合后的交接率与重复收费次数',
+      '09D': '交易与争议分流|撮合后由买卖双方核对交接凭据，争议单单独跟进，结案后再结算|正常交接率和争议结案时间',
+      '13E': '匹配后验收|双方确认可交接时间和条件，验收后各自确认交接|匹配到交接的耗时与弃单率',
+      '14E': '交接后计费|在撮合前明示费用，买卖双方确认交接后只结算一次，退款另核退佣|双边交接率与退佣差额',
+    },
+  },
   shopping: {
     ...experienceTracks.app,
     terms: {
@@ -9816,7 +9867,7 @@ function experienceDesign(b, id, measure) {
   const terms = experienceTerms(b)
   const cell = track.changes?.[id] || track.methods[r][c]
   const [label, action, suggested] = cell.replace(/\{([^}]+)\}/g, (_, key) => terms[key]).split('|')
-  const metric = measure || suggested
+  const metric = measure || (track === digitalTracks.trading && !track.changes[id] ? b.vals[9] : suggested)
   const zone = track.rows[r]
   const channel = track.channel || (isRetailSpace(b) ? '门店' : '场所')
   const route = track.route || '从入口经目标区到' + terms.终
@@ -10416,6 +10467,46 @@ function commercialCases(b, main) {
       },
     ],
   }
+  if (isTradingPlatform(b.q, b.t)) return {
+    unit: '笔', customer: '成交后支付佣金的卖家',
+    paths: [
+      {
+        billing: 'commission', title: '成交佣金', offer: '按退款后净成交额抽佣，只把佣金计为平台收入',
+        channel, delivery: '双方核对凭据并确认交接，按约定费率结算，退款时核对退佣',
+        resource: '撮合、验收和结算记录', risk: '未交接就结算，或把代收货款当作收入',
+        test: '按同一费率核对每笔成交额、退款与净佣金，另查' + monitor + '。',
+        steps: [
+          ['05A 03A', '卖家发布交易条件，买家核对凭据后匹配，双方确认交接'],
+          ['14E 10F', '交接后按净成交额结算佣金，争议单先核实退款与退佣'],
+        ],
+        row: pilot(10, 2, 80, 100, 200),
+      },
+      {
+        billing: 'subscription', title: '卖家会员订阅', customer: '按期订阅的卖家', offer: '按期提供发布管理和匹配提醒，买家免费核对',
+        channel: '卖家会员页', delivery: '按约开通会员，逐期核对权益使用、到期及同客续费',
+        resource: '会员权益、到期清单与双边撮合记录', risk: '卖家付费后缺少买家匹配，次期未续费',
+        test: '逐期核实会员实收、实际交接和同客续费，另查' + monitor + '。',
+        steps: [
+          ['06A 03C', '明确免费发布和会员发布管理的边界，买家可查看相同交易凭据'],
+          ['13E 02E', '有买家匹配时通知卖家，跟踪交接和争议'],
+          ['14B 16D', '到期前列出撮合与交接记录，核对自愿续费和退款'],
+        ],
+        row: pilot(29, 5, 25, 40, 170),
+      },
+      {
+        billing: 'ads', title: '广告主投放', customer: '按约定购买广告位的广告主', offer: '买卖双方免费撮合，广告位单独报价',
+        channel: '标明推广的广告位', delivery: '按广告订单核对投放和广告主验收，独立核实双方交接',
+        resource: '可售广告位、投放凭据与验收记录', risk: '曝光未获得广告主验收，或广告挤占正常交易',
+        test: '核实广告主实收与退款，在投放前后对照' + monitor + '。',
+        steps: [
+          ['14F 01E', '向广告主列明投放费用和验收标准，免费用户另计'],
+          ['04C 09C', '广告与自然匹配分开展示，能跳过推广继续撮合与交接'],
+          ['16D 10D', '按投放凭据获得广告主验收，分别复核广告费和买卖双方的履约'],
+        ],
+        row: pilot(120, 35, 6, 8, 150),
+      },
+    ],
+  }
   if (b.t === 'app') {
     const transaction = appTask(b.q)
     const outcome = transaction === 'booking' ? '预约确认' : transaction ? '订单确认' : '任务结果'
@@ -10685,10 +10776,13 @@ function validCommercial(t, main) {
       !Object.values(c.context).every(v => typeof v === 'string' && v.length <= 1800) || ![0,1,2].includes(c.index) || !text(c.period, 32) ||
       !Array.isArray(c.routes) || c.routes.length !== 3 || !t.alternative) return false
   const fields = [...Object.keys(routeFields), 'unit']
+  const platform = c.routes.some(r => r?.billing !== undefined)
   if (![...c.routes].every(r =>
-      teamKeys(r, [...fields,'steps','row']) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
+      teamKeys(r, [...fields,'steps','row', ...(platform ? ['billing'] : [])]) &&
+      (!platform || ['commission', 'subscription', 'ads'].includes(r.billing)) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
       validEconomics(r.row) && validRouteSteps(r.steps,main))) return false
-  if (new Set(c.routes.map(r => norm(r.title))).size !== 3 ||
+  if ((platform && new Set(c.routes.map(r => r.billing)).size !== 3) ||
+      new Set(c.routes.map(r => norm(r.title))).size !== 3 ||
       (c.portfolio !== undefined && !validLine(c.portfolio,c.routes))) return false
   const route = c.routes[c.index]
   return c.routes.every(r => r.unit === route.unit) && t.layers?.length === route.steps.length &&
@@ -10736,7 +10830,7 @@ function routeExperiment(c) {
   const x = results[i]
   return {
     method: '先核实' + r.resource + '。' + r.test + '。按相同周期核对实际付款、履约与退款，另记损耗和费用。',
-    metric: c.period + ' · 每' + r.unit + '报价 ' + r.row.price + ' 元，预计 ' + r.row.volume + r.unit +
+    metric: c.period + ' · 每' + r.unit + (r.billing ? '预计平台收入 ' : '报价 ') + r.row.price + ' 元，预计 ' + r.row.volume + r.unit +
       '，产能 ' + r.row.capacity + r.unit + '。记录实交量与实际结余。',
     threshold: '试算门槛（假设）　' + routeThreshold(c,i,results) +
       (x.net < 0 ? '。当前试算亏损，先修正成本或价格' : '') + '。缺少履约条件或实测亏损时暂停扩大。',
@@ -11731,6 +11825,16 @@ const deliveryProfiles = {
 }
 function deliveryProfile(b) {
   const profile = deliveryProfiles[b.t]
+  if (b.t === 'app' && isTradingPlatform(b.q, b.t))
+    return {
+      ...profile,
+      trading: true,
+      choice: '双方确认交接',
+      standard: '可匹配的供需、交接条件与平台费用',
+      unit: '一笔平台收费',
+      cost: '按佣金、会员或广告分别核算平台收入。计入撮合、审核与争议处理成本，代收货款单列。',
+      tension: ['condition', '快速撮合时仍需双方核验', '实际交接率与争议率'],
+    }
   if (b.t === 'content' && contentMedia(b.q))
     return {
       ...profile,
@@ -11791,7 +11895,7 @@ function specDraft(m, r, t = {}) {
     ].filter(Boolean).join('\n').slice(0,4000),
     items: [{
       promise: r?.task || m.goal,
-      metric: d.metric ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
+      metric: d.metric && !m.delivery?.trading ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
       target: '',
       method: test ? [m.trial, '关联验证　' + test.method, test.threshold].filter(Boolean).join(' ').slice(0,4000) : m.trial,
     }],
@@ -12369,6 +12473,7 @@ const categoryActions = [
   '完成预约',
   '实际下单',
   '实际付款',
+  '双方确认交接',
   '实际到访',
   '完成核心操作',
   '完成首段体验',
@@ -12712,6 +12817,7 @@ function categoryRoundForm(c, kind, index) {
     `<label>${title}<input type="text" inputmode="numeric" name="${name}" required pattern="[0-9]{1,7}" maxlength="7" placeholder="${lower ? '至少 1 人' : '可填 0'}" value="${row?.[name] ?? ''}"></label>`
   const fields = choiceTest
     ? `<p>A「${safe(d.old)}」与 B「${safe(d.name)}」都展示「${safe(d.benefit)}」。每人只看一个版本，按实际行为计一次。意向不能计入。</p>
+     ${isTradingPlatform(brief.q, brief.t) ? '<p class="rdNote">两组采用同一侧的参与人数。选择双方确认交接时，逐单核对双方凭据，同一人只计一次。平台收费与代收货款分开。</p>' : ''}
      <div class="fields">
        ${categorySelect('action', '实际选择口径', categoryActions, row?.action || deliveryProfile(brief)?.choice)}
        <label>两组同价（元）<input name="price" inputmode="decimal" maxlength="11" value="${safe(row?.price)}" required></label>
@@ -12887,6 +12993,178 @@ function venuePassFields(b) {
 }
 
 ;
+// One row describes a paid first-order cohort and, separately, the marketplace
+// activity it observed. A membership or ad sale is not a buyer-seller handoff.
+const tradeCounts = {
+  supply: '有效供给',
+  demand: '有效求购',
+  matched: '成功撮合',
+  handed: '实际交接',
+  disputes: '未结争议',
+}
+function readTrade(row, item, today) {
+  const raw = item.trade
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) ||
+      ['resource', 'scheduledOn', 'startTime', 'endTime', 'session', 'attendedOn', 'seats'].some(k => item[k] != null))
+    throw Error('平台交易不能同时登记场次或到访。')
+  const { model, rate } = readPlatformRule(raw.rule)
+  const t = { rule: raw.rule, model }
+  if (model === 'commission') t.rate = rate
+  if ((raw.model != null && raw.model !== model) || (raw.rate != null && raw.rate !== rate))
+    throw Error('平台批次收费方式与原规则不一致。')
+  row.cancelled = item.cancelled ?? 0
+  if (!Number.isInteger(row.cancelled) || row.cancelled < 0 || pendingOrders(row) < 0)
+    throw Error('交付前全退单数不能超过已付款未交付单数。')
+  for (const [key, label] of Object.entries(tradeCounts)) {
+    const v = raw[key]
+    if (v == null || v === '') continue
+    if (!Number.isInteger(v) || v < 0 || v > 999999999) throw Error(label + '应为非负整数。')
+    t[key] = v
+  }
+  if (t.matched > t.supply || t.matched > t.demand || t.handed > t.matched)
+    throw Error('成功撮合不能超过任一侧有效数量，实际交接不能超过成功撮合。')
+  if (model === 'commission' && t.handed != null && t.handed !== row.delivered)
+    throw Error('按成交抽佣时，实际交接数应与交付单数一致，含交接后全退。')
+  if (raw.handoverOn != null && raw.handoverOn !== '') {
+    if (!t.handed || !saleDate(raw.handoverOn, today) || raw.handoverOn < row.date)
+      throw Error('实际交接日应在登记日与今天之间，无交接时留空。')
+    t.handoverOn = raw.handoverOn
+  }
+  row.trade = t
+}
+
+// Apply a percentage to the cohort's net merchandise value. Round once to
+// cents after refunds, including cases where cents * basis points exceeds 2^53.
+function commissionCents(net, rate) {
+  return Number((BigInt(net) * BigInt(Math.round(rate * 100)) + 5000n) / 10000n)
+}
+
+function platformRisk(rows) {
+  if (rows.some(b => !b.trade))
+    return '旧批次缺少平台收费规则与双边撮合记录。请逐条核实原始金额、付款方与履约后补录。'
+  if (rows.some(b => b.trade.disputes))
+    return '仍有未结争议，请先核对交接、退款与处理结果，再评估扩量。'
+  for (const b of rows) {
+    if (deliverySupplement(b)) continue
+    const t = b.trade
+    if (Object.keys(tradeCounts).some(k => t[k] == null))
+      return '请补录双边撮合的有效供给、求购、成功撮合、实际交接和未结争议。未追踪不能按零处理。'
+    if (!t.handed) return '未验证双边撮合与实际交接。单边收费不能证明买卖双方已完成交接。'
+    if (!t.handoverOn) return '请核实实际交接日，不能用付款或登记日代替。'
+  }
+  return ''
+}
+function platformCoverage(rows = []) {
+  const trades = rows.filter(b => b.trade && !deliverySupplement(b)).map(b => b.trade)
+  if (!trades.length) return ''
+  const complete = trades.filter(t => [t.supply, t.demand, t.matched, t.handed].every(Number.isInteger))
+  const sum = k => complete.reduce((n, t) => n + t[k], 0)
+  const matched = sum('matched')
+  const fraction = n => n ? matched + ' / ' + n + '（' + (matched * 100 / n).toFixed(2) + '%）' : '未测'
+  const lines = ['双边撮合覆盖率']
+  if (complete.length)
+    lines.push('供给侧 ' + fraction(sum('supply')), '求购侧 ' + fraction(sum('demand')), '实际交接 ' + sum('handed') + ' 单')
+  if (trades.length > complete.length) lines.push((trades.length - complete.length) + ' 批未完整追踪，未计入比例')
+  if (matched < sum('supply') || matched < sum('demand') || matched > sum('handed'))
+    lines.push('请跟进未撮合或未交接的原因')
+  return lines.join(' · ')
+}
+function tradeLabel(rule) {
+  const { model, rate, payer } = readPlatformRule(rule)
+  return platformModels[model] + (model === 'commission' ? ' ' + rate + '%' : '') + ' · ' + payer
+}
+function tradeSummary(b, revenue) {
+  const t = b.trade
+  const lines = [
+    '交付前全退 ' + b.cancelled + ' 单',
+    Object.entries(tradeCounts).map(([k, name]) => name + ' ' + (t[k] ?? '未追踪')).join(' / '),
+    t.handoverOn && '实际交接日 ' + t.handoverOn,
+  ]
+  if (t.model === 'commission') {
+    const { role } = readPlatformRule(t.rule)
+    const gross = saleCents(b.price) * b.delivered
+    const net = gross - saleCents(b.price) * b.refunded - saleCents(b.partial || 0)
+    if (Number.isSafeInteger(gross))
+      lines.push('商品单价 ' + saleMoney(saleCents(b.price)) + ' · 交接成交额 ' + saleMoney(gross) +
+        ' · 交接后退款 ' + saleMoney(gross - net) + ' · 净成交额 ' + saleMoney(net) +
+        ' · 退佣 ' + saleMoney(commissionCents(gross, t.rate) - revenue) +
+        ' · 平台佣金 ' + saleMoney(revenue) +
+        (role === 'seller' ? ' · 卖家扣佣后货款 ' + saleMoney(net - revenue) : ''))
+  }
+  return lines
+}
+function tradeHint(rule) {
+  const commission = readPlatformRule(rule).model === 'commission'
+  return tradeLabel(rule) + '。' + (commission
+    ? '每单价填商品成交价，部分退款填商品退款，按交接后净成交额逐批计佣，佣金四舍五入至分。交接与交付单数相同。'
+    : '每单价与退款只计平台收费，交付填收费服务已交付数。买卖双方实际交接另计。') +
+    '交付前全退只填已退清的订单。供需按同批有效件数计算，每件只计一次，单独追踪免费侧。实际交接含交接后全退，按交接日分批。未追踪留空，无未结争议填 0。'
+}
+function tradeFields(rule, b) {
+  return '<p class="rdNote">' + safe(tradeHint(rule)) + '</p><div class="fields">' +
+    Object.entries({ cancelled: '交付前全退', ...tradeCounts }).map(([k, label]) =>
+      '<label>' + label + '（' + (['supply', 'demand'].includes(k) ? '件' : '单') +
+      '）<input type="number" name="' + k + '" min="0" step="1" max="999999999" value="' +
+      safe(k === 'cancelled' ? b?.cancelled ?? 0 : b?.trade?.[k]) + '"></label>').join('') +
+    '<label>实际交接日<input type="date" name="handoverOn" max="' + dayR() +
+    '" value="' + safe(b?.trade?.handoverOn) + '"></label></div>'
+}
+
+;
+const platformModels = {
+  undecided: '待确认', commission: '成交佣金', subscription: '会员订阅', ads: '广告收入', fixed: '固定服务费',
+}
+const platformRoles = { seller: '卖家', buyer: '买家', advertiser: '广告主', other: '其他付费方' }
+function isSubscription(r) {
+  return r?.kind === 'subscription' || (r?.kind === 'platform' && r.platform?.model === 'subscription')
+}
+function readPlatformConfig(value) {
+  const { model, role, rate, shared } = value || {}
+  if (typeof model !== 'string' || !Object.hasOwn(platformModels, model) ||
+      typeof role !== 'string' || !Object.hasOwn(platformRoles, role) || typeof shared !== 'boolean')
+    throw Error('请核对平台收费方式、付款角色与共享容量。')
+  if ((model === 'ads') !== (role === 'advertiser'))
+    throw Error('广告收入应由广告主付费，请核对付款角色。')
+  if (model === 'commission') {
+    if (!Number.isFinite(rate) || rate <= 0 || rate > 100 || Math.round(rate * 100) / 100 !== rate)
+      throw Error('佣金比例应大于 0 且不超过 100%，最多两位小数。')
+    return { model, role, rate, shared }
+  }
+  if (rate != null) throw Error('只有成交佣金需要填写佣金比例。')
+  return { model, role, shared }
+}
+// Each receipt keeps the terms under which it was earned. Capacity is a
+// resource constraint and may be reviewed without changing the revenue basis.
+function platformRule(r) {
+  if (r?.kind !== 'platform' || !r.platform || r.platform.model === 'undecided' || !r.payer?.trim()) return ''
+  const { model, role, rate = 0 } = r.platform
+  return JSON.stringify([model, role, rate, r.payer?.trim() || '', r.price?.trim() || ''])
+}
+function readPlatformRule(key) {
+  let terms
+  try {
+    terms = typeof key === 'string' && key.length <= 22000 && JSON.parse(key)
+  } catch {
+    throw Error('平台收费依据无效。')
+  }
+  if (!Array.isArray(terms) || terms.length !== 5) throw Error('平台收费依据无效。')
+  const [model, role, rate, payer, price] = terms
+  const platform = readPlatformConfig({ model, role, shared: false, ...(model === 'commission' && { rate }) })
+  if (![payer, price].every(x => typeof x === 'string' && x.length <= 1800) ||
+      key !== platformRule({ kind: 'platform', platform, payer, price }))
+    throw Error('请核对平台付款方、收费方式和金额。')
+  return { ...platform, payer, price }
+}
+function scopePlatformSales(r, batches) {
+  const rule = platformRule(r)
+  return batches.filter(b => r?.kind === 'platform' ? b.trade?.rule === rule : !b.trade)
+}
+function platformWindowRows(current, group) {
+  return current.batches.filter(b => b.sampleId === group.rows[0].sampleId &&
+    b.trade?.rule === group.rows[0].trade?.rule &&
+    (group.month ? b.date.startsWith(group.month) : b.date >= group.start && b.date <= group.end))
+}
+
 // One row covers one first-order cohort. Repeat purchases are follow-up observations,
 // never extra first orders. Amounts are yuan at the boundary, integer cents in sums.
 const saleConditions = { regular: '正常价', discount: '促销或补贴', friend: '熟人样本', other: '其他限制' }
@@ -13115,7 +13393,8 @@ function readBatches(rows = []) {
       throw Error('复购人数不能超过已到期人数，已到期人数不能超过交付未退人数。')
     if (row.partial && saleCents(row.partial) > (saleCents(row.price) - 1) * retained)
       throw Error('部分退款只计交付后仍有实收的订单，每单至少保留 1 分，全退订单请单列。')
-    readAttendance(row, item, today)
+    if (item.trade !== undefined) readTrade(row, item, today)
+    else readAttendance(row, item, today)
     if (['activatedOn', 'passUses', 'redemptions', 'expiredUses'].some((k) => item[k] != null && item[k] !== '')) {
       if (!row.resource) throw Error('卡种信息须关联空间预约时段。')
       readVenuePass(row, item, today)
@@ -13124,6 +13403,14 @@ function readBatches(rows = []) {
     if (!saleTotals([row]).valid) throw Error('金额合计超出精确到分的范围，请拆分批次。')
     return row
   })
+}
+
+function salePriceKey(b) {
+  return b.trade?.model === 'commission' ? b.trade.rule : b.price
+}
+function saleRevenue(b) {
+  const net = saleCents(b.price) * (b.delivered - b.refunded) - saleCents(b.partial ?? 0)
+  return b.trade?.model === 'commission' ? commissionCents(net, b.trade.rate) : net
 }
 
 function saleTotals(rows) {
@@ -13139,9 +13426,9 @@ function saleTotals(rows) {
     orders += b.delivered
     retained += b.delivered - b.refunded
     buyers += b.paid - (b.cancelled || 0)
-    const gross = saleCents(b.price) * (b.delivered - b.refunded)
+    const gross = saleCents(b.price) * (b.trade?.model === 'commission' ? b.delivered : b.delivered - b.refunded)
     if (!Number.isSafeInteger(gross)) safeGross = false
-    revenue += gross - saleCents(b.partial ?? 0)
+    revenue += saleRevenue(b)
     variable += saleCents(b.variable)
     spend += saleCents(b.spend)
     fixed += saleCents(b.fixed)
@@ -13233,6 +13520,16 @@ function deliveryCapacityNotice(t, current) {
   if (!current?.batches?.length) return ''
   const plan = t?.supply?.scenarios.find((x) => x.id === t.supply.selected)
   if (!plan?.quote.capacity || !supplyCurrent(t, plan)) return ''
+  if (current.kind === 'platform' && current.platform?.shared) {
+    const group = salesGroups(current).find(g => g.aligned)
+    if (!group) return ''
+    const orders = platformWindowRows(current, group).reduce((n, b) => n + b.delivered, 0)
+    const limit = supplyCalc(plan.quote, plan).good
+    return orders > limit
+      ? '跨渠道共享容量偏差 · ' + group.period + ' 各渠道共交付 ' + orders + ' 单，预留可用 ' + limit +
+        ' 单，超出 ' + (orders - limit) + ' 单。请核实审核资源与追加费用。'
+      : ''
+  }
   const sessions = deliverySessions(current.subject, current.batches)?.sessions
   if (!sessions) return ''
   const limit = supplyCalc(plan.quote, plan).good
@@ -13248,6 +13545,7 @@ function deliveryCapacityNotice(t, current) {
 
 // A separate waitlist or a settled cancellation is not another delivery.
 function deliverySupplement(b) {
+  if (b.trade) return !b.delivered && b.cancelled > 0 && !pendingOrders(b)
   return !!b.session && !b.delivered &&
     ((b.cancelled > 0 && !pendingOrders(b)) || (!b.paid && b.stockouts === b.reach))
 }
@@ -13260,6 +13558,10 @@ function ledgerRisk(r, groups) {
   if (!saleTotals(rows).valid) return { target: 'sales', detail: '试销合计超出精确到分的范围，请分期核对。' }
   if (rows.some((b) => pendingOrders(b)))
     return { target: 'sales', detail: '尚有付款未交付的订单，先核对履约及退款。' }
+  if (r.kind === 'platform') {
+    const issue = platformRisk(rows)
+    if (issue) return { target: 'sales', detail: issue }
+  }
   const attendance = deliverySessions(r.subject, rows)
   if (attendance?.issue) return { target: 'sales', detail: attendance.issue }
   // Count costs even if a waitlist or a cancelled sale has its own receipt.
@@ -13274,6 +13576,7 @@ function ledgerRisk(r, groups) {
   }
   for (const b of rows) {
     const balance = saleTotals([b]).balance
+    if (b.trade && deliverySupplement(b) && balance === 0) continue
     if (attendance && deliverySupplement(b)) {
       const session = attendance.sessions.get(saleReferenceKey(b.session))
       if (!balance && (b.cancelled || session.seats)) continue
@@ -13306,7 +13609,8 @@ function ledgerRisk(r, groups) {
       const shared = (field) => new Set(match.rows.filter((b) => b.delivered).map((b) => saleReferenceKey(b[field])))
       const sessions = r.subject === 'event' && shared('session')
       const resources = r.subject === 'venue' && shared('resource')
-      const same = rows.filter((b) => {
+      const sharedCapacity = r.kind === 'platform' && r.platform?.shared
+      const same = sharedCapacity ? platformWindowRows(r, match) : rows.filter((b) => {
         if (b.sampleId !== sampleId) return false
         if (sessions) return sessions.has(saleReferenceKey(b.session))
         if (resources) {
@@ -13318,7 +13622,8 @@ function ledgerRisk(r, groups) {
       })
       const total = same.reduce((n, b) => n + b.delivered, 0)
       if (total > limit && total > match.total.orders) {
-        const scope = sessions ? '核账场次各渠道' : resources ? '同期同一空间各渠道' : '同期同渠道'
+        const scope = sharedCapacity ? '跨渠道共享容量 · 同期各渠道' :
+          sessions ? '核账场次各渠道' : resources ? '同期同一空间各渠道' : '同期同渠道'
         return { target: 'cost', detail: scope + '含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。' }
       }
     }
@@ -13328,10 +13633,11 @@ function ledgerRisk(r, groups) {
 
 function salesGroups(r) {
   const groups = new Map()
-  const proofCounts = r?.proofCounts || saleProofCounts(r?.batches || [])
-  for (const b of r?.batches || []) {
+  const batches = r?.batches || []
+  const proofCounts = r?.proofCounts || saleProofCounts(batches)
+  for (const b of scopePlatformSales(r, batches)) {
     if (b.bias !== 'regular') continue
-    const k = JSON.stringify([b.sampleId, saleReferenceKey(b.channel), b.price])
+    const k = JSON.stringify([b.sampleId, saleReferenceKey(b.channel), salePriceKey(b)])
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(b)
   }
@@ -13343,7 +13649,7 @@ function salesGroups(r) {
     const delivered = rows.filter((b) => b.independent && b.delivered > b.refunded)
     const independent = saleReferenceIssue(delivered, proofCounts)
       ? 0
-      : new Set(delivered.map((b) => (b.attendedOn || b.date) + '/' + saleReferenceKey(b.source))).size
+      : new Set(delivered.map((b) => (b.trade?.handoverOn || b.attendedOn || b.date) + '/' + saleReferenceKey(b.source))).size
     const total = saleTotals(rows)
     const { orders, revenue, buyers, variable, spend, fixed } = total
     const ready =
@@ -13382,10 +13688,10 @@ function salesGroups(r) {
       (r.saleBinding === undefined ? legacyExact : r.saleBinding === saleBinding(rows)) &&
       Object.entries(cost).every(([k, n]) => r.cost?.[k] !== '' && Number(r.cost?.[k]) === n)
     const visits = r.subject === 'event' || r.subject === 'venue'
-    const deliveries = visits ? rows.filter((b) => !deliverySupplement(b)) : rows
+    const deliveries = visits || r.kind === 'platform' ? rows.filter((b) => !deliverySupplement(b)) : rows
     const datesInUse = new Set()
     for (const b of delivered) {
-      const date = visits ? b.attendedOn : b.date
+      const date = r.kind === 'platform' ? b.trade?.handoverOn : visits ? b.attendedOn : b.date
       if (date) datesInUse.add(date)
       for (const visit of b.redemptions || []) datesInUse.add(visit.attendedOn)
     }
@@ -13431,17 +13737,22 @@ function scopedSales(r, t, type) {
   if (!r?.batches?.length) return r
   // A detached study (e.g. a research-only backup) has no sample to verify a binding against.
   const sample = t?.spec && currentSaleSample(t)
-  const batches = r.batches.filter((b) =>
+  const versionRows = r.batches.filter((b) =>
     t?.spec
       ? sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date
       : !b.sampleId,
   )
+  const batches = scopePlatformSales(r, versionRows)
   if (!batches.length)
     return {
       ...r,
       batches,
       actual: false,
-      saleRestriction: '尚无当前验收样品的有效批次。历史试销和原测算仅供参照，请按当前版本重新核账。',
+      saleRestriction: !versionRows.length
+        ? '尚无当前验收样品的有效批次。历史试销和原测算仅供参照，请按当前版本重新核账。'
+        : r.kind === 'platform' && versionRows.some(b => !b.trade)
+          ? '旧批次未确认平台收费规则。请按原始凭据编辑批次，核实金额、双边撮合与交接后重新核账。'
+          : '收费规则已变更，原付款方与旧规则账单仅供参照。请录入当前收费规则的交易并重新核账。',
     }
   if (!t?.spec) return { ...r, batches }
   // Keep provisional sales for costing. Only a deliverable version supports scaling.
@@ -13486,7 +13797,9 @@ function salesEvidence(r) {
           ? '只有特殊样本，需补正常价交付。'
           : !groups.some((g) => g.independent >= 2)
             ? saleReferenceIssue(rows, r.proofCounts) ||
-              '同一样品、同一渠道、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。'
+              (r.platform?.model === 'commission'
+                ? '同一样品、同一渠道、同一佣金规则至少需要两批独立客源的正常价交接。同日同客源按一批核对。'
+                : '同一样品、同一渠道、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。')
             : !groups.some((g) => g.repeatable)
               ? '请复核独立客源、未交付、全退或未获正结余的批次。'
               : !complete
@@ -13499,8 +13812,12 @@ function salesEvidence(r) {
   return { paid, sold, complete, confirmed, summary, risk, ledgerIssue, group: matched, crossDay }
 }
 
-function salesStatus(r, j = judge(r || { ev: [] })) {
+function salesStatus(r, j = judge(r || { ev: [] }), trading = false) {
   if (j.noncommercial) return { label: '按使用目标评估', detail: j.items[2].why, done: false, blocked: false }
+  if ((r ? r.kind === 'platform' : trading) && !platformRule(r)) return {
+    label: '平台收费待确认', target: 'research', title: '确认平台收费规则', done: false, blocked: false,
+    detail: '请在验证条件中确认平台收费方式、付费角色、付款方与价格，再登记平台交易。',
+  }
   const blocked =
     !!j.sales.risk ||
     j.items.some((x) => x.tag === '有反证') ||
@@ -13553,7 +13870,8 @@ function salesStatus(r, j = judge(r || { ev: [] })) {
 }
 
 function saleLabel(b) {
-  return [b.sampleName || '未绑定样品', saleMoney(saleCents(b.price))].join(' · ')
+  return [b.sampleName || '未绑定样品', b.trade && tradeLabel(b.trade.rule),
+    b.trade?.model !== 'commission' && saleMoney(saleCents(b.price))].filter(Boolean).join(' · ')
 }
 function buyerOrigins(rows) {
   let unknown = rows.reduce((sum, x) => sum + x.delivered - x.refunded, 0)
@@ -13566,10 +13884,13 @@ function buyerOrigins(rows) {
   }
   return parts.length ? [...parts, '未核实 ' + unknown + ' 人'].join(' · ') : ''
 }
-function saleSummary(b) {
+function saleSummary(b, r) {
+  if (r?.kind === 'platform' && !b.trade)
+    return [b.date + ' · ' + b.source + ' · ' + b.channel, '未核实金额口径 · 凭据 ' + b.proof]
   const total = saleTotals([b])
   const rate = (n, d) => (n == null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
   return [
+    ...(b.trade ? tradeSummary(b, total.revenue) : []),
     b.resource && ('场地与分区 ' + b.resource + ' · 预约日 ' + b.scheduledOn + ' · ' + b.startTime + '–' + b.endTime +
       ' · 到访前全退 ' + b.cancelled + ' 单' + (b.attendedOn ? ' · ' + b.attendedOn + ' 实际到访 ' + b.seats + ' 人次' : ' · 未到访')),
     b.resource && venuePassSummary(b),
@@ -13595,7 +13916,7 @@ function saleSummary(b) {
       (b.session ? '到场未退名额 ' : '交付未退商品总量 ') + b.units + (b.scope?.unit || (b.session ? ' 人次' : ' 件'))),
     b.oldOrders != null && '同期老款实销 ' + b.oldOrders + ' 单',
     b.scope && '完整一期 · ' + b.scope.period + ' · ' + b.scope.customer,
-    b.partial != null && '成功部分退款 ' + saleMoney(saleCents(b.partial)) + '（已扣除）',
+    b.partial != null && b.trade?.model !== 'commission' && '成功部分退款 ' + saleMoney(saleCents(b.partial)) + '（已扣除）',
     '净收入 ' +
       saleMoney(total.revenue) +
       '　变动成本 ' +
@@ -13624,14 +13945,16 @@ function ledgerSummary(r) {
 }
 // An archived batch can still need service, but it cannot support the current version.
 function saleFollowUp(r, current) {
-  let first = '', previous = 0, unbound = 0, remaining = 0, unboundUses = 0
+  let first = '', previous = 0, unbound = 0, remaining = 0, unboundUses = 0, disputes = 0, former = 0
   for (const b of r?.batches || []) {
     if (current.batches.includes(b)) continue
     const pending = pendingOrders(b)
     const unused = b.passUses ? venuePassBalance(b).remaining : 0
-    if (!pending && !unused) continue
+    if (!pending && !unused && !b.trade?.disputes) continue
     first ||= b.id
-    if (b.sampleId) {
+    disputes += b.trade?.disputes || 0
+    if (b.trade && b.trade.rule !== platformRule(r)) former += pending
+    else if (b.sampleId) {
       previous += pending
       remaining += unused
     } else {
@@ -13642,6 +13965,8 @@ function saleFollowUp(r, current) {
   if (!first) return
   const pending = [
     previous && `旧版仍有 ${previous} 单已付款未交付`,
+    former && `旧收费规则仍有 ${former} 单已付款未交付`,
+    disputes && `历史批次仍有 ${disputes} 单未结争议`,
     unbound && `未绑定批次仍有 ${unbound} 单已付款未交付`,
     remaining && `旧版次卡仍有 ${remaining} 次待核销`,
     unboundUses && `未绑定次卡仍有 ${unboundUses} 次待核销`,
@@ -13656,6 +13981,7 @@ function salesReport(r, t = salesPlan(r)) {
     '## 试销台账 · 本版',
     salesStatus(current).detail,
     ledgerSummary(current),
+    current.kind === 'platform' && platformCoverage(current.batches),
     followUp?.message,
     deliveryCapacityNotice(t, current),
     current.subject === 'venue' && venuePassNotice(current.batches),
@@ -13667,7 +13993,7 @@ function salesReport(r, t = salesPlan(r)) {
     ...r.batches.map((b, i) =>
       [
         '第 ' + (i + 1) + ' 批 · ' + saleLabel(b) + (current.batches.includes(b) ? '' : ' · 历史参照，未计入判断'),
-        ...saleSummary(b),
+        ...saleSummary(b, r),
       ].join('\n'),
     ),
   ].filter(Boolean).join('\n\n')
@@ -13686,19 +14012,26 @@ function saleButton(action, text, id = '', cls = 'linkbtn') {
     '</button>'
   )
 }
+function platformLedger(r) {
+  return r ? r.kind === 'platform' : isTradingPlatform(brief.q, brief.t)
+}
 function salesPanel(r, current) {
   const rows = r?.batches || []
   const sample = currentSaleSample(temp)
   const judgement = judge(current || { ev: [] })
-  const status = salesStatus(current, judgement)
+  const platform = platformLedger(r)
+  const status = salesStatus(current, judgement, platform)
   const confirmed = judgement.sales.confirmed
   const groups = salesGroups(current)
+  const rule = platformRule(r)
   return `<div class="rdHead"><div><h3>试销台账</h3><p>${safe(status.detail)}</p></div>
-    ${saleButton('add', '＋ 记录试销', '', 'primary')}</div>
-    ${salesExtras(r, temp, current)}
+    ${platform && !rule ? rdButton('research', '确认平台收费规则 →') : saleButton('add', '＋ 记录试销', '', 'primary')}</div>
+    ${platform && !rule ? '<p class="rdNote">请先核对收费方式与付款方，再录入或导入平台交易。</p>' : salesExtras(r, temp, current)}
     ${current?.batches?.length ? '<p class="saleTotal">' + safe(ledgerSummary(current)) + '</p>' : ''}
     ${temp.spec ? '<p class="rdNote">' + (sample ? '仅采用当前验收通过的样品「' + safe(sample.name) + '」自登记日起的批次。' : '本版尚无通过验收的最新样品，已录批次仅供参照。') + '</p>' : ''}
-    <p class="rdNote">首单按样品、渠道和正常成交价分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>
+    ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '</p>' : ''}
+    ${platform && rows.some(b => !b.trade) ? '<p class="rdNote">旧批次未确认平台收费规则，暂不计入本版。请按原始凭据核实金额与履约后逐批编辑补录。</p>' : ''}
+    <p class="rdNote">首单按样品、渠道和${r?.platform?.model === 'commission' ? '佣金规则' : '正常成交价'}分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>
     ${
       rows.length
         ? `<div class="rdList">${rows
@@ -13706,7 +14039,7 @@ function salesPanel(r, current) {
               (b, i) => `
       <div class="rdRow"><div class="saleLine"><strong>第 ${i + 1} 批 · ${safe(saleLabel(b))}${current.batches.includes(b) ? '' : ' · 历史参照'}</strong>
       ${pendingOrders(b) ? `<strong class="risk"> · ${pendingOrders(b)} 单待交付</strong>` : ''}
-      ${saleSummary(b)
+      ${saleSummary(b, r)
         .map((s) => '<p class="rdNote">' + safe(s) + '</p>')
         .join('')}</div>
       <div class="rdActions">${saleButton('edit', '编辑', b.id)}${saleButton('remove', '移除', b.id)}</div></div>`,
@@ -13719,7 +14052,7 @@ function salesPanel(r, current) {
         (
           g,
         ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · ${safe(g.rows[0].channel)} · 正常价</strong>
-      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${['venue', 'event'].includes(current.subject) ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
+      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${platform || ['venue', 'event'].includes(current.subject) ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
       <p class="rdNote">${g.aligned ? '已与测算数值匹配。' : !g.cost ? '请核对交付单量与金额。' : ''}
         ${confirmed && g.aligned ? '当前核账组，已保留实账。' : '带入后需核实产能、付款方及实账。'}</p></div>
       ${g.cost && (!g.aligned || (!confirmed && !r.saleBinding)) ? saleButton('cost', confirmed ? '切换核账组' : '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
@@ -13731,8 +14064,12 @@ function salesPanel(r, current) {
 }
 function saleForm(b) {
   const sample = currentSaleSample(temp)
-  const venue = brief.t === 'venue' || !!b?.resource
-  const onsite = venue || brief.t === 'event' || !!b?.session
+  const study = linkName(temp)
+  const rule = b?.trade?.rule || platformRule(study)
+  if (platformLedger(study) && !rule) return toast('请先在验证条件中确认平台收费规则。')
+  const commission = rule && readPlatformRule(rule).model === 'commission'
+  const venue = !rule && (brief.t === 'venue' || !!b?.resource)
+  const onsite = !rule && (venue || brief.t === 'event' || !!b?.session)
   const sessions = new Set((linkName(temp)?.batches || [])
     .filter((x) => x.session && x.sampleId === (b?.sampleId ?? sample?.id ?? ''))
     .map((x) => venue ? x.resource : x.session).filter(Boolean))
@@ -13754,7 +14091,7 @@ function saleForm(b) {
   modal(
     b ? '编辑试销批次' : '记录试销批次',
     `<form class="rdForm" id="saleForm">
-    <div class="fields"><label>${onsite ? '付款日（未付填登记日）' : '试销日期'}<input type="date" name="date" value="${b?.date || dayR()}" max="${dayR()}" required></label>
+    <div class="fields"><label>${onsite || rule ? '付款日（未付填登记日）' : '试销日期'}<input type="date" name="date" value="${b?.date || dayR()}" max="${dayR()}" required></label>
     <label>样品<select name="sampleId">${opts([...(b?.sampleId ? [] : [['', '未绑定样品']]), ...samples.map((s) => [s.id, s.name])], b?.sampleId ?? sample?.id ?? '')}</select></label></div>
     ${onsite ? `<p class="rdNote">${venue
       ? '共用座位的渠道、团体和候补填写相同场地与分区。按实际使用的起止时间核对占用。改期保留付款日，未到访时留空实际到访日与人次。'
@@ -13775,15 +14112,18 @@ function saleForm(b) {
     <label>样本条件<select name="bias">${opts(Object.entries(saleConditions), b?.bias || 'regular')}</select></label>
     <label class="saleCheck"><input type="checkbox" name="independent" ${b?.independent ? 'checked' : ''}>已核实这批新客与其他批次没有重复</label>
     <p class="rdNote">${onsite ? '按首单统计，交付填实际签到的订单数，团体报名一单可含多人。到场前全退只填已退款的订单，待退款或改期仍需跟进。' : '一人一笔首单。交付含交付后全退，付款未交付请跟进结清。'}按同一窗口记录到期人数及其中正常价再次购买的原客人数，排除促销。未追踪留空。</p>
-    <div class="fields">${numbers(saleCounts, onsite ? '单' : '人', false)}
+    <div class="fields">${numbers(saleCounts, onsite || rule ? '单' : '人', false)}
       ${numbers({ stockouts: saleOptional.stockouts + '（选填）' }, '人', false)}</div>
+    ${rule ? tradeFields(rule, b) : ''}
+    ${rule && b && !b.trade ? '<label class="saleCheck"><input type="checkbox" required>已按原始凭据核实本批次适用当前收费规则，并核对商品成交价或平台单价和退款口径</label>' : ''}
     <div class="fields">${numbers({ mature: saleOptional.mature + '（选填）' }, '人', false)}
       ${numbers({ units: venue ? '首访未退名额（次卡填卡数）' : onsite ? '到场未退名额（选填）' : saleOptional.units + '（选填）' }, venue ? '席或张' : onsite ? '人次' : '件', false)}</div>
     <details><summary>顾客原来的选择（选填）</summary>
       <p class="rdNote">只计交付未退的首单，每人按主要替代对象归入一类。没问过请留空，剩余人数列为未核实。</p>
       <div class="fields">${numbers(saleOrigins, '人', false)}</div></details>
     <p class="rdNote">同一成交价单列。按保留首单扣成功部分退款，待处理或已全退的金额不重复填。成本含退款损耗，获客、固定费用分开记，没有支出填 0。</p>
-    <div class="fields">${numbers(saleAmounts, '元', true)}${numbers({ partial: saleOptional.partial + '（选填）' }, '元', true)}</div>
+    <div class="fields">${numbers(rule ? { ...saleAmounts, price: commission ? '每单商品成交价' : '每单平台收费' } : saleAmounts, '元', true)}
+    ${numbers({ partial: (commission ? '商品部分退款' : saleOptional.partial) + '（选填）' }, '元', true)}</div>
     ${saleScopeFields(b, temp)}
     <div class="rdError" role="alert"></div><div class="rdActions"><button class="primary" type="submit">保存批次</button>
       ${saleButton('close', '取消')}</div></form>`,
@@ -13801,6 +14141,11 @@ function saleForm(b) {
     if (onsite) {
       data.cancelled = Number(data.cancelled)
       data.seats = Number(data.seats)
+    }
+    if (rule) {
+      data.cancelled = Number(data.cancelled)
+      data.trade = { rule, handoverOn: data.handoverOn }
+      for (const k of Object.keys(tradeCounts)) if (data[k] !== '') data.trade[k] = Number(data[k])
     }
     data.independent = form.elements.independent.checked
     for (const k of [
@@ -15078,7 +15423,10 @@ function supplyPresets(t, r) {
   for (const group of salesGroups(current)) {
     const { orders, retained, spend } = group.total
     if (!group.total.valid || !orders || orders > supplyPlanFields.sales[2] || group.rows.some(needsSupplyConversion)) continue
-    const price = group.rows[0].price
+    // Use the platform's retained fee before applying the scenario's return ratio.
+    const commission = group.rows[0].trade?.model === 'commission'
+    if (commission && !retained) continue
+    const price = commission ? averageCents(group.total.revenue, retained) / 100 : group.rows[0].price
     presets.push({
       label: '试销 ' + group.period + ' · ' + (group.rows[0].channel || '渠道待核') + ' · ¥' + price + ' · ' + orders + ' 单',
       values: {
@@ -15091,6 +15439,7 @@ function supplyPresets(t, r) {
   }
   // Do not reintroduce an incompatible group via the rounded cost fields.
   if (current?.batches?.some(needsSupplyConversion)) return presets
+  if (r?.kind === 'platform' && !current.actual) return presets
   const c = r?.cost || {}
   const values = {}
   if (Number(c.revenue) > 0) {
@@ -15478,7 +15827,7 @@ function gatesPanel(t, m, r) {
   const automatic = !paused && suggestedExperiment(t,m,r)
   const stageLinks = checks
     .map(
-      (c, i) => `<li><button type="button" data-rd="${safe(c.target)}"
+      (c, i) => `<li><button type="button" data-rd="${safe(c.target)}" data-stage="${i}"
       ${i === s.stage ? 'aria-current="step"' : ''} title="${safe(c.label + ' · ' + c.detail)}">
       <span>G${i}　${c.blocked ? '风险' : c.done ? '已记录' : '待核'}</span>${gateNames[i]}</button></li>`,
     )
@@ -15493,7 +15842,7 @@ function gatesPanel(t, m, r) {
           ? gateButton('resolve', '复核结案', 'primary', i)
           : gateButton('retest', '同条件复测', 'outlined', i)
       }
-      return `<div class="rdRow"><div><b>${safe(lines[0])}</b><p>${safe(c.hypothesis)}</p>
+      return `<div class="rdRow" data-trial="${i}" tabindex="-1"><div><b>${safe(lines[0])}</b><p>${safe(c.hypothesis)}</p>
       <p class="rdNote">${safe(lines[1])}</p><details><summary>方法与通过条件${c.result ? '、实测结果' : ''}${c.resolution ? '与复核记录' : ''}</summary>
       <p class="gateReading">${safe(lines.slice(3).join('\n'))}</p></details></div>${action}</div>`
     })
@@ -17451,10 +17800,11 @@ function assetRecords(t, r) {
       'sale',
       r.uid + ':' + b.id,
       b.channel + ' · ' + saleLabel(b),
-      saleSummary(b),
+      saleSummary(b, r),
       b.date + ' · ' + b.proof,
       [saleConditions[b.bias], b.source].join('、'),
-      !!b.refunded || !totals.retained || totals.balance <= 0,
+      !!b.refunded || !totals.retained || totals.balance <= 0 ||
+        !!b.trade?.disputes || (r.kind === 'platform' && !b.trade),
     )
   }
   for (const [i, d] of (t.gates?.history || []).entries()) {
@@ -18428,8 +18778,8 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   }
   return null
 }
-function trialLimit(t) {
-  const cards = t.gates?.cards || []
+function trialLimit(t, stage) {
+  const cards = (t.gates?.cards || []).filter(c => stage === undefined || c.stage === stage)
   const failed = cards.find(unresolvedTrial)
   if (failed)
     return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请在原实验卡按相同条件复测，达标后复核结案。' }
@@ -18524,7 +18874,7 @@ function gateChecks(t, m, study) {
     ? '当前为' + sample.stage + '，请补充' + acceptance.nextStage + '验收。'
     : acceptance.detail
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const sales = salesStatus(r, j)
+  const sales = salesStatus(r, j, delivery?.trading)
   // All delivery types require an accepted current version, even with just one trial stage.
   const awaitingVersion = delivery && t.spec && t.samples?.length && !technical
   if (
@@ -18548,7 +18898,7 @@ function gateChecks(t, m, study) {
       ? ' 单，实际到访 ' + salesGroup.rows.reduce((n, b) => n + (b.passUses ? venuePassBalance(b).used : b.seats || 0), 0) + ' 人次'
       : r.subject === 'event'
       ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
-      : ' 人'
+      : r.kind === 'platform' ? ' 单' : ' 人'
     business.detail =
       salesGroup.period +
       ' · ' +
@@ -18597,12 +18947,12 @@ function gateChecks(t, m, study) {
     : test(
         renewal.risk ? 'sales' : sales.target,
         sales.done && j.sales.crossDay && !renewal.risk,
-        r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
+        isSubscription(r) ? '已记录到期续费' : '已有跨日交付',
         renewal.risk ? '待核实同客续费' : '待跨期验证',
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               salesGroup.deliveryDays +
-              (r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              (r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
               '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),
@@ -18656,7 +19006,14 @@ function gateChecks(t, m, study) {
       detail: todo.map((x) => x.title + ' · ' + x.status).join('、') + '。' + current.detail,
     }
   }
-  for (let i = 0; i < rows.length; i++) checkTasks(i)
+  for (let i = 0; i < rows.length; i++) {
+    checkTasks(i)
+    const issue = trialLimit(t, i)
+    if (issue && !rows[i].blocked) {
+      rows[i] = test('gates', false, '', issue.blocked ? '实验待复核' : '实验待记录',
+        issue.detail + ' ' + rows[i].detail, issue.blocked)
+    }
+  }
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
   // G4 already describes a blocked ledger. Do not promote the same warning above
@@ -18895,7 +19252,7 @@ function developmentState(t, m, stages) {
     spec: specStatus(t),
     sample: sampleStatus(t, m.delivery),
     supply: supplyStatus(t, study),
-    sales: salesStatus(r, j),
+    sales: salesStatus(r, j, m.delivery?.trading),
     category: categoryStatus(t),
     gates: gatesStatus(t, study, stages),
     team: teamStatus(t, study),
@@ -18941,6 +19298,7 @@ function developmentState(t, m, stages) {
       if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
       return [review.target, review.label, review.detail]
     }
+    if (r?.kind === 'platform' && !platformRule(r)) return saleStep
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -19043,6 +19401,7 @@ function renderDevelopment(m) {
   const parent = projects.find((z) => z.uid === temp.parentId)
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
+  const coverage = current?.kind === 'platform' && ['sales', 'review', 'gates'].includes(rdView) && platformCoverage(current.batches)
   const balance = current?.subject === 'venue' && ['sales', 'review', 'gates', 'supply'].includes(rdView) && venuePassNotice(current.batches)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
@@ -19050,7 +19409,9 @@ function renderDevelopment(m) {
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${notice ? `<aside class="saleReminder">${safe(notice)}
-      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
+      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.kind === 'platform' ? '核对各渠道 →' : current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
+    ${coverage ? `<aside class="saleReminder">${safe(coverage)}
+      ${rdView === 'sales' ? '' : rdButton('sales', '核对撮合 →')}</aside>` : ''}
     ${balance ? `<aside class="saleReminder">${safe(balance)}
       ${rdView === 'sales' ? '' : rdButton('sales', '核对次卡 →')}</aside>` : ''}
     ${section[rdView]()}
@@ -19076,8 +19437,15 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button[data-rd]')
   if (!b || b.disabled) return
   if (b.closest('#rdNav') && $('idea').value.trim() && norm($('idea').value) !== norm(brief.q)) runLab(false)
-  if (b.dataset.rd === 'gates' && rdView === 'gates' && b.closest('#rdPanel'))
-    return $('gateExperiments').scrollIntoView({ block: 'center' })
+  if (b.dataset.rd === 'gates' && rdView === 'gates' && b.closest('#rdPanel')) {
+    const cards = temp.gates?.cards || []
+    const relevant = card => !b.dataset.stage || b.dataset.stage === '7' || card.stage === Number(b.dataset.stage)
+    const failed = cards.findIndex(card => relevant(card) && unresolvedTrial(card))
+    const index = failed >= 0 ? failed : cards.findIndex(card => relevant(card) && !card.result)
+    const target = document.querySelector('#rdPanel [data-trial="' + index + '"]') || $('gateExperiments')
+    target.focus({ preventScroll: true })
+    return target.scrollIntoView({ block: 'center' })
+  }
   const fromResearch = rdView === 'landscape' && b.dataset.rd === 'category' && b.closest('#rdPanel')
   switchDevelopment(b.dataset.rd)
   if (fromResearch) categoryDefinitionForm(true)
@@ -19105,7 +19473,9 @@ function saleScopeFields(b, t) {
     : sessionPeriod(brief.t, c)
       ? '同场各批合计覆盖完整场次，本批已分摊费用且无重复'
       : '本批覆盖该客群的完整一期，费用含渠道和报损、无重复分摊，可按此口径复算'
-  const note = brief.t === 'venue'
+  const note = selectedRoute(t).billing
+    ? '按平台收费订单计量。商品成交价用于计算佣金，复算采用退款后平台实收。每个完整周期核实渠道和费用。'
+    : brief.t === 'venue'
     ? '填写实际渠道和未退名额。团体按整单价入账。同一分区各渠道共用容量，同一周期内各批分摊费用，不重复计算。'
     : '填实际渠道和未退总量。一单多件按整单价入账。' +
       (brief.t === 'event' ? '场次编号按实填报，各场核对一次固定费用。' : '日期取期末，同一期请先合并，无法对齐时只记账。')
@@ -19139,6 +19509,20 @@ function sessionPeriod(subject, c) {
 function trialWindows(current, c) {
   const { subject, batches = [] } = current
   const venue = subject === 'venue'
+  const route = c.routes[c.index]
+  if (route.billing && batches.length) {
+    if (route.billing !== current.platform?.model)
+      return { issue: '本版付款方式与原商业路径不符，请选用对应平台收费路径后复核。' }
+    // A platform sells a fee-bearing service. Preserve merchandise units in
+    // the ledger, but use the observed net fees and order count in the trial.
+    const periods = new Map()
+    for (const batch of batches) {
+      const date = batch.date
+      if (!periods.has(date)) periods.set(date, { date, rows: [] })
+      periods.get(date).rows.push({ ...batch, units: batch.delivered - batch.refunded })
+    }
+    return { periods: [...periods.values()] }
+  }
   if (venue || subject === 'event') {
     const { sessions, issue } = deliverySessions(subject, batches)
     if (issue) return { issue }
@@ -19168,6 +19552,7 @@ function assessBusinessScope(current, t, windows) {
     r = selectedRoute(t)
   const venue = current.subject === 'venue'
   const { periods, issue, peaks } = windows || trialWindows(current, c)
+  const shared = r.billing && current.platform?.shared
   if (issue) return issue
   for (const s of peaks || []) {
     if (s.seats > r.row.capacity)
@@ -19178,7 +19563,8 @@ function assessBusinessScope(current, t, windows) {
   const byResource = new Map()
   let regular = false, complete = false
   for (const period of periods) {
-    const sales = period.rows.filter((b) => b.bias === 'regular' && !deliverySupplement(b))
+    const sales = period.rows.filter((b) => b.bias === 'regular' && !deliverySupplement(b) &&
+      (!shared || saleReferenceKey(b.channel) === channel))
     for (const b of sales) {
       if (saleReferenceKey(b.channel) !== channel)
         return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
@@ -19186,6 +19572,7 @@ function assessBusinessScope(current, t, windows) {
         return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
       if (pendingOrders(b) || !b.units) return '未完成交付或没有保留销量，无法校准原路径。'
       if (
+        r.billing !== 'commission' &&
         BigInt(saleCents(b.price)) * BigInt(b.delivered - b.refunded) !==
         BigInt(saleCents(r.row.price)) * BigInt(b.units)
       )
@@ -19199,13 +19586,14 @@ function assessBusinessScope(current, t, windows) {
     if (!byResource.has(key)) byResource.set(key, [])
     byResource.get(key).push({ ...period, sales })
   }
+  if (shared && !regular && current.batches.some(b => b.bias === 'regular')) return '缺少原路径渠道的实际交付，合作渠道只能用于核对共享容量。'
   if (regular && !complete) return '请先确认至少一个完整周期和对应费用。'
-  return peaks ? '' : calendarScopeIssue(current.subject, c, r, byResource)
+  return peaks ? '' : calendarScopeIssue(current.subject, c, r, byResource, shared)
 }
 
 // Sort within each resource. Calendar capacity counts delivered units, while
 // the separate cost audit counts orders over its entire reconciliation window.
-function calendarScopeIssue(subject, c, r, byResource) {
+function calendarScopeIssue(subject, c, r, byResource, shared) {
   const venue = subject === 'venue'
   const onsite = venue || subject === 'event'
   const channel = saleReferenceKey(r.channel)
@@ -19234,12 +19622,16 @@ function calendarScopeIssue(subject, c, r, byResource) {
       }
       let used = BigInt(period.seats || 0)
       for (const b of period.rows) {
-        if (!b.delivered || (!onsite && saleReferenceKey(b.channel) !== channel)) continue
+        if (!b.delivered || (!onsite && !shared && saleReferenceKey(b.channel) !== channel)) continue
         if (b.scope && (b.scope.unit !== r.unit || b.scope.period !== c.period))
           return '同渠道交付单位或周期与原方案不符，请先核对产能。'
         if (!month && !days && !b.scope && !ends.has(period.date))
           return '自定义周期无法对齐，请核对同渠道各批次的期末和交付总量。'
         if (venue) continue
+        if (r.billing) {
+          used += BigInt(b.delivered)
+          continue
+        }
         const retained = b.delivered - b.refunded
         if (!onsite && (b.units == null || !retained || (b.refunded && b.units % retained)))
           return '请核对同渠道各批次的交付总量与退款前每单件数，不能从订单数推算产能。'
@@ -19271,7 +19663,8 @@ function trialPeriods(current, t) {
   // Several payment batches can evidence the same session. Recalculate
   // once from their exact receipts, never from a synthetic average price.
   for (const period of windows.periods) {
-    const rows = period.rows.filter((b) => b.bias === 'regular')
+    const rows = period.rows.filter((b) => b.bias === 'regular' &&
+      (!current.platform?.shared || saleReferenceKey(b.channel) === saleReferenceKey(selectedRoute(t).channel)))
     const sales = rows.filter((b) => !deliverySupplement(b))
     if (!sales.length) continue
     const missing = sales.filter((b) => !b.scope).length
@@ -20027,7 +20420,12 @@ function model(b, c, ed = {}) {
   // A saved task sheet takes precedence over the control snapshot and the
   // matrix suggestion. Keep authored proposals and test instructions intact.
   const criterion = ed.spec?.items[0]
-  const measure = criterion?.metric || ed.base?.metric
+  const delivery = deliveryProfile(b)
+  // Keep the team's stated matching or handover criterion verbatim. The
+  // target field still requires a separate decision before acceptance.
+  const tradingTest = delivery?.trading && !b.custom && !ed.layers && ed.trial &&
+    /交接|交付|验收|面交|匹配|撮合|成交|争议|纠纷/.test(ed.trial)
+  const measure = criterion?.metric || ed.base?.metric || (tradingTest ? ed.trial.slice(0, 240) : undefined)
   let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
@@ -20092,7 +20490,7 @@ function model(b, c, ed = {}) {
   return {
     t: b.t,
     firstVisit: firstVisit(b),
-    delivery: deliveryProfile(b),
+    delivery,
     methods,
     d,
     a,
@@ -20930,9 +21328,16 @@ const reqPurposes = {
   business: ['企业采购', '分别确认使用人、预算负责人、采购人、验收人和付款条件，列出采购迟滞的其他原因。'],
   platform: [
     '免费或双边平台',
-    '记录两侧匹配、信任成本、实际履约及付费方。免费用户和广告主分别验证，融资不计作客户收入。',
+    '分开核实供给、求购、撮合、实际交接、争议与付款方。平台收入不含代收货款或融资。',
   ],
   internal: ['个人或内部使用', '按个人目标或节省的工时、结果质量与长期维护判断，不要求对外收费。'],
+}
+function platformTerms(r) {
+  const rule = r.platform
+  if (!rule || rule.model === 'undecided') return '请在验证条件确认平台收费方式与付款角色。'
+  const rate = rule.model === 'commission' ? ' · 退款后净成交额 × ' + rule.rate + '%' : ''
+  return platformModels[rule.model] + rate + ' · ' + platformRoles[rule.role] + '付费 · ' +
+    (rule.shared ? '各渠道共用同期交付上限' : '按渠道分别核对交付上限')
 }
 const reqStatus = ['需求存在', '方案被选择', '模式可持续']
 const reqAIKeys = ['用户任务', '可能的动机', '替代解释', '差异化方向', '概念名', '原型建议']
@@ -21057,7 +21462,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
-    renewal = r.kind === 'subscription' && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
+    renewal = isSubscription(r) && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
     cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
@@ -21066,7 +21471,7 @@ function judge(r) {
     delivered = !!match('paid', 'cycle').length || sales.paid,
     sold = !!match('sale').length || sales.sold,
     noncommercial = r.kind === 'internal',
-    ads = r.kind === 'platform',
+    platform = r.kind === 'platform',
     scope = r.kind === 'feature',
     pos = [match(...supportive), match('use', 'sale', 'paid', 'cycle'), []],
     hasProblem = !!pos[0].length || sales.paid || sales.sold,
@@ -21169,7 +21574,14 @@ function judge(r) {
     scene = r.scene || '上次使用的现场',
     old = r.alt || '原来的处理方式',
     plan = r.title || r.q || '当前方案'
-  if (!noncommercial && r.saleRestriction) {
+  if (platform && !platformRule(r) && hasProblem && !stop.some(Boolean)) {
+    resource = '确认平台收费规则'
+    why = '请在验证条件核实付款方、收费方式和交易范围，按约定记录平台实际收入。'
+    what = '区分买卖双方和付款角色，确认服务费、佣金、会员订阅或广告收入。'
+    measure = '供给、求购、撮合、实际交接、未结争议和各项平台实收。'
+    goOn = '确认收费口径并双向核实交接后，再评估投入。'
+    halt = '尚无实际交接或有未结争议时暂停扩量。'
+  } else if (!noncommercial && r.saleRestriction) {
     resource = '先核对试销口径'
     why = sales.summary
     what = '核对当前验收样品、目标顾客、成交价、渠道及完整周期。另组交易单列，重新核账。'
@@ -21249,7 +21661,11 @@ function judge(r) {
   } else if (strong && !sales.crossDay) {
     resource = '补充跨日交付记录'
     what = '在试销台账补录同版本、同渠道、同价的另一天交付，再按实际日期重新核账。'
-    if (r.subject === 'venue') {
+    if (platform) {
+      why = '本次核账只覆盖一个实际交接日。不同日期收费不能证明分日履约。'
+      measure = '同一收费规则下的实际交接日期、撮合、争议和平台净收入。'
+      what = '按买卖双方的交接凭据补齐另一天的独立交接批次，再核实收费和退费。'
+    } else if (r.subject === 'venue') {
       why = '本次核账只覆盖一个实际到访日。不同日期付款不能证明分日履约。'
       measure = '分区、时段、实际到访日期、人次、退订与结余。'
     } else if (r.subject === 'event') {
@@ -21295,8 +21711,12 @@ function judge(r) {
                   : needsKind
                     ? items[2].why
                     : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
-  const alt = ads
-    ? '使用方可能欢迎免费服务，但广告主未必愿为这种触达付费。'
+  const alt = platform
+    ? r.platform?.model === 'ads'
+      ? '免费用户的成交不能证明广告主愿意付费。分开核实投放交付、退款和买卖双方交接。'
+      : isSubscription(r)
+        ? '首期会员付费不证明双方已成交。分别核对交接、到期人数与同客续费。'
+        : '单边发布或求购不能证明撮合成功。核对双方交接、退款、未结争议和平台实收。'
     : scope
       ? '客户关系可能只证明原产品的价值，新增功能是否会改变使用、增购或留存要单测。'
       : r.kind === 'business'
@@ -21309,7 +21729,15 @@ function judge(r) {
   const rank = ['cycle', 'paid', 'sale', 'use', 'old', 'commit', 'voice'],
     support = rank.flatMap((k) => match(k))[0],
     against = neg.flat()[0]
-  if (ads && !r.payer?.trim() && !stop[2]) items[2].why = '广告主或其他付费方的独立价值与付款记录未核实。'
+  if (platform && !platformRule(r) && !stop[2]) items[2].why = '平台收费方式或实际付款方尚未核实。'
+  if (platform && sales.ledgerIssue && !stop[0] && !stop[1]) {
+    why = sales.risk
+    if (sales.ledgerIssue.target === 'sales') {
+      resource = '先复核试销台账'
+      what = '核对原始凭据中的履约、退款和未结争议，分别登记收费订单与双边交易。'
+      measure = '供需两侧撮合覆盖率、实际交接数、争议与平台净收入。'
+    }
+  }
   return {
     items,
     needsKind,
@@ -22077,7 +22505,12 @@ const pyramidDecision = {
 const pyramidArms = { low: '降级', base: '现状', high: '升级' }
 const pyramidConditions = ['user', 'scene', 'payer', 'price', 'kind']
 function pyramidContext(r) {
-  return Object.fromEntries(pyramidConditions.map((k) => [k, (r[k] || '').trim()]))
+  const context = Object.fromEntries(pyramidConditions.map((k) => [k, (r[k] || '').trim()]))
+  if (r.kind === 'platform' && r.platform) {
+    const { model, role, rate } = r.platform
+    context.billing = JSON.stringify([model, role, rate ?? 0])
+  }
+  return context
 }
 function readPyramid(raw) {
   const fields = (x, allowed) => {
@@ -22129,8 +22562,9 @@ function readPyramid(raw) {
       throw Error('请只用本表已有的字母，每个组合内不要重复。')
     return [...keys].sort().join('')
   }
-  fields(raw.context, pyramidConditions)
+  fields(raw.context, [...pyramidConditions, 'billing'])
   const context = Object.fromEntries(pyramidConditions.map((k) => [k, decisionText(raw.context[k], 1800, true)]))
+  if (raw.context.billing !== undefined) context.billing = decisionText(raw.context.billing, 100)
   const p = { scope: decisionText(raw.scope, 240), step, source: decisionText(raw.source, 240), n, context }
   p.unit = raw.unit === undefined ? '人' : decisionText(raw.unit, 12)
   if (!/^[\p{L}]+$/u.test(p.unit)) throw Error('计数单位请填人、户、家等单一单位。')
@@ -22419,7 +22853,7 @@ const pyramidSpan = ([lo, hi]) => (lo === hi ? String(lo) : lo + '–' + hi)
 const pyramidShare = (a, n) => (n ? ((100 * a) / n).toFixed(1) + '%' : '无分母')
 function pyramidStale(r) {
   const current = pyramidContext(r)
-  if (pyramidConditions.some((k) => r.pyramid.context[k] !== current[k])) return true
+  if (r.pyramid.context.billing !== current.billing || pyramidConditions.some((k) => r.pyramid.context[k] !== current[k])) return true
   return r.pyramid.refs.some((ref) => {
     const e = r.ev?.find((record) => record.id === ref.id)
     return !e || (e.edit || 0) !== ref.edit || (e.event && e.event.step !== r.pyramid.step)
@@ -22965,7 +23399,13 @@ document.addEventListener('click', (e) => {
 ;
 // These are optional assumptions and control observations, never stored verdicts.
 // The sales ledger is the only source for volume and observed first-window repeat.
-const cohortKey = (x) => JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), x.price])
+// An observation window belongs to one set of terms. Variable merchandise
+// prices still share the same commission agreement.
+function cohortKey(x) {
+  const rule = x.trade?.rule || x.rule
+  const commission = rule && readPlatformRule(rule).model === 'commission'
+  return JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), commission ? null : x.price, rule])
+}
 const cohortGrowthFields = {
   pool: '剩余新客池（人）',
   capacity: '每期最多服务（人）',
@@ -23004,7 +23444,9 @@ function readCohorts(raw) {
     '跨期资料过多，请分开研究。',
   )
   for (const plan of raw) {
-    fields(plan, ['sampleId', 'sampleName', 'channel', 'price', 'days', 'source', 'growth', 'evolution', 'tasks'])
+    fields(plan, ['sampleId', 'sampleName', 'channel', 'price', 'days', 'source', 'growth', 'evolution', 'tasks',
+      ...(plan?.rule === undefined ? [] : ['rule'])])
+    if (plan.rule !== undefined) readPlatformRule(plan.rule)
     const { sampleId, sampleName, channel, price, days, source, growth, evolution, tasks } = plan
     cohortCheck(
       typeof sampleId === 'string' &&
@@ -23304,7 +23746,7 @@ function cohortGroups(r) {
     if (b.bias !== 'regular') continue
     const key = cohortKey(b)
     if (!groups.has(key))
-      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: r.kind === 'subscription' })
+      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: isSubscription(r) })
     groups.get(key).rows.push(b)
   }
   return [...groups.values()]
@@ -23371,7 +23813,7 @@ function renewalCoverage({ eligible, tracked, latest }) {
 // can block expansion, but its renewals cannot validate the audited group.
 function subscriptionReview(r) {
   const result = { risk: '', pending: false, coverage: '' }
-  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return result
+  if (!isSubscription(r) || !r.actual || !r.batches?.length || r.saleRestriction) return result
   const groups = salesGroups(r)
   const audited = groups.find((g) => g.aligned && g.rows[0].sampleId)
   if (!audited) return result
@@ -23421,11 +23863,14 @@ function subscriptionRisk(r) {
   return subscriptionReview(r).risk
 }
 
+function cohortPrice(batch) {
+  return batch.trade?.model === 'commission' ? '净成交额佣金 ' + batch.trade.rate + '%' : '每单 ' + batch.price + ' 元'
+}
 function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   const lines = [],
     risks = []
   let projection = []
-  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  const scope = batch.channel + ' · ' + cohortPrice(batch) + (!batch.sampleId ? ' · 未绑定样品' : '')
   if (rows.some((b) => b.stockouts))
     lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
   if (subscription && !plan) {
@@ -23582,7 +24027,8 @@ function cohortsPanel(r, t) {
   if (!groups.length)
     return '<p class="rdNote">录入正常价批次后，可按渠道和成交价复核同客复购、增长、需求演化与新增任务。</p>'
   return (
-    '<section class="rdSection cohortPanel"><h4>跨期复核</h4><p class="rdNote">仅汇总当前版本、同渠道同价、独立且已结清的正常价首购批次。到期人数和复购人数须使用同一窗口。跨日成交不证明复购。情景值不计入实账。</p>' +
+    '<section class="rdSection cohortPanel"><h4>跨期复核</h4><p class="rdNote">仅汇总当前版本、同渠道同价、独立且已结清的正常价首购批次。' +
+    (r?.kind === 'platform' ? '佣金按同一收费规则分组，商品成交价可不同。' : '') + '到期人数和复购人数须使用同一窗口。跨日成交不证明复购。情景值不计入实账。</p>' +
     (renewal ? '<p class="rdError">' + safe(renewal) + '</p>' : '') +
     groups
       .map((g) => {
@@ -23645,7 +24091,7 @@ function cohortForm(group) {
   const joined = (rows) =>
     rows?.map((row) => row.map((x) => (Array.isArray(x) ? x.join('/') : x)).join(', ')).join('\n')
   modal(
-    '跨期复核 · ' + channel + ' · ' + price + ' 元',
+    '跨期复核 · ' + channel + ' · ' + cohortPrice(batch),
     `<form id="cohortForm" class="rdForm"><p class="rdNote">可只填观察期和来源。按${batch.resource ? '激活日（留空按首次实际到访日）' : '首购日'}加观察期天数核对到期日。下方模块选填，取消勾选会移除该模块。</p>
     <div class="fields">${num('days', '观察期天数（首次复购或续费）', plan?.days)}
     <label>可比口径与来源<input name="source" maxlength="240" placeholder="${group.subscription ? '如每 30 天续费，按订阅账单去重' : '如 3 月同店早餐组，按小票去重'}" value="${safe(plan?.source)}"></label></div>
@@ -23723,6 +24169,7 @@ function cohortForm(group) {
         sampleName,
         channel,
         price,
+        ...(batch.trade && { rule: batch.trade.rule }),
         days: number(get('days')),
         source: get('source'),
         growth: data.has('growth')
@@ -23791,6 +24238,7 @@ const receiptHeaders = {
 const eventReceiptHeader = receiptHeaders.sales + ',场次编号,实际到场日,到场前全退,实际到场人次'
 const slotReceiptHeader = receiptHeaders.sales + ',场地与分区,预约日,开始时间,结束时间,实际到访日,到访前全退,实际到访人次'
 const venueReceiptHeader = slotReceiptHeader + ',激活日,每卡次数,后续核销,失效次数'
+const platformReceiptHeader = receiptHeaders.sales + ',交付前全退,有效供给,有效求购,成功撮合,实际交接,实际交接日,未结争议'
 function receiptRows(text, mode, subject) {
   if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
   const lines = text
@@ -23799,7 +24247,8 @@ function receiptRows(text, mode, subject) {
     .split(/\r?\n/)
   // Keep the legacy template importable. Missing attendance remains unverified.
   const header = lines.shift()
-  const templates = subject === 'venue' ? [slotReceiptHeader, venueReceiptHeader] : subject === 'event' ? [eventReceiptHeader] : []
+  const templates = subject === 'platform' ? [platformReceiptHeader] :
+    subject === 'venue' ? [slotReceiptHeader, venueReceiptHeader] : subject === 'event' ? [eventReceiptHeader] : []
   if (header !== receiptHeaders[mode] && !templates.includes(header)) throw Error('列名或顺序不符，请下载模板。')
   if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
   const size = header.split(',').length
@@ -23838,7 +24287,10 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
     changes = []
   let added = 0,
     updated = 0
-  const type = sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
+  const platform = sales && study?.kind === 'platform'
+  const rule = platform && platformRule(study)
+  if (platform && !rule) throw Error('请先在验证条件中确认平台收费规则。')
+  const type = platform ? 'platform' : sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
   for (const [i, cells] of receiptRows(text, mode, type).entries()) {
     try {
       const bool = (s) => {
@@ -23911,7 +24363,16 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
           competitor: n(competitor, true),
           own: n(own, true),
         }
-        if (visit.length) {
+        if (platform) {
+          const [cancelled, supply, demand, matched, handed, handoverOn, disputes] = visit
+          item.trade = { rule }
+          if (visit.length) {
+            item.cancelled = n(cancelled, true)
+            for (const [k, v] of Object.entries({ supply, demand, matched, handed, disputes }))
+              if (v) item.trade[k] = n(v)
+            if (handoverOn) item.trade.handoverOn = handoverOn
+          }
+        } else if (visit.length) {
           if (type === 'venue') {
             const [resource, scheduledOn, startTime, endTime] = visit.splice(0, 4)
             Object.assign(item, { resource, scheduledOn, startTime, endTime })
@@ -23966,6 +24427,12 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
           throw Error('请使用空间模板更正，保留分区、时段、到访与卡种信息。')
         if (old?.session && !old.resource && item.session === undefined)
           throw Error('请使用活动模板更正，保留场次、签到与退票记录。')
+        if (old?.trade) {
+          if (old.trade.rule !== rule) throw Error('原凭据属于另一收费规则。请编辑原批次更正，或用新凭据记录当前交易。')
+          for (const k of Object.keys(tradeCounts))
+            if (item.trade[k] == null) item.trade[k] = old.trade[k]
+          if (item.trade.handed && !item.trade.handoverOn) item.trade.handoverOn = old.trade.handoverOn
+        }
         // Missing follow-up columns do not reverse an already confirmed refund.
         if (old)
           for (const k of [...Object.keys(saleOrigins), ...Object.keys(saleOptional), 'repeat', 'oldOrders', 'cancelled',
@@ -24007,6 +24474,7 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
     if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
     changes.push(
       '本版导入后结余 ' + saleMoney(totals.balance),
+      platform && platformCoverage(current.batches),
       ledgerRisk(current)?.detail || current.saleRestriction || trialPeriods(current, t).restriction,
     )
     patch = { batches }
@@ -24030,7 +24498,10 @@ function receiptForm(mode) {
     sales = mode === 'sales'
   const event = sales && brief.t === 'event'
   const venue = sales && brief.t === 'venue'
-  const header = venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
+  const platform = sales && platformLedger(r)
+  const rule = platform && platformRule(r)
+  if (platform && !rule) return toast('请先在验证条件中确认平台收费规则。')
+  const header = platform ? platformReceiptHeader : venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
   const sample = sales && currentSaleSample(t)
   const hint = sales
     ? '当前样品 · ' +
@@ -24043,6 +24514,7 @@ function receiptForm(mode) {
     sales ? '导入试销与退款' : '导入市场报价',
     `<form class="rdForm" id="receiptForm">
     <p class="rdNote">${safe(hint)}</p>
+    ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '日期填付款或登记日，实际交接日用 YYYY-MM-DD。更正时空白保留原值，清零请填 0。</p>' : ''}
     ${venue ? '<p class="rdNote">日期填付款日（未付填登记日），共用席位须用相同场地与分区。预约日、实际到访日用 YYYY-MM-DD，起止时间用 HH:mm。交付与全退按单，未退件数填首访未退席位或卡数。到访前全退只填已退订单，实际人次含到访后全退。未到访留空实际日和人次。</p><p class="rdNote">月卡留空激活日按首次到访起算。次卡每张首访核销一次，后续核销填 日期|开始|结束|人次，多笔用分号分开。末四列选填，空白保留旧值，填 - 清除对应字段。</p>' : ''}
     ${event ? '<p class="rdNote">日期填付款日（未付款填登记日）。同场跨渠道使用同一编号。付款、交付和全退按单，未退件数填到场未退人次。到场前全退填已退单数，实际到场人次含到场后全退。未到场时留空到场日和人次。</p>' : ''}
     ${sales && t.commercial ? '<div class="trialScope">' + scopeCaption(t) + '完整一期指上述客群、周期和费用全部可比。自定义期长请自行核对不重叠。</div>' : ''}
@@ -24208,7 +24680,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
   const priority = needs ? (needs !== own ? '前版参考，按新客群复测。' : '') + pyramidFocus(needs) : ''
   const revision = t.commercial && own?.kind !== 'internal' && own?.batches?.length ?
     trialRevision(t,scopedSales(own,t)) : null
-  const horizon = (own?.kind==='subscription' && subscriptionRisk(scopedSales(own,t))) ||
+  const horizon = (own?.batches?.length && isSubscription(own) && subscriptionRisk(scopedSales(own,t))) ||
     (own?.cohorts?.length ? cohortsRisk(scopedSales(own,t),t) : '')
   const gap = x
     ? '待验证 · ' + state.title + '。观察' + metric
@@ -24269,7 +24741,18 @@ function relationExperiment(s) {
 function nextExperiment(t, m, d) {
   const s = d.state
   const hypothesis = s && relationExperiment(s)
+  const trading = m.delivery?.trading
+  const handover = trading && '分开记录卖家有效供给、买家有效需求与撮合数，按同一凭据复核双方确认交接、退款与未结争议。'
+  const goal = trading && t.spec?.items[0].target
   if (!t.layers) {
+    if (trading && !t.relationChoice)
+      return {
+        stage: 6,
+        hypothesis: '卖家和买家能按约定完成撮合与交接，争议有记录可复核。',
+        method: [d.horizon, handover, d.old?.id, d.priority, hypothesis?.method].filter(Boolean).join(' ').slice(0, 800),
+        metric: [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0, 800),
+        threshold: (goal || '先约定观察期、有效供需分母、交接达标数和争议上限。只有单边记录时继续核实。').slice(0, 800),
+      }
     if (d.old)
       return {
         stage: 1,
@@ -24325,12 +24808,12 @@ function nextExperiment(t, m, d) {
   return {
     stage: c ? 7 : (hypothesis?.stage ?? 1),
     hypothesis: focus ? [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800) : '',
-    method: [d.salesWarning, d.priority, m.firstVisit && '首次到访者随机独立分组，每人只体验一种方案。', business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
+    method: [d.salesWarning, handover, d.priority, m.firstVisit && '首次到访者随机独立分组，每人只体验一种方案。', business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
       .slice(0, 800),
     metric: [...new Set(measure.filter(Boolean))].join('　').slice(0, 800),
-    threshold: [d.horizon, business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
+    threshold: [d.horizon, goal, business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
       .filter(Boolean)
       .join(' ').slice(0, 800),
   }
@@ -24573,6 +25056,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
       reqPurposes[r.kind][0] +
       ' / ' +
       (r.date || dayR()),
+    ...(r.kind === 'platform' ? ['平台交易　' + platformTerms(r)] : []),
     ...Object.keys(reqFields)
       .slice(2)
       .filter((k) => r[k])
@@ -24900,6 +25384,14 @@ function readStudy(raw) {
     if (typeof raw.subject !== 'string' || !Object.hasOwn(types, raw.subject)) throw Error()
     r.subject = raw.subject
   }
+  if (raw.platform !== undefined) {
+    if (r.kind !== 'platform') throw Error('平台收费规则与验证方式不符。')
+    r.platform = readPlatformConfig(raw.platform)
+  } else if (r.subject === 'app' && r.kind !== 'internal' && isTradingPlatform(r.q, r.subject)) {
+    // Older marketplace plans could be filed under the billing model alone.
+    // Preserve the receipts for review without inferring their revenue basis.
+    r.kind = 'platform'
+  }
   r.actual = raw.actual === true
   r.example = raw.example === true
   r.original = raw.original === true
@@ -24908,6 +25400,7 @@ function readStudy(raw) {
     const n = costValue(k, raw.cost?.[k])
     if (n !== null) r.cost[k] = String(n)
   }
+  if (r.kind === 'platform' && (!platformRule(r) || !raw.saleBinding)) r.actual = false
   if (raw.saleBinding !== undefined) {
     if (typeof raw.saleBinding !== 'string') throw Error('试销核账依据无效。')
     if (salesGroups(r).some(g => saleBinding(g.rows) === raw.saleBinding)) r.saleBinding = raw.saleBinding
@@ -25029,6 +25522,10 @@ function ri(k, v, desc = '', rows = 0, alt = '') {
 }
 function setupR() {
   const s = study
+  const marketplace = isTradingPlatform(s.q, s.subject)
+  const commission = marketplace && (selectedRoute(temp)?.billing === 'commission' || /收佣|佣金|抽佣/.test(s.q))
+  const preset = s.platform || { model: commission ? 'commission' : 'undecided', role: 'seller' }
+  const kinds = Object.entries(reqPurposes).filter(([k]) => !marketplace || ['platform', 'internal'].includes(k))
   modal(
     '当前方案的验证条件',
     '<form id="setupR" class="rform"><small></small><div class="fields">' +
@@ -25037,7 +25534,7 @@ function setupR() {
       '<label>交付与收费方式' +
       selectR(
         'rKind',
-        Object.fromEntries(Object.entries(reqPurposes).map(([k, a]) => [k, a[0]])),
+        Object.fromEntries(kinds.map(([k, a]) => [k, a[0]])),
         s.kind,
         '交付与收费方式',
       ) +
@@ -25049,7 +25546,17 @@ function setupR() {
       ri('alt', s.alt, '已有做法，包括不做') +
       ri('pain', s.pain, '当前付出的时间、费用或承担的风险', 2) +
       ri('plan', s.plan, '先描述原型和购买方式', 2) +
-      ri('price', s.price, '如每盒 19 元，或无偿使用') +
+      `<div id="platformTerms" style="grid-column:1/-1" hidden>
+        <div class="fields">
+          <label>平台收费方式<select name="platformModel">${option(Object.entries(platformModels), preset.model)}</select></label>
+          <label>付款角色<select name="platformRole">${option(Object.entries(platformRoles), preset.role)}</select></label>
+          <label>退款后净成交额的佣金比例（%）<input name="platformRate" type="number" min="0.01" max="100" step="0.01"
+            value="${safe(preset.rate)}" placeholder="如 5 表示 5%"></label>
+        </div>
+        <label class="checkR"><input type="checkbox" name="platformShared" ${preset.shared ? 'checked' : ''}>各渠道共用同期交付上限（按收费订单计，含交付后退款）</label>
+        <p class="rdNote">一个核账组只核对一种收费规则。切换付款方、收费方式或价格后须重新核账，原凭据和签字保留。免费侧另记供需、撮合和实际交接。</p>
+      </div>` +
+      ri('price', s.price, marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
       ri('payer', s.payer, '区分使用者、受益者和决策者') +
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
@@ -25061,6 +25568,20 @@ function setupR() {
       '</div></form>',
   )
   const f = $('setupR')
+  const { platformModel, platformRole, platformRate, platformShared } = f.elements
+  function showTerms() {
+    const on = $('rKind').value === 'platform'
+    $('platformTerms').hidden = !on
+    const commission = on && platformModel.value === 'commission'
+    platformRate.parentElement.hidden = !commission
+    platformRate.required = commission
+    platformRate.disabled = !commission
+    if (platformModel.value === 'ads') platformRole.value = 'advertiser'
+    else if (platformRole.value === 'advertiser') platformRole.value = 'seller'
+    for (const o of platformRole.options) o.disabled = (o.value === 'advertiser') !== (platformModel.value === 'ads')
+  }
+  $('rKind').onchange = platformModel.onchange = showTerms
+  showTerms()
   // Product identity and design belong to the plan. Changing them creates a new version.
   for (const key of ['q', 'title', 'plan', 'task']) f.elements[key].readOnly = true
   f.onsubmit = async (e) => {
@@ -25068,6 +25589,18 @@ function setupR() {
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
+    if (changes.kind === 'platform') {
+      const model = platformModel.value
+      try {
+        changes.platform = readPlatformConfig({
+          model, role: platformRole.value, shared: platformShared.checked,
+          ...(model === 'commission' && { rate: platformRate.valueAsNumber }),
+        })
+      } catch (error) {
+        f.querySelector('.rdError').textContent = error.message
+        return
+      }
+    }
     if (!(await storeR(changes))) return (f.querySelector('.rdError').textContent = studyWarning)
     $('modal').close()
     openStudy()
@@ -25388,7 +25921,7 @@ async function doAI() {
     价格: r.price,
     付费角色: r.payer,
     决策: r.decision,
-    交付与收费方式: reqPurposes[r.kind][0],
+    交付与收费方式: r.kind === 'platform' ? platformTerms(r) : reqPurposes[r.kind][0],
     需要核实: b.gap,
     指定的创新方法: methodTag(inferred, pivot),
     优先采用的设计思路: variable.what,
@@ -25755,16 +26288,24 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: /订阅|包月|包年|按月付费|按年付费/.test(brief.q)
-        ? 'subscription'
-        : /双边平台|撮合平台|交易平台/.test(brief.q)
-          ? 'platform'
-          : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t)
-            ? 'goods'
-            : 'undecided',
+      kind: isTradingPlatform(brief.q, brief.t) ? 'platform'
+        : /订阅|包月|包年|按月付费|按年付费/.test(brief.q) ? 'subscription'
+        : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t) ? 'goods' : 'undecided',
       trial: m.trial,
       original: true,
     }
+  if (r.kind === 'platform') {
+    const q = brief.q.normalize('NFKC')
+    const percent = q.match(/(?:^|[^\d.])(\d+(?:\.\d{1,2})?)\s*%/)
+    const selected = selectedRoute(temp)?.billing
+    const model = selected || (/订阅|包月|包年|会员|按[年月]付费/.test(q) ? 'subscription' :
+      /广告/.test(q) ? 'ads' : /抽佣|收佣|佣金/.test(q) ? 'commission' : 'undecided')
+    const role = model === 'ads' ? 'advertiser' : /买家付费/.test(q) ? 'buyer' : 'seller'
+    const rate = Number(percent?.[1])
+    // A forecast price is not an agreed commission rate.
+    if (model !== 'commission' || (rate > 0 && rate <= 100))
+      r.platform = readPlatformConfig({ model, role, shared: false, ...(model === 'commission' && { rate }) })
+  }
   if (withExample && !temp.layers && choice === '10A' && brief.q === '咖啡' && !temp.name) {
     r.example = true
     exampleMarket(r)
@@ -25864,7 +26405,10 @@ function revisedStudy(r, changes) {
   const next = { ...r, ...changes, rev: r.rev + 1, date: dayR() }
   // All ledger writes, including imports, revoke only the confirmation. Keep
   // the user's cost inputs so the difference can be reviewed before replacing.
-  if (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches)) {
+  if (next.kind !== 'platform') delete next.platform
+  const policyChanged = (r.kind === 'platform' || next.kind === 'platform') &&
+    (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared)
+  if (policyChanged || (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches))) {
     next.actual = false
     delete next.saleBinding
   }
@@ -26112,6 +26656,8 @@ function rReport() {
     '<div class="rdActions"><button type="button" class="linkbtn" data-rd="sales">试销台账 · ' +
     (r.batches?.length || 0) +
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
+    (r.kind === 'platform' ? section('平台交易', '<p>' + safe(platformTerms(r)) + '</p><p>' +
+      safe(platformCoverage(scopedSales(r, temp).batches)) + '</p>' + rbutton('setup', '核对平台收费规则 →', 'linkbtn')) : '') +
     (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
       (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
       (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :
@@ -27616,7 +28162,9 @@ function experienceSvg(
     const { kind, topic, detail } = serviceDesign(q)
     const delivery = kind === 'delivery'
     const remote = kind === 'online' || kind === 'subscription'
-    const booking = appTask(q) === 'booking'
+    const flow = appTask(q)
+    const booking = flow === 'booking'
+    const trading = app && flow === 'trading'
     const memo = /笔记|待办|日程|任务|清单|计划/.test(q)
     const money = /记账|账本|开销|预算/.test(q)
     const exercise = !booking && /运动|健身|跑步|体能/.test(q)
@@ -27625,7 +28173,7 @@ function experienceSvg(
     const rework = has(/异常|返工|补救|改约/, 8)
     const progress = has(/进度|状态|可查|跟踪/, 5, 11)
     const price = has(/报价|计费|结算/, 14)
-    const shopApp = !booking && appTask(q) === 'shopping'
+    const shopApp = flow === 'shopping'
     const task = booking
       ? '预约'
       : shopApp
@@ -27638,7 +28186,7 @@ function experienceSvg(
               ? '日程'
               : '任务'
     const submit = booking ? '确认预约' : shopApp ? '提交订单' : pair ? '确认并保存' : '保存' + task
-    const steps = app
+    const steps = trading ? ['卖家发布', '买家核对', '双方确认交接'] : app
       ? [
           quick ? '快捷入口' : '首页概览',
           booking
@@ -27671,7 +28219,7 @@ function experienceSvg(
                   ? '结果确认'
                   : '交付验收',
         ]
-    const details = app
+    const details = trading ? ['附上凭据，说明交易条件', '核对撮合结果，预约交接', '双方验收，留存交接凭据'] : app
       ? booking
         ? ['查询可约时段', '选择时间并核对信息', '查看预约，可申请改期']
         : shopApp
@@ -27881,12 +28429,33 @@ function experienceSvg(
           : ''
       return background + first + mid() + last + tracking
     }
+    function tradePanel(i) {
+      const secondhand = /二手|闲置|成色|验货|瑕疵/.test(text)
+      const handover = /面交|自提|当面/.test(text) ? '预约面交' : '预约交接'
+      const titles = [secondhand ? '物品信息' : '可用供给', '匹配成功', '交接完成']
+      const rows = [
+        [secondhand ? '成色与瑕疵' : '供给说明', '上传凭据', '交接条件'],
+        ['查看卖家凭据', handover, '修改或取消'],
+        ['卖家已确认', '买家已验收', '争议与退款'],
+      ][i]
+      return (
+        box(17, 112, 274, 105, wallInk, 16) +
+        left(34, 150, label, 16, 232, chalk) +
+        left(34, 193, titles[i], 30, 190, chalk, 700) +
+        check(249, 181, 0.8, leaf) +
+        repeat(3, (j) =>
+          box(17, 238 + j * 75, 274, 63, '#fff', 10) +
+          left(33, 277 + j * 75, rows[j], 18, 197) +
+          (i === 2 && j < 2 ? check(261, 269 + j * 75, 0.6, leaf) : field(261, 276 + j * 75, '›', 24, 18, dark)),
+        )
+      )
+    }
     function screen(i) {
       const primary = wallInk,
         base = '#eff1f6'
       const icon = (x, y) =>
         at(x, y, box(0, 0, 35, 35, primary, 10) + stroke('M10 12H25M10 19H21M10 26H18', chalk, 2))
-      const content =
+      const content = trading ? tradePanel(i) :
         i === 0
           ? box(17, 112, 274, 119, primary, 16) +
             left(34, 151, '今日' + task, 20, 140, chalk) +
@@ -27988,7 +28557,7 @@ function experienceSvg(
           field(
             154,
             449,
-            [
+            trading ? ['发布并匹配', '确认预约', '查看交易记录'][i] : [
               steps[1],
               submit,
               booking ? '申请改期' : shopApp ? '查看订单' : back ? '同步给成员' : '返回首页',
@@ -28973,7 +29542,14 @@ function brandNames(b, m, set = 0) {
   const mode = studioModes[b.t]
   if (mode) {
     let { names, ideas } = mode
-    if (isRetailSpace(b) && /零食|食品|生鲜|便利店|量贩/.test(b.q)) {
+    if (isTradingPlatform(b.q, b.t)) {
+      names = '相交集 双方见 约好交 易手集 两相合 有约集 合意集 交个好 对上了'
+      ideas = [
+        '让名字体现买卖双方在这里相遇。',
+        '从双方都看过并同意的交易条件取意。',
+        '强调约定之后的实际交接。',
+      ]
+    } else if (isRetailSpace(b) && /零食|食品|生鲜|便利店|量贩/.test(b.q)) {
       names = '巷口集 寻味里 逛一圈 近邻铺 味道街 顺路集 小街口 百味巷 走走铺'
       ideas = [
         '把入口当作熟悉的街角，方便相约碰面。',
@@ -29142,7 +29718,7 @@ function defaultPack(b = brief, m = studioContext()) {
     names,
     label: (demoCoffee ? m.name : b.q).slice(0, 28),
     sub: demoCoffee ? '挂耳咖啡   /   DRIP COFFEE' : '',
-    series: studioSeries[mode] || (demoCoffee ? 'S E R I E S   /   01' : ''),
+    series: isTradingPlatform(b.q, b.t) ? '发布 / 撮合 / 交接' : studioSeries[mode] || (demoCoffee ? 'S E R I E S   /   01' : ''),
     pref: '',
     ink: demoCoffee ? 0 : (palette[look] ?? 0),
     style: demoCoffee ? 'rings' : look === 'garden' ? 'petals' : 'slope',
@@ -31190,6 +31766,7 @@ function experiencePrompt(p, m, b, mode) {
         : service.topic + '。' + service.detail + '，人物和道具符合实际项目。'),
     app === 'booking' && '呈现可选时段、预约确认或改期的相应状态，避免混入购物车和配送步骤。',
     app === 'shopping' && '围绕查找商品、核对购物车和查看订单状态组织界面。',
+    app === 'trading' && '突出卖家发布、买家核对撮合结果、双方验收与交接凭据，在订单中提供争议和退款入口。',
     '围绕「' + b.q + '」呈现' + studioModes[mode].subject + '。使用场景为' + location + '。',
     '使用者希望' + String(m.goal).slice(0, 180) + '。',
     '依据当前方案呈现关键改动，以下内容用于理解设计，无需逐字显示。' + String(m.plan).slice(0, 1000),

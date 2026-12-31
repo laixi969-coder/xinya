@@ -1114,6 +1114,31 @@ const raceTrack = {
   },
 }
 const digitalTracks = {
+  trading: {
+    ...experienceTracks.app,
+    channel: '交易平台',
+    target: '买卖双方的撮合与交接',
+    control: '原交易方式',
+    route: '从卖家发布、买家匹配到双方确认交接',
+    mock: '制作卖家发布、买家匹配和双方确认交接的可点击原型，分别演练正常验收、取消、争议与退款。',
+    setting: '固定供需条件、收费规则和观察期，',
+    group: '将供需条件相近的买卖双方独立分组，分别体验',
+    terms: {
+      ...appTerms,
+      任务: '发布交易', 进度: '撮合进度', 记录: '交易凭据', 提交: '确认成交',
+      触点: '供需列表', 交付: '双方确认交接', 异常: '一方取消交易',
+      并步: '核验与交接', 合并: '让买卖双方对照同一份成交凭据验收并确认交接', 并步指标: '交接用时和争议率',
+    },
+    changes: {
+      '05A': '交易条件核验|卖家发布时附可核验的凭据，买家标注疑问，双方确认条件后再约定交接|双边撮合率、实际交接率与争议率',
+      '03C': '提前核对条件|在匹配前展示卖家承诺、交易限制与交接方式，买家核对后再预约|完成匹配后因条件不符而取消的比例',
+      '04C': '双方确认交接|买卖双方各自核对交接清单，出现分歧时沿原单发起争议|双方确认交接的比例与未结争议数',
+      '05F': '撤约后重新匹配|买家撤约时释放供给，重新匹配后按最终交接凭据结算|重新撮合后的交接率与重复收费次数',
+      '09D': '交易与争议分流|撮合后由买卖双方核对交接凭据，争议单单独跟进，结案后再结算|正常交接率和争议结案时间',
+      '13E': '匹配后验收|双方确认可交接时间和条件，验收后各自确认交接|匹配到交接的耗时与弃单率',
+      '14E': '交接后计费|在撮合前明示费用，买卖双方确认交接后只结算一次，退款另核退佣|双边交接率与退佣差额',
+    },
+  },
   shopping: {
     ...experienceTracks.app,
     terms: {
@@ -1200,7 +1225,7 @@ function experienceDesign(b, id, measure) {
   const terms = experienceTerms(b)
   const cell = track.changes?.[id] || track.methods[r][c]
   const [label, action, suggested] = cell.replace(/\{([^}]+)\}/g, (_, key) => terms[key]).split('|')
-  const metric = measure || suggested
+  const metric = measure || (track === digitalTracks.trading && !track.changes[id] ? b.vals[9] : suggested)
   const zone = track.rows[r]
   const channel = track.channel || (isRetailSpace(b) ? '门店' : '场所')
   const route = track.route || '从入口经目标区到' + terms.终

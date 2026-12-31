@@ -18,7 +18,12 @@ const pyramidDecision = {
 const pyramidArms = { low: '降级', base: '现状', high: '升级' }
 const pyramidConditions = ['user', 'scene', 'payer', 'price', 'kind']
 function pyramidContext(r) {
-  return Object.fromEntries(pyramidConditions.map((k) => [k, (r[k] || '').trim()]))
+  const context = Object.fromEntries(pyramidConditions.map((k) => [k, (r[k] || '').trim()]))
+  if (r.kind === 'platform' && r.platform) {
+    const { model, role, rate } = r.platform
+    context.billing = JSON.stringify([model, role, rate ?? 0])
+  }
+  return context
 }
 function readPyramid(raw) {
   const fields = (x, allowed) => {
@@ -70,8 +75,9 @@ function readPyramid(raw) {
       throw Error('请只用本表已有的字母，每个组合内不要重复。')
     return [...keys].sort().join('')
   }
-  fields(raw.context, pyramidConditions)
+  fields(raw.context, [...pyramidConditions, 'billing'])
   const context = Object.fromEntries(pyramidConditions.map((k) => [k, decisionText(raw.context[k], 1800, true)]))
+  if (raw.context.billing !== undefined) context.billing = decisionText(raw.context.billing, 100)
   const p = { scope: decisionText(raw.scope, 240), step, source: decisionText(raw.source, 240), n, context }
   p.unit = raw.unit === undefined ? '人' : decisionText(raw.unit, 12)
   if (!/^[\p{L}]+$/u.test(p.unit)) throw Error('计数单位请填人、户、家等单一单位。')
@@ -360,7 +366,7 @@ const pyramidSpan = ([lo, hi]) => (lo === hi ? String(lo) : lo + '–' + hi)
 const pyramidShare = (a, n) => (n ? ((100 * a) / n).toFixed(1) + '%' : '无分母')
 function pyramidStale(r) {
   const current = pyramidContext(r)
-  if (pyramidConditions.some((k) => r.pyramid.context[k] !== current[k])) return true
+  if (r.pyramid.context.billing !== current.billing || pyramidConditions.some((k) => r.pyramid.context[k] !== current[k])) return true
   return r.pyramid.refs.some((ref) => {
     const e = r.ev?.find((record) => record.id === ref.id)
     return !e || (e.edit || 0) !== ref.edit || (e.event && e.event.step !== r.pyramid.step)
