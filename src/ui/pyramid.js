@@ -23,6 +23,7 @@ function pyramidContext(r) {
     const { model, role, rate } = r.platform
     context.billing = JSON.stringify([model, role, rate ?? 0])
   }
+  if (r.device) context.billing = JSON.stringify([r.device.mode, r.device.membership])
   return context
 }
 function readPyramid(raw) {
@@ -77,7 +78,7 @@ function readPyramid(raw) {
   }
   fields(raw.context, [...pyramidConditions, 'billing'])
   const context = Object.fromEntries(pyramidConditions.map((k) => [k, decisionText(raw.context[k], 1800, true)]))
-  if (raw.context.billing !== undefined) context.billing = decisionText(raw.context.billing, 100)
+  if (raw.context.billing !== undefined) context.billing = decisionText(raw.context.billing, 1300)
   const p = { scope: decisionText(raw.scope, 240), step, source: decisionText(raw.source, 240), n, context }
   p.unit = raw.unit === undefined ? '人' : decisionText(raw.unit, 12)
   if (!/^[\p{L}]+$/u.test(p.unit)) throw Error('计数单位请填人、户、家等单一单位。')

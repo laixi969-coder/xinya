@@ -89,7 +89,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
   const priority = needs ? (needs !== own ? '前版参考，按新客群复测。' : '') + pyramidFocus(needs) : ''
   const revision = t.commercial && own?.kind !== 'internal' && own?.batches?.length ?
     trialRevision(t,scopedSales(own,t)) : null
-  const horizon = (own?.batches?.length && isSubscription(own) && subscriptionRisk(scopedSales(own,t))) ||
+  const horizon = (own?.batches?.length && (isSubscription(own) || own.device?.mode === 'bundle') && subscriptionRisk(scopedSales(own,t))) ||
     (own?.cohorts?.length ? cohortsRisk(scopedSales(own,t),t) : '')
   const gap = x
     ? '待验证 · ' + state.title + '。观察' + metric
@@ -152,8 +152,20 @@ function nextExperiment(t, m, d) {
   const hypothesis = s && relationExperiment(s)
   const trading = m.delivery?.trading
   const handover = trading && '分开记录卖家有效供给、买家有效需求与撮合数，按同一凭据复核双方确认交接、退款与未结争议。'
-  const goal = trading && t.spec?.items[0].target
+  const goal = m.deviceTarget || (trading && t.spec?.items[0].target)
+  const pairing = m.device && (m.firstPair ? firstPairProtocol : '按相同设备版本核对重连结果，同一设备可重复测试。')
   if (!t.layers) {
+    if (m.device && !t.relationChoice)
+      return {
+        stage: 3,
+        hypothesis: m.goal.slice(0, 800),
+        method: [
+          pairing, '记录硬件、固件、App 和手机系统版本，核实离线恢复后的同步耗时、丢失和重复记录。',
+          d.old && '以「' + m.old + '」为对照，核对旧做法记录 ' + d.old.id + '。', d.horizon, d.priority, hypothesis?.method,
+        ].filter(Boolean).join(' ').slice(0, 800),
+        metric: [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0, 800),
+        threshold: (goal || '先约定设备样本量、配对与同步时限、记录完整性和通过条件。').slice(0, 800),
+      }
     if (trading && !t.relationChoice)
       return {
         stage: 6,
@@ -194,7 +206,7 @@ function nextExperiment(t, m, d) {
     control.metric,
     m.metric && m.metric !== control.metric && '本版指标　' + m.metric,
     d.metric,
-    '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
+    m.firstPair ? '按组记录达标设备数 / 参与设备数，另核算新增投入。' : '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
     t.comparison?.secondary,
   ]
   const compare =
@@ -213,16 +225,17 @@ function nextExperiment(t, m, d) {
         '前次依据　' + t.comparison.source,
       ]
     : [compare]
-  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' : d.gap
+  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' :
+    m.firstPair ? '相同设备条件下，组合版能否提高首次配对与同步达标率？' : d.gap
   return {
-    stage: c ? 7 : (hypothesis?.stage ?? 1),
+    stage: c ? 7 : (hypothesis?.stage ?? (m.firstPair && !business ? 3 : 1)),
     hypothesis: focus ? [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800) : '',
-    method: [d.salesWarning, handover, d.priority, m.firstVisit && '首次到访者随机独立分组，每人只体验一种方案。', business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
+    method: [pairing, d.salesWarning, handover, d.priority, m.firstVisit && '首次到访者随机独立分组，每人只体验一种方案。', business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
       .slice(0, 800),
     metric: [...new Set(measure.filter(Boolean))].join('　').slice(0, 800),
-    threshold: [d.horizon, goal, business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
+    threshold: [goal, d.horizon, business?.threshold, '若未胜过对照，或新增贡献无法覆盖额外投入，先精简并复测。', hypothesis?.threshold]
       .filter(Boolean)
       .join(' ').slice(0, 800),
   }

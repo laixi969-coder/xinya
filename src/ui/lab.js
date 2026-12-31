@@ -84,6 +84,8 @@ function readPlan(z) {
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
     (z.temp.base?.metric !== undefined &&
       (typeof z.temp.base.metric !== 'string' || !z.temp.base.metric.trim() || z.temp.base.metric.length > 4000)) ||
+    ['deviceTarget', 'user', 'pain'].some(k => z.temp.base?.[k] !== undefined &&
+      (typeof z.temp.base[k] !== 'string' || z.temp.base[k].length > 4000)) ||
     (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
     (z.temp.gapEdited !== undefined && z.temp.gapEdited !== true) ||
     (z.temp.relationChoice !== undefined &&
@@ -111,6 +113,7 @@ function readPlan(z) {
     (z.temp.technology !== undefined && !validTechnology(z.temp.technology)) ||
     (z.temp.assets !== undefined && !validAssets(z.temp.assets)) ||
     !validSpecData(z.temp) ||
+    (z.temp.deviceUpdates !== undefined && !validDeviceUpdates(z.temp)) ||
     (z.temp.category !== undefined && !validCategory(z.temp.category)) ||
     !Number.isInteger(b.focus) ||
     b.focus < -1 ||
@@ -120,7 +123,9 @@ function readPlan(z) {
     (b.lens != null && (!Number.isInteger(b.lens) || !lenses[b.lens])) ||
     (b.i != null && (!Number.isInteger(b.i) || !profiles[b.i])) ||
     (b.signal != null && typeof b.signal !== 'string') ||
-    (z.temp.experiment && (!Array.isArray(z.temp.experiment) || z.temp.experiment.length !== 7))
+    (z.temp.experiment && (!Array.isArray(z.temp.experiment) || z.temp.experiment.length !== 7)) ||
+    (z.temp.experimentUnit !== undefined &&
+      (z.temp.experimentUnit !== 'device' || !z.temp.experiment?.[0] || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
   )
     throw Error()
   return z
@@ -343,8 +348,9 @@ function renderLab() {
     track.scrollLeft = selected.offsetLeft - track.firstElementChild.offsetLeft
 }
 function related(b, id) {
-  let a = !b.custom && profiles[b.i]?.[14] === id ? kit.similar[b.i] : null,
-    ids = [b.hot, a?.[0], b.similar, types[b.t][14], profiles[b.i]?.[14], '01C', '04A'].filter(
+  const profile = !isConnectedDevice(b.q, b.t) && profiles[b.i]
+  let a = !b.custom && profile?.[14] === id ? kit.similar[b.i] : null,
+    ids = [b.hot, a?.[0], b.similar, types[b.t][14], profile?.[14], '01C', '04A'].filter(
       (x) => byid.has(x) && x !== id,
     )
   let ref = byid.get(ids[0])
@@ -361,11 +367,29 @@ function model(b, c, ed = {}) {
   // matrix suggestion. Keep authored proposals and test instructions intact.
   const criterion = ed.spec?.items[0]
   const delivery = deliveryProfile(b)
+  const connected = isConnectedDevice(b.q, b.t)
+  const device = connected || (b.t === 'app' && appTask(b.q) === 'device')
+  // Older saved plans can contain an unedited watch example. Never carry
+  // its audience or timing experiment into a pairing or sync brief.
+  const original = profiles[b.i]
+  if (device && !b.custom && original && b.vals.every((v, i) => v === original[i + 2]))
+    b = { ...b, vals: deviceBrief(b.q) }
+  const study = device && ed.review && linkName(ed)
+  if (study || (device && ed.base)) {
+    const vals = b.vals.slice()
+    vals[0] = study?.user || ed.spec?.user || ed.base?.user || vals[0]
+    vals[1] = study?.scene || ed.base?.scene || ed.spec?.scene || vals[1]
+    vals[3] = study?.pain || ed.base?.pain || vals[3]
+    vals[4] = study?.alt || ed.base?.old || vals[4]
+    b = { ...b, vals }
+  }
+  const deviceTest = device && !ed.layers && ed.trial && /配对|绑定|同步|补传|固件|激活|重连|计步|去重|升级/.test(ed.trial)
+  const deviceTarget = device ? criterion?.target || ed.base?.deviceTarget || (deviceTest ? ed.trial : '') : ''
   // Keep the team's stated matching or handover criterion verbatim. The
   // target field still requires a separate decision before acceptance.
   const tradingTest = delivery?.trading && !b.custom && !ed.layers && ed.trial &&
     /交接|交付|验收|面交|匹配|撮合|成交|争议|纠纷/.test(ed.trial)
-  const measure = criterion?.metric || ed.base?.metric || (tradingTest ? ed.trial.slice(0, 240) : undefined)
+  const measure = criterion?.metric || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
   let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
@@ -380,6 +404,7 @@ function model(b, c, ed = {}) {
   }
   if (measure) metric = measure
   else if (!b.custom && d.metric) metric = d.metric
+  const firstPair = device && isFirstPair(b, metric, deviceTarget, ed.goal)
   let name = ed.name || d.title,
     goal = ed.goal || criterion?.promise || job,
     plan = ed.plan || d.what,
@@ -413,10 +438,10 @@ function model(b, c, ed = {}) {
       : '先保留能改善「' + metric + '」的部分，其他改动等试用后再决定。'
   if (ed.commercial) {
     const route = selectedRoute(ed)
-    user = route.customer
-    scene = ed.commercial.context.scene
-    old = ed.commercial.context.old
-    pain = ed.commercial.context.pain
+    user = study?.user || route.customer
+    scene = study?.scene || ed.commercial.context.scene
+    old = study?.alt || ed.commercial.context.old
+    pain = study?.pain || ed.commercial.context.pain
     channel = route.channel
     d = { ...d, mock: route.delivery }
     why = '观察「' + user + '」是否愿意为「' + goal + '」改变现有做法。'
@@ -429,6 +454,10 @@ function model(b, c, ed = {}) {
   }
   return {
     t: b.t,
+    connected,
+    device,
+    firstPair,
+    deviceTarget,
     firstVisit: firstVisit(b),
     delivery,
     methods,
@@ -460,8 +489,8 @@ function model(b, c, ed = {}) {
 }
 function singleControl(uid) {
   if (temp.base) return temp.base
-  const { name, plan, goal, old, scene, trial, opp, metric } = model(brief, choice, temp)
-  return { name, plan, goal, old, scene, trial, opp, metric, uid }
+  const { name, plan, goal, old, scene, trial, opp, metric, device, deviceTarget, user, pain } = model(brief, choice, temp)
+  return { name, plan, goal, old, scene, trial, opp, metric, uid, ...(device && { deviceTarget, user, pain }) }
 }
 function drawPlan() {
   const b = brief,
@@ -515,7 +544,7 @@ function drawPlan() {
    3,
    '验证方案',
    `<p>${safe(trial)}</p>${validationStep(temp, m, linkName(temp))}<p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
- <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
+ <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment, temp.experimentUnit)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
  <div class="rdFoot" id="planFoot"></div>`
   renderExplorer()
@@ -695,7 +724,7 @@ function contrast() {
     ['案例依据', (m) => m.methods.map((x) => x.brand + ' · ' + x.design).join(' / ')],
     ['验证实验', 'trial'],
     ['观察指标', 'metric'],
-    ['验证记录', (m, i) => m.verdict + '　' + m.proof + ' ' + experimentStats(pair[i].temp.experiment).text],
+    ['验证记录', (m, i) => m.verdict + '　' + m.proof + ' ' + experimentStats(pair[i].temp.experiment, pair[i].temp.experimentUnit).text],
   ]
   modal(
     '比较两个方案',
@@ -767,7 +796,7 @@ function exportPlans(items) {
         '观察　' + m.metric + (m.d.action ? '' : '、' + n.metric),
         '商业验证　给出能兑现的价格。跟踪真实预约或付费、每单贡献与下一次主动选择。',
         '品类判断　用户能否独立说出新用途、指出被替代的选择，并在下一次同类场景里主动再选？',
-        experimentStats(t?.experiment).text,
+        experimentStats(t?.experiment, t?.experimentUnit).text,
         '当前判断　' + m.verdict,
         m.proof || '暂无实验记录',
         ...(lensOf(b)
@@ -1001,6 +1030,7 @@ document.addEventListener('click', async (e) => {
         }
         delete temp.spec
         delete temp.samples
+        delete temp.deviceUpdates
         delete temp.category
         const inherited = projectBranch(temp, active)
         delete temp.gates
@@ -1011,6 +1041,7 @@ document.addEventListener('click', async (e) => {
         Object.assign(temp, inherited)
         delete temp.review
         delete temp.experiment
+        delete temp.experimentUnit
         delete temp.comparison
         delete temp.retention
         active = ''

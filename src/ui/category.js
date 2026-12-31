@@ -19,6 +19,7 @@ const categoryActions = [
   '双方确认交接',
   '实际到访',
   '完成核心操作',
+  '完成首次配对',
   '完成首段体验',
   '实际到场',
   '完成试行',
@@ -356,13 +357,15 @@ function categoryRoundForm(c, kind, index) {
   const row = c.rounds[index]
   const d = row?.definition || c.definition
   const choiceTest = kind === 'choice'
+  const firstPair = choiceTest && (row?.action === '完成首次配对' || model(brief, choice, temp).firstPair)
   const count = (name, title, lower = 0) =>
     `<label>${title}<input type="text" inputmode="numeric" name="${name}" required pattern="[0-9]{1,7}" maxlength="7" placeholder="${lower ? '至少 1 人' : '可填 0'}" value="${row?.[name] ?? ''}"></label>`
   const fields = choiceTest
     ? `<p>A「${safe(d.old)}」与 B「${safe(d.name)}」都展示「${safe(d.benefit)}」。每人只看一个版本，按实际行为计一次。意向不能计入。</p>
+     ${firstPair ? `<p class="rdNote" id="pairingNote">${firstPairProtocol}</p>` : ''}
      ${isTradingPlatform(brief.q, brief.t) ? '<p class="rdNote">两组采用同一侧的参与人数。选择双方确认交接时，逐单核对双方凭据，同一人只计一次。平台收费与代收货款分开。</p>' : ''}
      <div class="fields">
-       ${categorySelect('action', '实际选择口径', categoryActions, row?.action || deliveryProfile(brief)?.choice)}
+       ${categorySelect('action', '实际选择口径', firstPair ? categoryActions : categoryActions.filter(x => x !== '完成首次配对'), row?.action || (firstPair ? '完成首次配对' : deliveryProfile(brief)?.choice))}
        <label>两组同价（元）<input name="price" inputmode="decimal" maxlength="11" value="${safe(row?.price)}" required></label>
        ${count('aN', 'A 组参与人数', 1)}${count('aY', 'A 组实际选择人数')}
        ${count('bN', 'B 组参与人数', 1)}${count('bY', 'B 组实际选择人数')}
@@ -397,6 +400,11 @@ function categoryRoundForm(c, kind, index) {
       return categoryCommit({ ...c, rounds })
     },
   )
+  if (firstPair) {
+    const action = form.elements.action
+    action.onchange = () => { $('pairingNote').hidden = action.value !== '完成首次配对' }
+    action.onchange()
+  }
   if (!choiceTest) {
     const topic = form.elements.topic
     topic.onchange = () => {

@@ -28,9 +28,12 @@ function ri(k, v, desc = '', rows = 0, alt = '') {
 function setupR() {
   const s = study
   const marketplace = isTradingPlatform(s.q, s.subject)
+  const device = isConnectedDevice(s.q, s.subject)
   const commission = marketplace && (selectedRoute(temp)?.billing === 'commission' || /收佣|佣金|抽佣/.test(s.q))
   const preset = s.platform || { model: commission ? 'commission' : 'undecided', role: 'seller' }
-  const kinds = Object.entries(reqPurposes).filter(([k]) => !marketplace || ['platform', 'internal'].includes(k))
+  const kinds = Object.entries(reqPurposes).filter(([k]) => device
+    ? ['rare', 'goods', 'business', 'internal'].includes(k)
+    : !marketplace || ['platform', 'internal'].includes(k))
   modal(
     '当前方案的验证条件',
     '<form id="setupR" class="rform"><small></small><div class="fields">' +
@@ -61,7 +64,15 @@ function setupR() {
         <label class="checkR"><input type="checkbox" name="platformShared" ${preset.shared ? 'checked' : ''}>各渠道共用同期交付上限（按收费订单计，含交付后退款）</label>
         <p class="rdNote">一个核账组只核对一种收费规则。切换付款方、收费方式或价格后须重新核账，原凭据和签字保留。免费侧另记供需、撮合和实际交接。</p>
       </div>` +
-      ri('price', s.price, marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
+      (device ? `<div id="deviceTerms" style="grid-column:1/-1">
+        <div class="fields"><label>设备收费范围<select name="deviceMode">${option([
+          ['hardware', '硬件销售，基础应用免费'], ['bundle', '硬件销售＋应用会员订阅'],
+        ], s.device?.mode || 'hardware')}</select></label>
+        <label>会员付款方、价格与周期<input name="membership" maxlength="200" placeholder="如本人每月 19 元"
+          value="${safe(s.device?.membership || '')}"></label></div>
+        <p class="rdNote">购机与开通会员分批登记。核账用硬件交付，续费只看同客到期会员。更改付款方、价格或收费方式后，原账保留供复核。</p>
+      </div>` : '') +
+      ri('price', s.price, device ? '硬件每台价格与交付条件' : marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
       ri('payer', s.payer, '区分使用者、受益者和决策者') +
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
@@ -75,6 +86,12 @@ function setupR() {
   const f = $('setupR')
   const { platformModel, platformRole, platformRate, platformShared } = f.elements
   function showTerms() {
+    if (device) {
+      const { deviceMode, membership } = f.elements
+      $('deviceTerms').hidden = $('rKind').value === 'internal'
+      membership.disabled = $('deviceTerms').hidden || deviceMode.value !== 'bundle'
+      membership.parentElement.hidden = membership.disabled
+    }
     const on = $('rKind').value === 'platform'
     $('platformTerms').hidden = !on
     const commission = on && platformModel.value === 'commission'
@@ -86,6 +103,7 @@ function setupR() {
     for (const o of platformRole.options) o.disabled = (o.value === 'advertiser') !== (platformModel.value === 'ads')
   }
   $('rKind').onchange = platformModel.onchange = showTerms
+  if (device) f.elements.deviceMode.onchange = showTerms
   showTerms()
   // Product identity and design belong to the plan. Changing them creates a new version.
   for (const key of ['q', 'title', 'plan', 'task']) f.elements[key].readOnly = true
@@ -94,6 +112,10 @@ function setupR() {
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
+    if (device && changes.kind !== 'internal') {
+      const mode = f.elements.deviceMode.value
+      changes.device = { mode, membership: mode === 'bundle' ? f.elements.membership.value.trim() : '' }
+    }
     if (changes.kind === 'platform') {
       const model = platformModel.value
       try {
@@ -426,7 +448,7 @@ async function doAI() {
     价格: r.price,
     付费角色: r.payer,
     决策: r.decision,
-    交付与收费方式: r.kind === 'platform' ? platformTerms(r) : reqPurposes[r.kind][0],
+    交付与收费方式: isDeviceStudy(r) ? deviceTerms(r) : r.kind === 'platform' ? platformTerms(r) : reqPurposes[r.kind][0],
     需要核实: b.gap,
     指定的创新方法: methodTag(inferred, pivot),
     优先采用的设计思路: variable.what,

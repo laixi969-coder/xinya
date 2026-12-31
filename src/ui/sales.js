@@ -1,3 +1,38 @@
+// A hardware purchase and an optional membership share a contract, but
+// never a renewal denominator. Keep the exact terms with each receipt.
+function isDeviceStudy(r) {
+  return !!r && r.kind !== 'internal' && (!!r.device ||
+    (r.subject === 'device' && isConnectedDevice(r.q, r.subject)))
+}
+function readDeviceConfig(raw) {
+  if (!raw || !['hardware', 'bundle'].includes(raw.mode) || typeof raw.membership !== 'string' ||
+      raw.membership.length > 200 || (raw.mode === 'hardware' && raw.membership !== ''))
+    throw Error('请核对硬件与会员的收费方式。')
+  return { mode: raw.mode, membership: raw.membership.trim() }
+}
+function deviceRule(r) {
+  if (!r?.device || !['rare', 'goods', 'business'].includes(r.kind) ||
+      !r.payer?.trim() || !r.price?.trim()) return ''
+  const { mode, membership } = r.device
+  if (mode === 'bundle' && !membership) return ''
+  return JSON.stringify([r.kind, mode, r.payer.trim(), r.price.trim(), membership])
+}
+function readDeviceRule(key) {
+  let parts
+  try {
+    parts = typeof key === 'string' && key.length <= 24000 && JSON.parse(key)
+  } catch {
+    throw Error('设备收费依据无效。')
+  }
+  if (!Array.isArray(parts) || parts.length !== 5) throw Error('设备收费依据无效。')
+  const [kind, mode, payer, price, membership] = parts
+  const device = readDeviceConfig({ mode, membership })
+  if (![payer, price].every(v => typeof v === 'string' && v.length <= 1800) ||
+      key !== deviceRule({ kind, payer, price, device }))
+    throw Error('请核实硬件、会员和付款方的原始收费条件。')
+  return { kind, mode, payer, price, membership }
+}
+
 const platformModels = {
   undecided: '待确认', commission: '成交佣金', subscription: '会员订阅', ads: '广告收入', fixed: '固定服务费',
 }
@@ -42,9 +77,13 @@ function readPlatformRule(key) {
     throw Error('请核对平台付款方、收费方式和金额。')
   return { ...platform, payer, price }
 }
-function scopePlatformSales(r, batches) {
+function scopeBilling(r, batches) {
+  if (isDeviceStudy(r)) {
+    const terms = deviceRule(r)
+    return batches.filter(b => terms && b.device?.rule === terms)
+  }
   const rule = platformRule(r)
-  return batches.filter(b => r?.kind === 'platform' ? b.trade?.rule === rule : !b.trade)
+  return batches.filter(b => r?.kind === 'platform' ? b.trade?.rule === rule : !b.trade && !b.device)
 }
 function platformWindowRows(current, group) {
   return current.batches.filter(b => b.sampleId === group.rows[0].sampleId &&
@@ -280,7 +319,8 @@ function readBatches(rows = []) {
       throw Error('复购人数不能超过已到期人数，已到期人数不能超过交付未退人数。')
     if (row.partial && saleCents(row.partial) > (saleCents(row.price) - 1) * retained)
       throw Error('部分退款只计交付后仍有实收的订单，每单至少保留 1 分，全退订单请单列。')
-    if (item.trade !== undefined) readTrade(row, item, today)
+    if (item.device !== undefined) readDeviceBatch(row, item, today)
+    else if (item.trade !== undefined) readTrade(row, item, today)
     else readAttendance(row, item, today)
     if (['activatedOn', 'passUses', 'redemptions', 'expiredUses'].some((k) => item[k] != null && item[k] !== '')) {
       if (!row.resource) throw Error('卡种信息须关联空间预约时段。')
@@ -432,7 +472,7 @@ function deliveryCapacityNotice(t, current) {
 
 // A separate waitlist or a settled cancellation is not another delivery.
 function deliverySupplement(b) {
-  if (b.trade) return !b.delivered && b.cancelled > 0 && !pendingOrders(b)
+  if (b.trade || b.device) return !b.delivered && b.cancelled > 0 && !pendingOrders(b)
   return !!b.session && !b.delivered &&
     ((b.cancelled > 0 && !pendingOrders(b)) || (!b.paid && b.stockouts === b.reach))
 }
@@ -449,6 +489,10 @@ function ledgerRisk(r, groups) {
     const issue = platformRisk(rows)
     if (issue) return { target: 'sales', detail: issue }
   }
+  if (isDeviceStudy(r)) {
+    const issue = deviceRisk(rows)
+    if (issue) return { target: 'sales', detail: issue }
+  }
   const attendance = deliverySessions(r.subject, rows)
   if (attendance?.issue) return { target: 'sales', detail: attendance.issue }
   // Count costs even if a waitlist or a cancelled sale has its own receipt.
@@ -463,7 +507,7 @@ function ledgerRisk(r, groups) {
   }
   for (const b of rows) {
     const balance = saleTotals([b]).balance
-    if (b.trade && deliverySupplement(b) && balance === 0) continue
+    if ((b.trade || b.device) && deliverySupplement(b) && balance === 0) continue
     if (attendance && deliverySupplement(b)) {
       const session = attendance.sessions.get(saleReferenceKey(b.session))
       if (!balance && (b.cancelled || session.seats)) continue
@@ -498,7 +542,7 @@ function ledgerRisk(r, groups) {
       const resources = r.subject === 'venue' && shared('resource')
       const sharedCapacity = r.kind === 'platform' && r.platform?.shared
       const same = sharedCapacity ? platformWindowRows(r, match) : rows.filter((b) => {
-        if (b.sampleId !== sampleId) return false
+        if (b.sampleId !== sampleId || b.device?.kind === 'membership') return false
         if (sessions) return sessions.has(saleReferenceKey(b.session))
         if (resources) {
           if (!b.delivered || !resources.has(saleReferenceKey(b.resource))) return false
@@ -522,8 +566,9 @@ function salesGroups(r) {
   const groups = new Map()
   const batches = r?.batches || []
   const proofCounts = r?.proofCounts || saleProofCounts(batches)
-  for (const b of scopePlatformSales(r, batches)) {
-    if (b.bias !== 'regular') continue
+  for (const b of scopeBilling(r, batches)) {
+    // Membership contributes to project revenue, never to production or hardware evidence.
+    if (b.bias !== 'regular' || b.device?.kind === 'membership') continue
     const k = JSON.stringify([b.sampleId, saleReferenceKey(b.channel), salePriceKey(b)])
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(b)
@@ -575,10 +620,10 @@ function salesGroups(r) {
       (r.saleBinding === undefined ? legacyExact : r.saleBinding === saleBinding(rows)) &&
       Object.entries(cost).every(([k, n]) => r.cost?.[k] !== '' && Number(r.cost?.[k]) === n)
     const visits = r.subject === 'event' || r.subject === 'venue'
-    const deliveries = visits || r.kind === 'platform' ? rows.filter((b) => !deliverySupplement(b)) : rows
+    const deliveries = visits || r.kind === 'platform' || r.device ? rows.filter((b) => !deliverySupplement(b)) : rows
     const datesInUse = new Set()
     for (const b of delivered) {
-      const date = r.kind === 'platform' ? b.trade?.handoverOn : visits ? b.attendedOn : b.date
+      const date = b.device ? b.device.syncedOn : r.kind === 'platform' ? b.trade?.handoverOn : visits ? b.attendedOn : b.date
       if (date) datesInUse.add(date)
       for (const visit of b.redemptions || []) datesInUse.add(visit.attendedOn)
     }
@@ -629,7 +674,7 @@ function scopedSales(r, t, type) {
       ? sample && b.sampleId === sample.id && b.sampleName === sample.name && b.date >= sample.date
       : !b.sampleId,
   )
-  const batches = scopePlatformSales(r, versionRows)
+  const batches = scopeBilling(r, versionRows)
   if (!batches.length)
     return {
       ...r,
@@ -637,6 +682,8 @@ function scopedSales(r, t, type) {
       actual: false,
       saleRestriction: !versionRows.length
         ? '尚无当前验收样品的有效批次。历史试销和原测算仅供参照，请按当前版本重新核账。'
+        : isDeviceStudy(r) && versionRows.some(b => !b.device)
+          ? '旧批次未确认设备收费规则。请按原始凭据逐批编辑，核实收入类型、激活与首次同步后重新核账。'
         : r.kind === 'platform' && versionRows.some(b => !b.trade)
           ? '旧批次未确认平台收费规则。请按原始凭据编辑批次，核实金额、双边撮合与交接后重新核账。'
           : '收费规则已变更，原付款方与旧规则账单仅供参照。请录入当前收费规则的交易并重新核账。',
@@ -666,7 +713,7 @@ function scopedSales(r, t, type) {
 
 function salesEvidence(r) {
   const rows = r.batches || []
-  const paid = rows.some((b) => b.delivered > b.refunded)
+  const paid = rows.some((b) => b.device?.kind !== 'membership' && b.delivered > b.refunded)
   const sold = rows.some((b) => pendingOrders(b))
   const groups = salesGroups(r)
   const matched = groups.find((g) => g.aligned)
@@ -699,8 +746,12 @@ function salesEvidence(r) {
   return { paid, sold, complete, confirmed, summary, risk, ledgerIssue, group: matched, crossDay }
 }
 
-function salesStatus(r, j = judge(r || { ev: [] }), trading = false) {
+function salesStatus(r, j = judge(r || { ev: [] }), trading = false, connected = false) {
   if (j.noncommercial) return { label: '按使用目标评估', detail: j.items[2].why, done: false, blocked: false }
+  if ((r ? isDeviceStudy(r) : connected) && !deviceRule(r)) return {
+    label: '设备收费待确认', target: 'research', title: '确认设备收费规则', done: false, blocked: false,
+    detail: '请在验证条件中确认付款方、硬件价格和会员收费条件，再登记设备与会员交易。',
+  }
   if ((r ? r.kind === 'platform' : trading) && !platformRule(r)) return {
     label: '平台收费待确认', target: 'research', title: '确认平台收费规则', done: false, blocked: false,
     detail: '请在验证条件中确认平台收费方式、付费角色、付款方与价格，再登记平台交易。',
@@ -757,7 +808,7 @@ function salesStatus(r, j = judge(r || { ev: [] }), trading = false) {
 }
 
 function saleLabel(b) {
-  return [b.sampleName || '未绑定样品', b.trade && tradeLabel(b.trade.rule),
+  return [b.sampleName || '未绑定样品', b.trade && tradeLabel(b.trade.rule), b.device && deviceKinds[b.device.kind],
     b.trade?.model !== 'commission' && saleMoney(saleCents(b.price))].filter(Boolean).join(' · ')
 }
 function buyerOrigins(rows) {
@@ -772,12 +823,15 @@ function buyerOrigins(rows) {
   return parts.length ? [...parts, '未核实 ' + unknown + ' 人'].join(' · ') : ''
 }
 function saleSummary(b, r) {
+  if (isDeviceStudy(r) && !b.device)
+    return [b.date + ' · ' + b.source + ' · ' + b.channel, '未核实设备收费和履约 · 凭据 ' + b.proof]
   if (r?.kind === 'platform' && !b.trade)
     return [b.date + ' · ' + b.source + ' · ' + b.channel, '未核实金额口径 · 凭据 ' + b.proof]
   const total = saleTotals([b])
   const rate = (n, d) => (n == null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
   return [
     ...(b.trade ? tradeSummary(b, total.revenue) : []),
+    ...(b.device ? deviceBatchSummary(b) : []),
     b.resource && ('场地与分区 ' + b.resource + ' · 预约日 ' + b.scheduledOn + ' · ' + b.startTime + '–' + b.endTime +
       ' · 到访前全退 ' + b.cancelled + ' 单' + (b.attendedOn ? ' · ' + b.attendedOn + ' 实际到访 ' + b.seats + ' 人次' : ' · 未到访')),
     b.resource && venuePassSummary(b),
@@ -818,6 +872,20 @@ function saleSummary(b, r) {
     '凭据 ' + b.proof,
   ].filter(Boolean)
 }
+function deviceRevenueSummary(r) {
+  if (!r.batches?.length) return ''
+  const totals = []
+  for (const [kind, title] of Object.entries(deviceKinds)) {
+    const rows = r.batches.filter(b => b.device?.kind === kind)
+    if (!rows.length) continue
+    const t = saleTotals(rows)
+    const refund = rows.reduce((n, b) => n + (b.cancelled + b.refunded) * saleCents(b.price) + saleCents(b.partial ?? 0), 0)
+    if (!t.valid || !Number.isSafeInteger(refund)) return '分项金额超限'
+    totals.push(title + '净收入 ' + saleMoney(t.revenue) + '，已退 ' + saleMoney(refund) +
+      '，含支持在内的支出 ' + saleMoney(t.variable + t.spend + t.fixed) + '，结余 ' + saleMoney(t.balance))
+  }
+  return totals.join(' · ')
+}
 function ledgerSummary(r) {
   if (!r?.batches?.length) return ''
   const amount = saleTotals(r.batches)
@@ -827,7 +895,8 @@ function ledgerSummary(r) {
     ' 批 · ' +
     (amount.valid
       ? '净收入 ' + saleMoney(amount.revenue) + ' · 累计结余 ' + saleMoney(amount.balance)
-      : '合计金额超限')
+      : '合计金额超限') +
+    (r.device ? ' · ' + deviceRevenueSummary(r) : '')
   )
 }
 // An archived batch can still need service, but it cannot support the current version.
@@ -840,7 +909,7 @@ function saleFollowUp(r, current) {
     if (!pending && !unused && !b.trade?.disputes) continue
     first ||= b.id
     disputes += b.trade?.disputes || 0
-    if (b.trade && b.trade.rule !== platformRule(r)) former += pending
+    if ((b.trade && b.trade.rule !== platformRule(r)) || (b.device && b.device.rule !== deviceRule(r))) former += pending
     else if (b.sampleId) {
       previous += pending
       remaining += unused
@@ -869,6 +938,7 @@ function salesReport(r, t = salesPlan(r)) {
     salesStatus(current).detail,
     ledgerSummary(current),
     current.kind === 'platform' && platformCoverage(current.batches),
+    current.device && deviceCoverage(current.batches),
     followUp?.message,
     deliveryCapacityNotice(t, current),
     current.subject === 'venue' && venuePassNotice(current.batches),
@@ -902,21 +972,28 @@ function saleButton(action, text, id = '', cls = 'linkbtn') {
 function platformLedger(r) {
   return r ? r.kind === 'platform' : isTradingPlatform(brief.q, brief.t)
 }
+function connectedLedger(r) {
+  return r ? isDeviceStudy(r) : isConnectedDevice(brief.q, brief.t)
+}
 function salesPanel(r, current) {
   const rows = r?.batches || []
   const sample = currentSaleSample(temp)
   const judgement = judge(current || { ev: [] })
   const platform = platformLedger(r)
-  const status = salesStatus(current, judgement, platform)
+  const connected = connectedLedger(r)
+  const status = salesStatus(current, judgement, platform, connected)
   const confirmed = judgement.sales.confirmed
   const groups = salesGroups(current)
   const rule = platformRule(r)
+  const missing = (platform && !rule) || (connected && !deviceRule(r))
   return `<div class="rdHead"><div><h3>试销台账</h3><p>${safe(status.detail)}</p></div>
-    ${platform && !rule ? rdButton('research', '确认平台收费规则 →') : saleButton('add', '＋ 记录试销', '', 'primary')}</div>
-    ${platform && !rule ? '<p class="rdNote">请先核对收费方式与付款方，再录入或导入平台交易。</p>' : salesExtras(r, temp, current)}
+    ${missing ? rdButton('research', status.title + ' →') : saleButton('add', '＋ 记录试销', '', 'primary')}</div>
+    ${missing ? '' : salesExtras(r, temp, current)}
     ${current?.batches?.length ? '<p class="saleTotal">' + safe(ledgerSummary(current)) + '</p>' : ''}
     ${temp.spec ? '<p class="rdNote">' + (sample ? '仅采用当前验收通过的样品「' + safe(sample.name) + '」自登记日起的批次。' : '本版尚无通过验收的最新样品，已录批次仅供参照。') + '</p>' : ''}
     ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '</p>' : ''}
+    ${connected && !missing ? '<p class="rdNote">' + safe(deviceHint(deviceRule(r))) + '</p>' : ''}
+    ${connected && rows.some(b => !b.device) ? '<p class="rdNote">旧批次待核实设备收费规则与履约，请核对原始凭据后逐条编辑补录。</p>' : ''}
     ${platform && rows.some(b => !b.trade) ? '<p class="rdNote">旧批次未确认平台收费规则，暂不计入本版。请按原始凭据核实金额与履约后逐批编辑补录。</p>' : ''}
     <p class="rdNote">首单按样品、渠道和${r?.platform?.model === 'commission' ? '佣金规则' : '正常成交价'}分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>
     ${
@@ -939,7 +1016,7 @@ function salesPanel(r, current) {
         (
           g,
         ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · ${safe(g.rows[0].channel)} · 正常价</strong>
-      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${platform || ['venue', 'event'].includes(current.subject) ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
+      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${platform || current.device || ['venue', 'event'].includes(current.subject) ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
       <p class="rdNote">${g.aligned ? '已与测算数值匹配。' : !g.cost ? '请核对交付单量与金额。' : ''}
         ${confirmed && g.aligned ? '当前核账组，已保留实账。' : '带入后需核实产能、付款方及实账。'}</p></div>
       ${g.cost && (!g.aligned || (!confirmed && !r.saleBinding)) ? saleButton('cost', confirmed ? '切换核账组' : '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
@@ -953,6 +1030,8 @@ function saleForm(b) {
   const sample = currentSaleSample(temp)
   const study = linkName(temp)
   const rule = b?.trade?.rule || platformRule(study)
+  const device = b?.device?.rule || deviceRule(study)
+  if (connectedLedger(study) && !device) return toast('请先在验证条件中确认设备收费规则。')
   if (platformLedger(study) && !rule) return toast('请先在验证条件中确认平台收费规则。')
   const commission = rule && readPlatformRule(rule).model === 'commission'
   const venue = !rule && (brief.t === 'venue' || !!b?.resource)
@@ -1002,6 +1081,7 @@ function saleForm(b) {
     <div class="fields">${numbers(saleCounts, onsite || rule ? '单' : '人', false)}
       ${numbers({ stockouts: saleOptional.stockouts + '（选填）' }, '人', false)}</div>
     ${rule ? tradeFields(rule, b) : ''}
+    ${device ? deviceFields(device, b) : ''}
     ${rule && b && !b.trade ? '<label class="saleCheck"><input type="checkbox" required>已按原始凭据核实本批次适用当前收费规则，并核对商品成交价或平台单价和退款口径</label>' : ''}
     <div class="fields">${numbers({ mature: saleOptional.mature + '（选填）' }, '人', false)}
       ${numbers({ units: venue ? '首访未退名额（次卡填卡数）' : onsite ? '到场未退名额（选填）' : saleOptional.units + '（选填）' }, venue ? '席或张' : onsite ? '人次' : '件', false)}</div>
@@ -1015,6 +1095,15 @@ function saleForm(b) {
     <div class="rdError" role="alert"></div><div class="rdActions"><button class="primary" type="submit">保存批次</button>
       ${saleButton('close', '取消')}</div></form>`,
   )
+  if (device) {
+    const kind = $('saleForm').elements.deviceKind
+    kind.onchange = () => {
+      const hidden = kind.value === 'membership'
+      $('deviceActivation').hidden = hidden
+      for (const field of $('deviceActivation').querySelectorAll('input')) field.disabled = hidden
+    }
+    kind.onchange()
+  }
   $('saleForm').onsubmit = (e) => {
     e.preventDefault()
     const form = e.currentTarget
@@ -1033,6 +1122,11 @@ function saleForm(b) {
       data.cancelled = Number(data.cancelled)
       data.trade = { rule, handoverOn: data.handoverOn }
       for (const k of Object.keys(tradeCounts)) if (data[k] !== '') data.trade[k] = Number(data[k])
+    }
+    if (device) {
+      data.cancelled = Number(data.cancelled)
+      data.device = { rule: device, kind: b?.device?.kind || data.deviceKind, syncedOn: data.syncedOn }
+      for (const k of Object.keys(deviceCounts)) if (data[k]) data.device[k] = Number(data[k])
     }
     data.independent = form.elements.independent.checked
     for (const k of [

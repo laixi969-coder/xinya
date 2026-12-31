@@ -340,6 +340,10 @@ function validTechnology(data) {
       !['pass', 'fail'].includes(c.result) ||
       !text(c.actual) ||
       !text(c.proof) ||
+      (c.deviceVersion !== undefined && (!validDeviceVersion(c.deviceVersion) || !validPhoneOS(c.phoneOS))) ||
+      (c.phoneOS !== undefined && !c.deviceVersion) ||
+      (c.general !== undefined && (!text(c.general, 240) || c.sampleId || c.deviceVersion)) ||
+      (c.failedSampleId !== undefined && (c.result !== 'fail' || !c.specId || !techKey(c.failedSampleId))) ||
       !text(c.date, 10) ||
       !/^\d{4}-\d\d-\d\d$/.test(c.date) ||
       !Number.isFinite(Date.parse(c.date)) ||
@@ -409,33 +413,56 @@ function techSampleMatches(t, c) {
     s.spec.items[c.index].method === c.method
   )
 }
-function techCurrent(t, c, a) {
-  return (
-    c.revision === a.revision &&
-    c.routeId === a.id &&
-    c.specId === (t.spec?.id || '') &&
-    techSampleMatches(t, c)
-  )
+// Historical records can be entered later. For the same day, retain the
+// order of real retests, but replaying a proof cannot overturn a failure.
+function techEvidence(t, a, checks = t.technology.checks) {
+  const device = t.spec?.deviceVersion && (latestSample(t) || t.spec)
+  let latest
+  // A shared principle and the tested combination can fail independently.
+  // Each needs a passing retest in its own scope.
+  const byScope = new Map()
+  const proofs = new Set()
+  const samples = new Set()
+  for (const c of checks) {
+    if (c.routeId !== a.id || c.revision !== a.revision || c.specId !== (t.spec?.id || '')) continue
+    const proof = c.proof.normalize('NFKC').replace(/\s/g, '').toLowerCase()
+    const reused = (c.sampleId && samples.has(c.sampleId)) || (device && proofs.has(proof))
+    if (c.sampleId) samples.add(c.sampleId)
+    proofs.add(proof)
+    if (device && !c.general && (!sameDeviceVersion(c.deviceVersion, device.deviceVersion) || c.phoneOS !== device.phoneOS)) continue
+    const scope = !!c.general
+    const prior = byScope.get(scope)
+    if (prior && c.date < prior.date) continue
+    if (prior?.result === 'fail' && c.result === 'pass' &&
+        (reused || (c.sampleId && c.sampleId === prior.failedSampleId))) continue
+    byScope.set(scope, c)
+    if (!latest || (c.date || '') >= (latest.date || '')) latest = c
+  }
+  const current = [...byScope.values()].find(c => c.result === 'fail') || latest
+  return { current, byScope }
 }
 function techRouteState(t, a) {
-  const c = t.technology.checks.findLast((x) => x.routeId === a.id)
+  const { current: c } = techEvidence(t, a)
   const base = { done: false, blocked: false }
-  if (!c)
+  if (!c && !t.technology.checks.some(x => x.routeId === a.id))
     return {
       ...base,
       label: '待验证',
       detail: a.name + ' · ' + (a.target ? '请按对照方法记录实测结果。' : '先补充可检验的达标条件。'),
     }
-  if (!techCurrent(t, c, a))
+  if (!c || !techSampleMatches(t, c))
     return {
       ...base,
       label: '需复测',
       stale: true,
-      detail: '技术路线、规格或引用样品已变化，旧结果只作参照。',
+      detail: t.spec?.deviceVersion
+        ? '技术路线、规格、实测组合或手机系统范围已变化，请按当前组合重新验证。'
+        : '技术路线、规格或引用样品已变化，旧结果只作参照。',
     }
   const briefText = (s) => (s.length > 100 ? s.slice(0, 99) + '…' : s)
   const detail =
-    a.name + ' · ' + briefText(c.metric) + '　' + briefText(c.actual) + '（' + briefText(c.proof) + '）'
+    a.name + ' · ' + briefText(c.metric) + '　' + briefText(c.actual) + '（' + briefText(c.proof) + '）' +
+    (c.deviceVersion ? ' · ' + deviceScopeText(c) : c.general ? ' · 通用依据　' + c.general : '')
   if (c.result === 'fail') return { ...base, label: '验证未通过', detail, blocked: true }
   return {
     label: t.spec ? '技术验证通过' : '原理试验通过',
@@ -576,11 +603,12 @@ function techCompare(t) {
 }
 function techCheckLine(t, c) {
   const a = t.technology.routes.find((v) => v.id === c.routeId)
-  const active = t.technology.checks.findLast((v) => v.routeId === a.id) === c && techCurrent(t, c, a)
+  const active = techEvidence(t, a).current === c && techSampleMatches(t, c)
   return [
     c.date,
     c.name + ' V' + c.revision,
-    c.sampleId ? '样品 ' + c.sampleName : '独立试验',
+    (c.sampleId ? '样品 ' + c.sampleName : '独立试验') +
+      (c.deviceVersion ? ' · ' + deviceScopeText(c) : c.general ? ' · 通用依据　' + c.general : ''),
     c.result === 'pass' ? '通过' : '未通过',
     active ? '最近一次' : '历史参照',
     c.metric + ' · ' + c.actual,
@@ -787,6 +815,9 @@ function techReferences(t, a) {
 }
 function techVerification(t, a) {
   const sources = techReferences(t, a)
+  const device = t.spec?.deviceVersion && (latestSample(t) || t.spec)
+  const before = techEvidence(t, a)
+  const failed = before.current?.result === 'fail'
   const applicable = Object.fromEntries(
     sources.map((s, i) => [String(i), '引用样品「' + s.sampleName + '」第 ' + (s.index + 1) + ' 项']),
   )
@@ -795,6 +826,10 @@ function techVerification(t, a) {
     `<form id="techCheck" class="rdForm">
     <div><h4>${safe(a.name)} · V${a.revision}</h4><p>${safe(a.metric)}　${safe(a.target)}</p><p class="rdNote">${safe(a.method)}</p></div>
     ${techSelect('basis', '验证方式', { manual: '独立试验记录', ...applicable }, 'manual')}
+    ${device ? `<p class="rdNote">适用组合　${safe(deviceScopeText(device))}</p>
+    <label class="techConfirm"><input type="checkbox" name="universal"> 独立试验验证通用原理，可在同规格下跨组合沿用</label>
+    <label hidden>跨组合适用依据<input name="general" maxlength="240" disabled placeholder="说明为何不受固件、App 和手机系统变化影响"></label>` : ''}
+    ${failed ? '<p class="rdNote">上次验证未通过。请在同一范围重新测试，核实新凭据后再确认通过。旧凭据不能解除失败。</p>' : ''}
     <p class="rdNote">${t.spec ? '可引用当前规格最新样品中指标、条件、方法均一致的实测项。' : '当前仍在原理探索阶段。制定任务书后需要按规格复验。'} 本次技术判断不会替代整体验收。</p>
     <div class="fields"><label>试验日期<input type="date" name="date" max="${dayR()}" value="${dayR()}" required></label>
     ${techSelect('result', '判断', { '': '请选择', pass: '通过', fail: '未通过' }, '')}</div>
@@ -806,6 +841,14 @@ function techVerification(t, a) {
   const form = $('techCheck'),
     f = form.elements
   const reference = () => sources[f.basis.value]
+  function scopeChange() {
+    f.universal.disabled = !!reference()
+    if (f.universal.disabled) f.universal.checked = false
+    f.general.parentElement.hidden = f.general.disabled = !f.universal.checked
+    f.general.required = f.universal.checked
+    f.confirmed.checked = false
+  }
+  if (device) f.universal.onchange = scopeChange
   f.basis.onchange = () => {
     const ref = reference()
     f.result.disabled = !!ref
@@ -814,6 +857,7 @@ function techVerification(t, a) {
       f[key].readOnly = !!ref
       f[key].value = ref?.[key] || (key === 'date' ? dayR() : '')
     }
+    if (device) scopeChange()
     f.confirmed.checked = false
   }
   form.onsubmit = (e) => {
@@ -831,6 +875,9 @@ function techVerification(t, a) {
       metric: a.metric,
       target: a.target,
       method: a.method,
+      ...(device && (f.universal.checked
+        ? { general: f.general.value.trim() }
+        : { deviceVersion: device.deviceVersion, phoneOS: device.phoneOS })),
       ...(ref || {
         sampleId: '',
         actual: f.actual.value.trim(),
@@ -839,7 +886,18 @@ function techVerification(t, a) {
         result: f.result.value,
       }),
     }
-    saveTechnology({ ...t.technology, checks: [...t.technology.checks, record] }, '技术验证已保存')
+    if (record.general === '') return (form.querySelector('.rdError').textContent = '请说明通用依据。')
+    // An uncited sample already on file at the time of failure is not a same-day retest.
+    if (device && device !== t.spec && record.result === 'fail') record.failedSampleId = device.id
+    const checks = [...t.technology.checks, record]
+    const { current, byScope } = techEvidence(t, a, checks)
+    const scope = !!record.general
+    if (record.result === 'pass' && current?.result === 'fail' &&
+        (before.byScope.get(scope)?.result !== 'fail' || byScope.get(scope) !== record))
+      return (form.querySelector('.rdError').textContent = '当前技术验证仍未通过。请核对适用范围，录入失败后的新测试与凭据。')
+    const status = current === record ? '技术验证已保存' : byScope.get(scope) === record && current?.result === 'fail'
+      ? '已保存，另一个验证范围仍未通过' : '已保存为历史参照，当前验证结论不变'
+    saveTechnology({ ...t.technology, checks }, status)
   }
 }
 function techFilter(e) {

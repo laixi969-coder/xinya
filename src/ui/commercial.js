@@ -16,8 +16,10 @@ function validCommercial(t, main) {
       !Array.isArray(c.routes) || c.routes.length !== 3 || !t.alternative) return false
   const fields = [...Object.keys(routeFields), 'unit']
   const platform = c.routes.some(r => r?.billing !== undefined)
+  const device = c.routes.some(r => r?.deviceMode !== undefined)
+  if (device && (platform || c.routes.map(r => r?.deviceMode).join() !== 'hardware,hardware,bundle')) return false
   if (![...c.routes].every(r =>
-      teamKeys(r, [...fields,'steps','row', ...(platform ? ['billing'] : [])]) &&
+      teamKeys(r, [...fields,'steps','row', ...(platform ? ['billing'] : []), ...(device ? ['deviceMode'] : [])]) &&
       (!platform || ['commission', 'subscription', 'ads'].includes(r.billing)) && fields.every(k => text(r[k], k === 'unit' ? 8 : 160)) &&
       validEconomics(r.row) && validRouteSteps(r.steps,main))) return false
   if ((platform && new Set(c.routes.map(r => r.billing)).size !== 3) ||
@@ -190,11 +192,12 @@ function businessPanel(check) {
   const c = businessDraft(check)
   const unit = c.routes[0].unit
   const own = linkName(temp)
-  const limits = [own?.payer && '付款方 ' + own.payer, own?.budget && '预算 ' + own.budget, own?.price && '报价 ' + own.price].filter(Boolean)
+  const limits = [own?.device?.membership && '会员 ' + own.device.membership, own?.payer && '付款方 ' + own.payer, own?.budget && '预算 ' + own.budget, own?.price && '报价 ' + own.price].filter(Boolean)
   const heading = c.routes.map((r,i) => `<b>${routeNames[i].split(' · ')[0]}　${safe(r.title)}</b>`).join('')
   return `<section class="business" aria-label="商业方案推演">
     <div class="bizHead"><h3>商业方案推演</h3><span>${safe(c.context.scene)} · ${safe(c.goal)}</span><b>模拟假设 · 未验证</b></div>
     ${limits.length ? '<small>验证条件　' + safe(limits.join(' · ')) + '。请核对周期和单位后调整下方假设。</small>' : ''}
+    ${c.routes[0].deviceMode ? '<small>按台比较硬件。将基础同步和售后支持计入硬件成本，另列会员收支和退款，汇总时不重复分摊。</small>' : ''}
     <div id="marketStrip">${marketStrip(temp,own,c)}</div>
     <div class="rdActions">${rbutton('basis','需求金字塔','linkbtn','relations')}${rdButton('landscape','核对市场报价')}${rdButton('sales','导入试销与自动复核')}</div>
     <div class="bizCards">${c.routes.map((r,i) => `<article data-business-route="${i}">
@@ -256,7 +259,7 @@ function refreshBusiness(c, check) {
   const caution = lossWarning(current) || revision.hold || subscriptionRisk(current) || (current?.cohorts && cohortsRisk(current,temp)) ||
     limit?.title || (check.stage === 'cost' || check.stage === 'repair' ? check.label : '')
   const verdict = revision.calc ? revision.text : line ? line.verdict : calc && routeVerdict(c,calc)
-  scope.textContent = calc ? [...new Set([caution, c.period.trim() + ' · ' + verdict,line?.detail].filter(Boolean))].join('。')
+  scope.textContent = calc ? [...new Set([caution, c.period.trim() + ' · ' + verdict,line?.detail, current?.device && deviceRevenueSummary(current)].filter(Boolean))].join('。')
     : !lineOK ? '请补齐产品线基准与三条路径老款余单。跟进销量成对填写且不得超过产能，覆盖填 0–100。' :
       '请补齐周期和高亮输入。数量填非负整数，金额和费率最多两位小数，费率不超过 100%。'
   scope.classList.toggle('bizWarning', !calc || !!caution || !leaders.length)

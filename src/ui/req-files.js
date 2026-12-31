@@ -184,6 +184,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
       ' / ' +
       (r.date || dayR()),
     ...(r.kind === 'platform' ? ['平台交易　' + platformTerms(r)] : []),
+    ...(isDeviceStudy(r) ? ['设备与应用　' + deviceTerms(r)] : []),
     ...Object.keys(reqFields)
       .slice(2)
       .filter((k) => r[k])
@@ -519,6 +520,16 @@ function readStudy(raw) {
     // Preserve the receipts for review without inferring their revenue basis.
     r.kind = 'platform'
   }
+  if (raw.device !== undefined) {
+    if (!isDeviceStudy(r) || !['rare', 'goods', 'business'].includes(r.kind))
+      throw Error('设备收费规则与交付对象不符。')
+    r.device = readDeviceConfig(raw.device)
+  } else if (isDeviceStudy(r) && !['rare', 'business', 'goods'].includes(r.kind)) {
+    // Legacy subscription records did not distinguish purchases from renewals.
+    r.device = { mode: r.kind === 'subscription' ? 'bundle' : 'hardware', membership: '' }
+    r.kind = 'rare'
+    delete r.platform
+  }
   r.actual = raw.actual === true
   r.example = raw.example === true
   r.original = raw.original === true
@@ -528,6 +539,7 @@ function readStudy(raw) {
     if (n !== null) r.cost[k] = String(n)
   }
   if (r.kind === 'platform' && (!platformRule(r) || !raw.saleBinding)) r.actual = false
+  if (isDeviceStudy(r) && (!deviceRule(r) || !raw.saleBinding)) r.actual = false
   if (raw.saleBinding !== undefined) {
     if (typeof raw.saleBinding !== 'string') throw Error('试销核账依据无效。')
     if (salesGroups(r).some(g => saleBinding(g.rows) === raw.saleBinding)) r.saleBinding = raw.saleBinding

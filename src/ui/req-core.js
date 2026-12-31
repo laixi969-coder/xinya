@@ -31,6 +31,11 @@ const reqPurposes = {
   ],
   internal: ['个人或内部使用', '按个人目标或节省的工时、结果质量与长期维护判断，不要求对外收费。'],
 }
+function deviceTerms(r) {
+  if (!deviceRule(r)) return '请确认硬件付款方、价格和收费范围。包含会员时另填会员价格与周期。'
+  const service = r.device.mode === 'bundle' ? '会员订阅 · ' + r.device.membership : '基础应用免费'
+  return '硬件 · ' + r.payer + ' · ' + r.price + ' · ' + service
+}
 function platformTerms(r) {
   const rule = r.platform
   if (!rule || rule.model === 'undecided') return '请在验证条件确认平台收费方式与付款角色。'
@@ -161,7 +166,8 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
-    renewal = isSubscription(r) && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
+    device = isDeviceStudy(r),
+    renewal = (isSubscription(r) || r.device?.mode === 'bundle') && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
     cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
@@ -273,7 +279,14 @@ function judge(r) {
     scene = r.scene || '上次使用的现场',
     old = r.alt || '原来的处理方式',
     plan = r.title || r.q || '当前方案'
-  if (platform && !platformRule(r) && hasProblem && !stop.some(Boolean)) {
+  if (device && !deviceRule(r) && hasProblem && !stop.some(Boolean)) {
+    resource = '确认设备收费规则'
+    why = deviceTerms(r)
+    what = '在验证条件中分别填写购机与会员收费，核实谁付款和何时续费。'
+    measure = '签收、激活、首次配对、首次同步及会员到期续费。'
+    goOn = '按已确认条件登记设备和会员各自的交易。'
+    halt = '缺少适用本版的收费依据时暂缓扩大。'
+  } else if (platform && !platformRule(r) && hasProblem && !stop.some(Boolean)) {
     resource = '确认平台收费规则'
     why = '请在验证条件核实付款方、收费方式和交易范围，按约定记录平台实际收入。'
     what = '区分买卖双方和付款角色，确认服务费、佣金、会员订阅或广告收入。'
@@ -360,7 +373,11 @@ function judge(r) {
   } else if (strong && !sales.crossDay) {
     resource = '补充跨日交付记录'
     what = '在试销台账补录同版本、同渠道、同价的另一天交付，再按实际日期重新核账。'
-    if (platform) {
+    if (device) {
+      why = '目前只核实了一个首次同步日，发货和签收日期不能证明用户跨日完成首次同步。'
+      what = '在试销台账另核一批独立设备的激活、配对和首次同步日期。'
+      measure = '不同首次同步日、激活与首次同步覆盖率、售后和退款。'
+    } else if (platform) {
       why = '本次核账只覆盖一个实际交接日。不同日期收费不能证明分日履约。'
       measure = '同一收费规则下的实际交接日期、撮合、争议和平台净收入。'
       what = '按买卖双方的交接凭据补齐另一天的独立交接批次，再核实收费和退费。'
@@ -410,7 +427,9 @@ function judge(r) {
                   : needsKind
                     ? items[2].why
                     : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
-  const alt = platform
+  const alt = device
+    ? '签收不代表已成功配对和同步。另购设备不代表会员续费，需按同一权益核对到期人群。'
+    : platform
     ? r.platform?.model === 'ads'
       ? '免费用户的成交不能证明广告主愿意付费。分开核实投放交付、退款和买卖双方交接。'
       : isSubscription(r)
@@ -429,6 +448,13 @@ function judge(r) {
     support = rank.flatMap((k) => match(k))[0],
     against = neg.flat()[0]
   if (platform && !platformRule(r) && !stop[2]) items[2].why = '平台收费方式或实际付款方尚未核实。'
+  if (device && !deviceRule(r) && !stop[2]) items[2].why = deviceTerms(r)
+  if (device && sales.ledgerIssue?.target === 'sales' && !stop[0] && !stop[1]) {
+    resource = '先复核设备试销台账'
+    why = sales.risk
+    what = '按凭据核对签收、退货、激活、配对与首次同步。会员另按开通批次复核。'
+    measure = '设备激活与首次同步覆盖率、交付和退款。'
+  }
   if (platform && sales.ledgerIssue && !stop[0] && !stop[1]) {
     why = sales.risk
     if (sales.ledgerIssue.target === 'sales') {

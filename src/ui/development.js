@@ -31,10 +31,10 @@ function developmentState(t, m, stages) {
       blocked: need.tag === '有反证',
     },
     technology: technologyStatus(t, study),
-    spec: specStatus(t),
+    spec: specStatus(t, m.connected),
     sample: sampleStatus(t, m.delivery),
     supply: supplyStatus(t, study),
-    sales: salesStatus(r, j, m.delivery?.trading),
+    sales: salesStatus(r, j, m.delivery?.trading, m.connected),
     category: categoryStatus(t),
     gates: gatesStatus(t, study, stages),
     team: teamStatus(t, study),
@@ -46,6 +46,7 @@ function developmentState(t, m, stages) {
     const limit = investmentLimit(t, study, { includePending: sales.done })
     if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
+    if (spec.blocked) return ['spec', spec.label, spec.detail]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     const pilot = sample.done && m.delivery && pilotEvidence(latestSample(t), m.delivery)
     const needsVersion = r?.saleRestriction && (!r.batches.length || pilot?.missingStage)
@@ -58,7 +59,8 @@ function developmentState(t, m, stages) {
     // Switching versions archives current orders. Resolve actual ledger problems first.
     if (sales.blocked && (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证'))) return saleStep
     // A route that cites the old version can only be retested against the new one.
-    if (m.delivery && t.spec && !sample.done && t.samples?.length && checks.technology.stale)
+    if (t.spec && !sample.done && t.samples?.length &&
+        (t.spec.deviceVersion || (m.delivery && checks.technology.stale)))
       return acceptance
     if (sales.blocked) {
       if (!needsVersion && !r?.trialPeriods?.restriction) return saleStep
@@ -80,7 +82,7 @@ function developmentState(t, m, stages) {
       if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
       return [review.target, review.label, review.detail]
     }
-    if (r?.kind === 'platform' && !platformRule(r)) return saleStep
+    if ((r?.kind === 'platform' && !platformRule(r)) || (isDeviceStudy(r) && !deviceRule(r))) return saleStep
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -183,7 +185,8 @@ function renderDevelopment(m) {
   const parent = projects.find((z) => z.uid === temp.parentId)
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
-  const coverage = current?.kind === 'platform' && ['sales', 'review', 'gates'].includes(rdView) && platformCoverage(current.batches)
+  const coverage = ['sales', 'review', 'gates'].includes(rdView) &&
+    (current?.device ? deviceCoverage(current.batches) : current?.kind === 'platform' && platformCoverage(current.batches))
   const balance = current?.subject === 'venue' && ['sales', 'review', 'gates', 'supply'].includes(rdView) && venuePassNotice(current.batches)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
@@ -193,7 +196,7 @@ function renderDevelopment(m) {
     ${notice ? `<aside class="saleReminder">${safe(notice)}
       ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.kind === 'platform' ? '核对各渠道 →' : current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
     ${coverage ? `<aside class="saleReminder">${safe(coverage)}
-      ${rdView === 'sales' ? '' : rdButton('sales', '核对撮合 →')}</aside>` : ''}
+      ${rdView === 'sales' ? '' : rdButton('sales', current.device ? '核对激活与同步 →' : '核对撮合 →')}</aside>` : ''}
     ${balance ? `<aside class="saleReminder">${safe(balance)}
       ${rdView === 'sales' ? '' : rdButton('sales', '核对次卡 →')}</aside>` : ''}
     ${section[rdView]()}

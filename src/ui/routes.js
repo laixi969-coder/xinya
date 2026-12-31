@@ -27,6 +27,46 @@ function commercialCases(b, main) {
   const pilot = (price, cost, volume, capacity, fixed = 0, fee = 0, stock = 0) =>
     ({ price, cost, volume, capacity, fixed, fee, stock, available: true })
 
+  if (isConnectedDevice(b.q, b.t)) return {
+    unit: '台', customer: user,
+    paths: [
+      {
+        deviceMode: 'hardware', title: '购机含免费同步', offer: '一次购机，配套 App 免费绑定和同步',
+        channel: '运动体验店', delivery: '现场激活配对，核实回家后的首次同步',
+        resource: '试产设备与配对支持', risk: '签收后无法配对，引发退货和支持支出',
+        test: '按未退设备跟进激活和首次同步，核实退货、补发和支持成本。',
+        steps: [
+          ['06A 08A', '把配对指引和设备一起交给用户'],
+          ['15A 13A', '首次同步完成后再确认交付效果'],
+        ],
+        row: pilot(199, 108, 20, 40, 100),
+      },
+      {
+        deviceMode: 'hardware', title: '离线增强套装', offer: '一次购机含离线记录、断线恢复与升级支持',
+        channel: '品牌直营店', delivery: '按机型预检，离线使用后重连验证',
+        resource: '离线缓存与固件兼容测试', risk: '记录重复、升级失败和换机成本抵消溢价',
+        test: '断网记录后重连，对照原始记录查重，另算升级回退和换机支出。',
+        steps: [
+          ['05C 03A', '断开手机时设备继续保存带编号的记录'],
+          ['14E 10F', '重连后只补传缺失的记录并核对结果'],
+        ],
+        row: pilot(249, 138, 17, 40, 180),
+      },
+      {
+        deviceMode: 'bundle', title: '硬件＋会员订阅', offer: '购机含免费同步，进阶分析单独订阅，取消会员保留基础功能',
+        channel: '设备商城', delivery: '先激活同步，再按会员权益开通和续费',
+        resource: '设备支持与会员服务', risk: '购机加购掩盖会员流失，退货后仍扣费',
+        test: '按台比较硬件收支，另核对跨渠道会员到期、续费、支持成本和退款。两项收入分行记账。',
+        steps: [
+          ['06A 03C', '按设备记录激活和首次同步，基础同步免费'],
+          ['13E 02E', '首次同步后由用户选择是否另购分析会员'],
+          ['14B 16D', '按到期权益核对续费，退订时确认权益终止'],
+        ],
+        row: pilot(199, 108, 20, 40, 100),
+      },
+    ],
+  }
+
   // Curated variants have different operating constraints even if the matrix
   // happens to recommend the same method. Keep alternative scenarios separate.
   if (subject === '酸奶') return {
@@ -317,6 +357,35 @@ function commercialCases(b, main) {
   }
   if (b.t === 'app') {
     const transaction = appTask(b.q)
+    if (transaction === 'device') return {
+      unit: '户', customer,
+      paths: [
+        {
+          title: '厂商配套授权', customer: '采购配套应用的设备厂商', offer: '按激活账户授权，基础绑定和同步对用户免费',
+          channel: '设备激活页', delivery: '首次配对并同步后向厂商对账',
+          resource: '兼容机型与同步支持', risk: '设备重置后重复统计同一账户',
+          test: '对照激活凭据和首次同步，核实重复绑定、退货和支持费用。',
+          steps: [['05C 03A', '首屏展示配对码和设备确认'], ['14E 10F', '按授权账户去重，换机后重新同步']],
+          row: pilot(5, 1, 100, 200, 160),
+        },
+        {
+          title: '换机恢复服务', offer: '保留免费同步，按账户提供一次换机迁移支持',
+          channel: '换机恢复页', delivery: '重连后核对离线数据，迁移失败可退款',
+          resource: '迁移工具和人工支持', risk: '中断重试引发重复扣费',
+          test: '核实迁移前后记录、配对耗时、重复扣款与退款。',
+          steps: [['05F 02D', '从中断位置恢复迁移'], ['03D 10D', '确认同步完整且没有重复后结算']],
+          row: pilot(12, 4, 60, 100, 160),
+        },
+        {
+          title: '增值会员订阅', offer: '基础同步免费，可选按月订阅趋势分析',
+          channel: '配套 App 会员页', delivery: '按账户开通，续费与取消均保留基础同步',
+          resource: '分析服务和账户支持', risk: '换机后权益丢失或重复收费',
+          test: '核实实际到期会员的续费、退款和服务支出，硬件销量单列。',
+          steps: [['06A 03C', '分开免费记录与增值分析'], ['13E 02E', '首次同步后再提供订阅选项']],
+          row: pilot(19, 5, 32, 100, 180),
+        },
+      ],
+    }
     const outcome = transaction === 'booking' ? '预约确认' : transaction ? '订单确认' : '任务结果'
     return {
       unit: '次', customer: transaction ? '商户按有效交易付费' : customer,

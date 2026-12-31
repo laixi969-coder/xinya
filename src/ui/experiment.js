@@ -7,8 +7,9 @@ const expNames = [
   '每单变动成本（元）',
   '本次固定投入（元）',
 ]
-function experimentStats(v) {
+function experimentStats(v, countUnit) {
   if (!v || v.every((x) => x === '')) return { text: '', ok: true }
+  const device = countUnit === 'device'
   let [oldN, oldY, newN, newY, price, cost, fixed] = v.map(Number),
     error = (text) => ({ text, ok: false })
   if (
@@ -22,11 +23,12 @@ function experimentStats(v) {
           (i >= 4 && !/^\d+(?:\.\d{1,2})?$/.test(x))),
     )
   )
-    return error('人数请填非负整数，金额最多两位小数，每项不超过 999999999。')
+    return error('数量请填非负整数，金额最多两位小数，每项不超过 999999999。')
   let s = ''
   if (v.slice(0, 4).some((x) => x !== '')) {
     if (v.slice(0, 4).includes('') || !oldN || !newN || oldY > oldN || newY > newN)
-      return error('请填齐两组人数，参与人数要大于零，实际选择人数不能超过参与人数。')
+      return error(device ? '请填齐两组设备数，参与设备数要大于零，达标设备数不能超过参与设备数。' :
+        '请填齐两组人数，参与人数要大于零，实际选择人数不能超过参与人数。')
     let a = (oldY / oldN) * 100,
       b = (newY / newN) * 100,
       d = b - a,
@@ -37,7 +39,7 @@ function experimentStats(v) {
             ? '相差不足 0.01 个百分点'
             : (d > 0 ? '高出 ' : '低于 ') + Math.abs(d).toFixed(2) + ' 个百分点'
     s =
-      '旧版 ' +
+      (device ? '首次配对独立分组，按达标设备数 / 参与设备数统计。' : '') + '旧版 ' +
       oldY +
       '/' +
       oldN +
@@ -52,7 +54,8 @@ function experimentStats(v) {
       '%），新版与旧版相比' +
       delta +
       '。' +
-      (d > 0 ? '换一批目标用户再测，追踪下次主动选择。' : '先问未选择者为什么放弃，再决定改哪一步。') +
+      (device ? '复测请另用未配对设备和首次使用者。' :
+        d > 0 ? '换一批目标用户再测，追踪下次主动选择。' : '先问未选择者为什么放弃，再决定改哪一步。') +
       ' 仅描述本次样本，无法确认因果。'
   }
   if (v.slice(4).some((x) => x !== '')) {
@@ -76,21 +79,24 @@ function experimentStats(v) {
   }
   return { text: s, ok: true }
 }
-function expShow(v) {
-  let r = experimentStats(v)
+function expShow(v, unit) {
+  let r = experimentStats(v, unit)
   return r.text ? '<p class="edata">' + safe(r.text) + '</p>' : ''
 }
 function experimentForm() {
   const current = model(brief, choice, temp)
+  const device = temp.experiment?.slice(0, 4).some(x => x !== '') ? temp.experimentUnit === 'device' : current.firstPair
+  const names = device ? ['旧版参与设备数', '旧版达标设备数', '新版参与设备数', '新版达标设备数', ...expNames.slice(4)] : expNames
+  const guide = device ? firstPairProtocol + '按「' + safe(current.metric) + '」判断达标。' + safe(current.deviceTarget) :
+    (current.delivery?.trading
+      ? '按「' + safe(current.metric) + '」跟踪同一侧的选择，另查双方交接凭据。每单实收只填平台收入，代收货款不计入。'
+      : '先确定统计的是预约、付费还是再次选择。') +
+    (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。')
   modal(
     '小试数据 · ' + current.name,
-    '<p class="muted">同一时段、可比人群、同一选择标准。' +
-      (current.delivery?.trading
-        ? '按「' + safe(current.metric) + '」跟踪同一侧的选择，另查双方交接凭据。每单实收只填平台收入，代收货款不计入。'
-        : '先确定统计的是预约、付费还是再次选择。') +
-      (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。') +
-      '</p><div class="fields expinputs">' +
-      expNames
+    '<p class="muted">同一时段、可比人群、同一标准。' + guide +
+      '</p><div class="fields expinputs" data-unit="' + (device ? 'device' : '') + '">' +
+      names
         .map(
           (n, i) =>
             (i === 4
@@ -112,18 +118,19 @@ function experimentForm() {
   )
   const update = () => {
     const r = readExperiment()
-    $('numbers').textContent = r.text || '录入两组选择人数或单笔成本，结果会在这里显示。'
+    $('numbers').textContent = r.text || (device ? '录入两组设备数或单笔成本。' : '录入两组选择人数或单笔成本，结果会在这里显示。')
     document.querySelector('[data-lab=applydata]').disabled = !r.ok
   }
   document.querySelector('.expinputs').oninput = update
   update()
 }
 function readExperiment() {
+  const unit = document.querySelector('.expinputs').dataset.unit
   let fields = Array.from(document.querySelectorAll('.expinputs input')),
     v = fields.map((x) => x.value)
   return fields.some((x) => !x.validity.valid)
-    ? { ok: false, text: '请检查输入，金额精确到分，人数为非负整数。' }
-    : { ...experimentStats(v), v }
+    ? { ok: false, text: '请检查输入，金额精确到分，数量为非负整数。' }
+    : { ...experimentStats(v, unit), v, unit }
 }
 async function applyExperiment() {
   const r = readExperiment()
@@ -132,7 +139,7 @@ async function applyExperiment() {
   let next
   if (review) {
     // Never replace accounting data or a user-classified observation with sample economics.
-    const prev = experimentStats(temp.experiment).text
+    const prev = experimentStats(temp.experiment, temp.experimentUnit).text
     const note = review.ev.find((e) => e.kind === 'note' && e.via === '方案 · 小试记录' && e.text === prev)
     const changes = evidenceDraft(review)
     if (note && r.text) changes.ev[changes.ev.indexOf(note)] = { ...note, text: r.text }
@@ -156,6 +163,8 @@ async function applyExperiment() {
     if (!next) return ($('numbers').textContent = studyWarning)
   }
   const draft = { ...temp, experiment: r.v }
+  if (r.unit && r.v[0]) draft.experimentUnit = r.unit
+  else delete draft.experimentUnit
   if (r.text && r.v[0] && (!draft.verdict || draft.verdict === '尚未实测')) draft.verdict = '正在验证'
   if (!(await savePlan({ research: next && withStudy(next), draft })))
     return ($('numbers').textContent = '小试未保存。' + studyWarning)

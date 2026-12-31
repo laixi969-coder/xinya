@@ -5,10 +5,10 @@ const vm = require('node:vm')
 const kit = require('../data/kit.json')
 const db = require('../data/cases.json')
 const full = db.items.slice(0, 96)
-const { identify, choose, design, opportunityRoutes, designObject, isRetailSpace, contentMedia } = vm.runInNewContext(
+const { identify, choose, design, opportunityRoutes, designObject, isRetailSpace, contentMedia, isConnectedDevice } = vm.runInNewContext(
   ['engine', 'notes', 'combine', 'opportunity']
     .map((f) => fs.readFileSync('src/ui/' + f + '.js', 'utf8'))
-    .join('\n;') + '\n;({identify,choose,design,opportunityRoutes,designObject,isRetailSpace,contentMedia})',
+    .join('\n;') + '\n;({identify,choose,design,opportunityRoutes,designObject,isRetailSpace,contentMedia,isConnectedDevice})',
   {
     kit,
     full,
@@ -56,6 +56,38 @@ test('所有品类档案、全部别名和带界面或版本说明的名称都�
       assert.equal(identify(q + tail).t, type, q + tail)
     }
   }
+})
+test('联网设备保留整机交付，单独的应用、会员、配件和明确的控时场景各自识别', () => {
+  for (const q of [
+    '智能手环', '运动手环', '智能手表＋配套 App', '智能手环 + 配套App', '智能手环（含配套 App）',
+    '智能手环与手机 App', '配套 App＋智能手环', '智能手环＋App 会员订阅', '智能手环·硬件买断',
+    '智能手环＋固件＋App', '智能手环硬件与固件', '智能手环固件', '手环固件升级', '智能手环 OTA 固件',
+    '硬件＋配套 App', '智能门锁＋控制 App', '智能门锁（含配套 App）', '智能音箱＋固件＋App',
+  ]) {
+    const b = identify(q)
+    assert.equal(b.t, 'device', q)
+    assert.equal(isConnectedDevice(q, b.t), true, q)
+    assert.match(b.vals.join(' '), /配对|重连/, q)
+    assert.doesNotMatch(b.vals.join(' '), /路演|讲台|演讲/, q)
+  }
+  const fw = identify('手环固件升级')
+  assert.match(design(fw, choose(fw).ids[0]).what, /升级.*回退.*重连/)
+  for (const q of [
+    '手环配套 App', '智能手环 App', '智能手环的配套 App', '手环 App 单独', '智能手环（单独 App）',
+    '智能手环绑定小程序', '手环固件升级 App', '手环 App 的配对界面', '智能门锁控制 App',
+  ]) {
+    assert.equal(identify(q).t, 'app', q)
+    assert.equal(isConnectedDevice(q), false, q)
+    assert.match(identify(q).vals.join(' '), /配对|重连/, q)
+  }
+  for (const q of ['智能手环的数据订阅服务', '智能手环会员订阅', '手环维修服务']) {
+    assert.equal(identify(q).t, 'service', q)
+    assert.equal(isConnectedDevice(q), false, q)
+  }
+  for (const q of ['智能手环表带', '智能手环充电器', '手工手环', '智能手环体验店', '智能手表上门维修'])
+    assert.equal(isConnectedDevice(q), false, q)
+  assert.match(identify('路演者的智能手表').vals.join(' '), /路演/)
+  assert.equal(isConnectedDevice('智能手环＋App', 'app'), false)
 })
 test('双边平台按主交付对象识别，角色和收费描述不改变撮合任务', () => {
   for (const name of [

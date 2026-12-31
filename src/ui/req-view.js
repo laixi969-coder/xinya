@@ -233,12 +233,17 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: isTradingPlatform(brief.q, brief.t) ? 'platform'
+      kind: isConnectedDevice(brief.q, brief.t) ? 'rare'
+        : isTradingPlatform(brief.q, brief.t) ? 'platform'
         : /订阅|包月|包年|按月付费|按年付费/.test(brief.q) ? 'subscription'
         : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t) ? 'goods' : 'undecided',
       trial: m.trial,
       original: true,
     }
+  if (isDeviceStudy(r)) {
+    const mode = selectedRoute(temp)?.deviceMode || (/会员|订阅|包月|包年/.test(brief.q) ? 'bundle' : 'hardware')
+    r.device = { mode, membership: '' }
+  }
   if (r.kind === 'platform') {
     const q = brief.q.normalize('NFKC')
     const percent = q.match(/(?:^|[^\d.])(\d+(?:\.\d{1,2})?)\s*%/)
@@ -262,7 +267,7 @@ function fromPlan(withExample = false) {
   const v = temp.experiment
   if (v?.some((n) => n !== '')) {
     entry(r, {
-      text: experimentStats(v).text,
+      text: experimentStats(v, temp.experimentUnit).text,
       via: '方案 · 小试记录',
       limit: '请确认选择标准、交付条件、样本来源与时间。',
     })
@@ -351,8 +356,10 @@ function revisedStudy(r, changes) {
   // All ledger writes, including imports, revoke only the confirmation. Keep
   // the user's cost inputs so the difference can be reviewed before replacing.
   if (next.kind !== 'platform') delete next.platform
-  const policyChanged = (r.kind === 'platform' || next.kind === 'platform') &&
-    (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared)
+  if (next.kind === 'internal') delete next.device
+  const policyChanged = deviceRule(r) !== deviceRule(next) ||
+    ((r.kind === 'platform' || next.kind === 'platform') &&
+      (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared))
   if (policyChanged || (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches))) {
     next.actual = false
     delete next.saleBinding
@@ -603,6 +610,8 @@ function rReport() {
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
     (r.kind === 'platform' ? section('平台交易', '<p>' + safe(platformTerms(r)) + '</p><p>' +
       safe(platformCoverage(scopedSales(r, temp).batches)) + '</p>' + rbutton('setup', '核对平台收费规则 →', 'linkbtn')) : '') +
+    (isDeviceStudy(r) ? section('设备与应用', '<p>' + safe(deviceTerms(r)) + '</p><p>' +
+      safe(deviceCoverage(scopedSales(r, temp).batches || [])) + '</p>' + rbutton('setup', '核对设备收费规则 →', 'linkbtn')) : '') +
     (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
       (demand.state ? '<p>' + safe(demand.state.method) + '</p>' : '') +
       (demand.old ? rCite([demand.old]) : demand.fromPrior ? rbutton('open', '查看前版依据 →', 'linkbtn', demand.source.uid) :

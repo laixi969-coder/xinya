@@ -53,6 +53,8 @@ function investmentLimit(t, r, { includePending = true } = {}) {
     const { decision } = gateSummary(t, r)
     if (gatePaused(decision)) return ['gates', decision, gatesStatus(t, r).detail]
   }
+  const upgrade = t.deviceUpdates?.length && deviceUpdateHold(t)
+  if (upgrade) return ['sample', upgrade.label, upgrade.detail]
   const technology = t.technology?.selected && technologyStatus(t, r)
   if (technology?.blocked || technology?.stale)
     return ['technology', technology.stale ? '先复测技术路线' : '先处理技术验证失败', technology.detail]
@@ -114,7 +116,7 @@ function projectJudgement(r, t) {
     what: {
       design: '回到方案推演，核对组合中的改动并复测。',
       gates: '先在阶段决策中复核项目状态。',
-      sample: '到样品验收登记当前规格的小批试产或量产确认结果。',
+      sample: (t.deviceUpdates?.length && deviceUpdateHold(t)?.detail) || '到样品验收登记当前规格的小批试产或量产确认结果。',
       technology: '回到技术与工艺，按当前规格复测所选路线。',
       team: '核对交付内容，处理团队待复核的关键任务。',
       supply: '回到资金试算，核对资源投入与付款条件。',
@@ -155,6 +157,7 @@ function gateChecks(t, m, study) {
   const sample = latestSample(t)
   const delivery = m.delivery || deliveryProfile({ t: m.t || study?.subject, q: m.q || study?.q || '' })
   const acceptance = sampleStatus(t, delivery)
+  const definition = specStatus(t, m.connected || study?.device)
   const supply = supplyStatus(t, study)
   const needsSupply = !j.noncommercial && (!delivery || !!t.supply)
   const row = (target, state) => ({ target, ...state })
@@ -171,14 +174,14 @@ function gateChecks(t, m, study) {
     proof && !landscape.done && !t.landscape?.idea && (!t.landscape || landState(t,study).current.length === t.landscape.rows.length)
       ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
       : row('landscape', landscape)
-  const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
+  const technical = !definition.blocked && acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
   const acceptanceDetail = acceptance.done && !technical
     ? '当前为' + sample.stage + '，请补充' + acceptance.nextStage + '验收。'
     : acceptance.detail
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const sales = salesStatus(r, j, delivery?.trading)
+  const sales = salesStatus(r, j, delivery?.trading, m.connected)
   // All delivery types require an accepted current version, even with just one trial stage.
-  const awaitingVersion = delivery && t.spec && t.samples?.length && !technical
+  const awaitingVersion = (delivery || t.spec?.deviceVersion) && t.spec && t.samples?.length && !technical
   if (
     !j.noncommercial &&
     !j.sales.ledgerIssue &&
@@ -200,6 +203,7 @@ function gateChecks(t, m, study) {
       ? ' 单，实际到访 ' + salesGroup.rows.reduce((n, b) => n + (b.passUses ? venuePassBalance(b).used : b.seats || 0), 0) + ' 人次'
       : r.subject === 'event'
       ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
+      : r.device ? ' 单硬件，合计 ' + salesGroup.rows.reduce((n, b) => n + deviceUnits(b), 0) + ' 台'
       : r.kind === 'platform' ? ' 单' : ' 人'
     business.detail =
       salesGroup.period +
@@ -249,13 +253,13 @@ function gateChecks(t, m, study) {
     : test(
         renewal.risk ? 'sales' : sales.target,
         sales.done && j.sales.crossDay && !renewal.risk,
-        isSubscription(r) ? '已记录到期续费' : '已有跨日交付',
+        isSubscription(r) || r?.device?.mode === 'bundle' ? '已记录到期续费' : r?.device ? '已有跨日首次同步' : '已有跨日交付',
         renewal.risk ? '待核实同客续费' : '待跨期验证',
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               salesGroup.deliveryDays +
-              (r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
-              '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
+              (r.device ? ' 个首次同步日' : r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              (r.device ? '。核对激活和同步覆盖率，硬件加购不计会员续费。' : '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。')
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),
       )
@@ -264,7 +268,7 @@ function gateChecks(t, m, study) {
   const rows = [
     opportunity,
     test('research', demand.tag === '有支持', demand.tag, demand.tag, demand.why + (linked.states.length || linked.warning || linked.old ? ' ' + demandReading(linked) : ''), demand.tag === '有反证'),
-    row('spec', specStatus(t)),
+    row('spec', definition),
     test(
       'sample',
       technical,
@@ -288,12 +292,17 @@ function gateChecks(t, m, study) {
     const tech = technologyStatus(t, study)
     const proof = rows[3]
     rows[3] = {
-      target: proof.blocked || tech.done || (awaitingVersion && tech.stale) ? 'sample' : 'technology',
+      target: proof.blocked || tech.done || (awaitingVersion && (tech.stale || t.spec?.deviceVersion)) ? 'sample' : 'technology',
       done: proof.done && tech.done,
       blocked: !!(proof.blocked || tech.blocked || tech.stale),
       label: proof.blocked || tech.done ? proof.label : tech.label,
       detail: proof.detail + ' ' + tech.detail,
     }
+  }
+  if (definition.blocked) rows[3] = row('spec', definition)
+  const upgrade = t.deviceUpdates?.length && deviceUpdateHold(t)
+  if (upgrade) {
+    for (const i of [3, 6]) if (rows[i].done) rows[i] = row('sample', upgrade)
   }
   const critical = t.team ? teamOpenTasks(t).filter((x) => x.critical) : []
   function checkTasks(stage) {

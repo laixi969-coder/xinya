@@ -357,12 +357,13 @@ function contributionPanel(t, canPlan = true) {
   const p = t.comparison.pair
   if (p?.onlyB != null) bars.push(['只加 ' + t.layers[0], p.onlyB])
   if (p?.neither != null) bars.push(['撤去 A、B', p.neither])
+  const device = t.comparison.unit === 'device'
   return `<div class="mixContribution">
     <b>组合贡献验证</b>
     <p>${safe(result.rows[0])}</p>
     <div class="mixBars">${bars.map(([name, value]) =>
-      `<div><span>${name}</span><progress aria-label="${name}达标人数" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
-        <strong>${value == null ? '未测' : value + ' 人'}</strong></div>`).join('')}</div>
+      `<div><span>${name}</span><progress aria-label="${name}达标${device ? '设备数' : '人数'}" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
+        <strong>${value == null ? '未测' : value + (device ? ' 台' : ' 人')}</strong></div>`).join('')}</div>
     ${result.rows.slice(1).map(text => `<p>${safe(text)}</p>`).join('')}
     ${feedback ? `<p><b>回看关系假设</b>　${safe(feedback)}</p>` : ''}
     ${result.title ? `<b class="risk">${result.title}</b>` : ''}
@@ -370,7 +371,7 @@ function contributionPanel(t, canPlan = true) {
       `<div class="rdActions">${gateButton('contribution', '按本次对照制定复测', 'linkbtn')}</div>` : ''}
   </div>`
 }
-function contributionFields(prev, t, linked) {
+function contributionFields(prev, t, linked, countLabel) {
   const { layers, alternative } = t
   const pair = prev?.pair
   const selected = pair ? [pair.a, pair.b] : linked || [0,1]
@@ -382,10 +383,10 @@ function contributionFields(prev, t, linked) {
   return `<details class="mixMore" ${pair || prev?.finance || prev?.secondary ? 'open' : ''}>
     <summary>四组比较、其他指标与新增成本 · 选填</summary>
     <p>${one ? '仅当单一版相对旧做法只改了 A，且新增项 B 能独立实现时，补测只加 B 的版本。' :
-      measureBoth ? '选择两项，填齐它们各自撤去的人数。其他设计不变，再测一次同时撤去这两项。无法独立撤去时，跳过四组比较。' :
+      measureBoth ? '选择两项，填齐它们各自撤去的' + countLabel + '。其他设计不变，再测一次同时撤去这两项。无法独立撤去时，跳过四组比较。' :
       '单一版作为基线。逐项撤去的两格填齐后，无需额外测试。撤去 A 得到只加 B 的结果。'}</p>
     <div class="fields">${measureBoth ? choose('pairA','改动 A',selected[0]) + choose('pairB','改动 B',selected[1]) : ''}
-    ${one || measureBoth ? `<label>${one ? '旧做法只加 ' + layers[0] : '同时撤去 A、B'} 后达标人数
+    ${one || measureBoth ? `<label>${one ? '旧做法只加 ' + layers[0] : '同时撤去 A、B'} 后达标${countLabel}
       <input name="extraCount" type="number" min="0" step="1" value="${pair?.onlyB ?? pair?.neither ?? ''}"></label>` : ''}</div>
     <label><input type="checkbox" name="confirmed" ${pair ? 'checked' : ''}> 两项能独立调整，四组按同一标准和观察窗比较，客群、价格和其他条件可比。计算交互差</label>
     <label>其他指标、结果与局限<input name="secondary" maxlength="300" placeholder="如洒漏次数、脆感盲评，哪些条件没能固定" value="${safe(prev?.secondary)}"></label>
@@ -398,15 +399,16 @@ function contributionFields(prev, t, linked) {
 function layerLines(t, b = brief) {
   if (!t.comparison) return []
   const { stage } = needCheck(scopedSales(linkName(t), t), t.comparison)
+  const unit = t.comparison.unit === 'device' ? ' 台' : ' 人'
   return layerReview(t.layers, t.comparison, stage).map(
     ({ id, without, label }) =>
       id +
       ' ' +
       (t.alternative ? t.moves[id] : methodTag(b, byid.get(id))) +
       ' · ' +
-      (without == null ? '' : '撤去后 ' + without + ' 人达标 · ') +
+      (without == null ? '' : '撤去后 ' + without + unit + '达标 · ') +
       label + (without == null ? '' : ' · 加回后' + (without === t.comparison.counts[3] ? '持平，先复测' :
-        (without < t.comparison.counts[3] ? '多 ' : '少 ') + Math.abs(t.comparison.counts[3] - without) + ' 人达标')),
+        (without < t.comparison.counts[3] ? '多 ' : '少 ') + Math.abs(t.comparison.counts[3] - without) + unit + '达标')),
   )
 }
 function reviewLines(t, b = brief) {
@@ -443,14 +445,17 @@ function compareForm() {
   if (!temp.layers || draftChanged()) return
   const prev = temp.comparison
   const demand = autoDemand(temp, linkName(temp))
-  const plan = nextExperiment(temp, model(brief, choice, temp), demand)
-  // Older records always used one cohort. Never reinterpret their counts.
-  const independent = prev ? !!prev.independent : temp.alternative || !!experienceTrack(brief)?.group
+  const current = model(brief, choice, temp)
+  const plan = nextExperiment(temp, current, demand)
+  // Keep the unit and protocol of a saved observation when editing it.
+  const device = prev ? prev.unit === 'device' : current.firstPair
+  const countLabel = device ? '设备数' : '人数'
+  const independent = prev ? !!prev.independent : device || temp.alternative || !!experienceTrack(brief)?.group
   const extra =
     temp.layers.length < 2
       ? ''
-      : `<p>逐项撤去后达标人数 · 选填</p>
-    <small>每次只撤去一项，其余不变。${independent ? '每次另用人数相同的独立组。' : ''}未测试请留空。</small>
+      : `<p>逐项撤去后达标${countLabel} · 选填</p>
+    <small>每次只撤去一项，其余不变。${independent ? '每次另用' + countLabel + '相同的独立组。' : ''}未测试请留空。</small>
     <div class="fields">${temp.layers
       .map(
         (id, i) =>
@@ -460,18 +465,20 @@ function compareForm() {
       .join('')}</div>`
   modal(
     '再次验证需求',
-    `<form id="mixForm" class="editor"><p>${independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标人数。</p>
+    `<form id="mixForm" class="editor"><p>${device ? firstPairProtocol + '三组设备数量相同，分别测试旧做法、单一版和组合版。' : independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标${countLabel}。</p>
+    ${current.device && current.metric !== temp.base.metric ? `<p>本版指标　${safe(current.metric)}</p>` : ''}
+    ${current.deviceTarget ? `<p>验收目标　${safe(current.deviceTarget)}</p>` : ''}
     ${temp.alternative ? '<p>单一版是独立对照。整套比较无法拆出价格、渠道或产品各自的贡献。单测时请固定其余条件，同时撤去两项的结果需要单独测量。</p>' : ''}
     <div class="relationGuide"><b>本次自动关联</b>
-      ${demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
+      ${device ? `<p>${safe(plan.hypothesis)}</p>` : demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
       ${demand.state ? `<p>${safe(demand.scope + '。' + demand.state.method + ' 改判条件　' + demand.state.x.test)}</p>` : ''}
       ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
       ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}
       ${prev ? `<p>${safe(plan.method)}</p>` : ''}</div>
-    <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(temp.base.metric || model(brief, choice, temp).metric)}。若只测到中间行为，请另记最终结果。</p>
+    <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(temp.base.metric || current.metric)}。若只测到中间行为，请另记最终结果。</p>
     <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
     <div class="fields">${[
-      independent ? '每组参与人数' : '参与人数',
+      independent ? '每组参与' + countLabel : '参与人数',
       '旧做法达标',
       '单一版达标',
       '组合版达标',
@@ -482,7 +489,7 @@ function compareForm() {
       )
       .join('')}</div>
     <label>达标标准与记录来源<textarea name="source" required maxlength="200">${safe(prev?.source)}</textarea></label>${extra}
-    ${contributionFields(prev, temp, demand.pair)}
+    ${contributionFields(prev, temp, demand.pair, countLabel)}
     <small role="alert" id="mixError"></small><button class="primary">保存对照</button></form>`,
   )
   const editor = temp
@@ -517,21 +524,22 @@ function compareForm() {
     const data = { counts: form.getAll('count').map(Number), source: form.get('source').trim() }
     const without = form.getAll('without').map((v) => (v === '' ? null : Number(v)))
     if (independent) data.independent = true
+    if (device) data.unit = 'device'
     if (without.length) data.without = without
     const count = temp.layers.length
     const extra = fields.extraCount?.value
     if (!compareResult(data, count))
-      return (error.textContent = '请核对记录来源和人数，达标人数不能超过参与人数。')
+      return (error.textContent = `请核对记录来源和${countLabel}，达标${countLabel}不能超过参与${countLabel}。`)
     if (extra && !fields.confirmed.checked)
-      return (error.textContent = '请先确认四组条件可比，或清空补测人数。')
+      return (error.textContent = `请先确认四组条件可比，或清空补测${countLabel}。`)
     if (fields.confirmed.checked) {
-      if (extra === '') return (error.textContent = '请填写补测达标人数。未测时请取消四组比较。')
+      if (extra === '') return (error.textContent = `请填写补测达标${countLabel}。未测时请取消四组比较。`)
       const fallback = prev?.pair ? [prev.pair.a, prev.pair.b] : demand.pair || [0,1]
       const a = Number(fields.pairA?.value ?? fallback[0]), b = Number(fields.pairB?.value ?? fallback[1])
       data.pair = count === 1 ? { confirmed: true, onlyB: Number(extra) } :
         { confirmed: true, a, b, ...((temp.alternative || count > 2) && { neither: Number(extra) }) }
       if (!validContribution(data, count))
-        return (error.textContent = '请选不同的两项并填齐逐项撤去人数。补测人数不能超过参与人数。')
+        return (error.textContent = `请选不同的两项并填齐逐项撤去${countLabel}。补测${countLabel}不能超过参与${countLabel}。`)
     }
     if (fields.secondary.value.trim()) data.secondary = fields.secondary.value.trim()
     const amounts = [fields.unit.value.trim(), fields.extra.value.trim()]

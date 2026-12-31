@@ -5,7 +5,8 @@
 function cohortKey(x) {
   const rule = x.trade?.rule || x.rule
   const commission = rule && readPlatformRule(rule).model === 'commission'
-  return JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), commission ? null : x.price, rule])
+  return JSON.stringify([x.sampleId, x.sampleName, saleReferenceKey(x.channel), commission ? null : x.price, rule,
+    x.device?.rule, x.device?.kind])
 }
 const cohortGrowthFields = {
   pool: '剩余新客池（人）',
@@ -46,8 +47,13 @@ function readCohorts(raw) {
   )
   for (const plan of raw) {
     fields(plan, ['sampleId', 'sampleName', 'channel', 'price', 'days', 'source', 'growth', 'evolution', 'tasks',
-      ...(plan?.rule === undefined ? [] : ['rule'])])
+      ...(plan?.rule === undefined ? [] : ['rule']), ...(plan?.device === undefined ? [] : ['device'])])
     if (plan.rule !== undefined) readPlatformRule(plan.rule)
+    if (plan.device !== undefined) {
+      fields(plan.device, ['rule', 'kind'])
+      cohortCheck(plan.rule === undefined)
+      readDeviceIncome(plan.device)
+    }
     const { sampleId, sampleName, channel, price, days, source, growth, evolution, tasks } = plan
     cohortCheck(
       typeof sampleId === 'string' &&
@@ -343,11 +349,12 @@ function cohortCreation({ control, trial, periods, threshold, random }) {
 function cohortGroups(r) {
   const groups = new Map()
   const plans = new Map((r?.cohorts || []).map((x) => [cohortKey(x), x]))
-  for (const b of r?.batches || []) {
-    if (b.bias !== 'regular') continue
+  for (const b of scopeBilling(r, r?.batches || [])) {
+    if (b.bias !== 'regular' || (b.device && deliverySupplement(b))) continue
     const key = cohortKey(b)
     if (!groups.has(key))
-      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: isSubscription(r) })
+      groups.set(key, { batch: b, rows: [], plan: plans.get(key),
+        subscription: b.device ? b.device.kind === 'membership' : isSubscription(r) })
     groups.get(key).rows.push(b)
   }
   return [...groups.values()]
@@ -410,9 +417,44 @@ function renewalCoverage({ eligible, tracked, latest }) {
   )
 }
 
+// A bundle needs its own paying members. Evaluate each channel independently
+// so that hardware reorders or a healthier channel cannot mask zero renewal.
+function deviceRenewalReview(r) {
+  const result = { risk: '', pending: false, coverage: '' }
+  if (r?.device?.mode !== 'bundle' || !r.actual || r.saleRestriction) return result
+  const hardware = salesGroups(r).find(g => g.aligned)?.rows[0]
+  if (!hardware?.sampleId) return result
+  const groups = cohortGroups(r).filter(g => g.subscription && g.batch.sampleId === hardware.sampleId)
+  const today = cohortToday()
+  const coverage = []
+  let risk = '', pending = groups.length ? '' : '组合收费未核实会员开通和续费，请补充独立的正常价会员凭据。'
+  for (const { batch, rows, plan } of groups) {
+    const label = batch.channel + ' · 会员 ' + batch.price + ' 元组 · '
+    if (rows.some(b => !b.independent || pendingOrders(b)) || saleReferenceIssue(rows, r.proofCounts)) {
+      risk ||= label + '请核实会员首购客源、交付和凭据。'
+      continue
+    }
+    if (!plan) {
+      pending ||= label + '请补充会员续费观察期和来源。'
+      continue
+    }
+    const observation = cohortObservation(rows, plan, today)
+    const { latest, early } = observation
+    const tracked = renewalCoverage(observation)
+    if (tracked) coverage.push(label + tracked)
+    if (early) risk ||= label + '所填到期人数与会员观察期冲突，请核实开通日。'
+    else if (!latest) pending ||= label + '请等首批满 ' + plan.days + ' 天后核对会员续费。'
+    else if (latest.tracked && !latest.repeated)
+      risk ||= label + latest.label + '到期后尚无同客正常价续费，先复核留存。'
+    else if (latest.missing) pending ||= label + '请追踪最近到期批次的同客会员续费。'
+  }
+  return { risk: risk || pending, pending: !!pending && !risk, coverage: coverage.join(' ') }
+}
+
 // Keep distinct prices separate. An adverse outcome at another normal price
 // can block expansion, but its renewals cannot validate the audited group.
 function subscriptionReview(r) {
+  if (r?.device) return deviceRenewalReview(r)
   const result = { risk: '', pending: false, coverage: '' }
   if (!isSubscription(r) || !r.actual || !r.batches?.length || r.saleRestriction) return result
   const groups = salesGroups(r)
@@ -465,6 +507,7 @@ function subscriptionRisk(r) {
 }
 
 function cohortPrice(batch) {
+  if (batch.device) return deviceKinds[batch.device.kind] + ' · 每单 ' + batch.price + ' 元'
   return batch.trade?.model === 'commission' ? '净成交额佣金 ' + batch.trade.rate + '%' : '每单 ' + batch.price + ' 元'
 }
 function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
@@ -494,7 +537,7 @@ function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
     lines.push(
       repeat == null
         ? '复购待核，补充到期人数及其中同客正常价复购人数。'
-        : '到期复购 ' + repeated + ' / ' + tracked + ' 人（' + cohortNumber(repeat * 100) + '%）' +
+        : (batch.device?.kind === 'membership' ? '到期续费 ' : '到期复购 ') + repeated + ' / ' + tracked + ' 人（' + cohortNumber(repeat * 100) + '%）' +
             (subscription ? '。' : '，另有 ' + (retained - tracked) + ' 人未到期或未追踪。'),
     )
     if (subscription && retained > eligible) lines.push('另有 ' + (retained - eligible) + ' 人未到期。')
@@ -771,6 +814,7 @@ function cohortForm(group) {
         channel,
         price,
         ...(batch.trade && { rule: batch.trade.rule }),
+        ...(batch.device && { device: { rule: batch.device.rule, kind: batch.device.kind } }),
         days: number(get('days')),
         source: get('source'),
         growth: data.has('growth')

@@ -53,9 +53,13 @@ function sessionPeriod(subject, c) {
 // Occupancy is shared by every channel, including promotions and return
 // visits. Keep the original receipts separate for price and cost checks.
 function trialWindows(current, c) {
-  const { subject, batches = [] } = current
+  const { subject } = current
+  // Keep recurring service fees outside per-device price, volume and capacity.
+  const batches = current.device ? (current.batches || []).filter(b => b.device?.kind === 'hardware') : current.batches || []
   const venue = subject === 'venue'
   const route = c.routes[c.index]
+  if (route.deviceMode && batches.length && route.deviceMode !== current.device?.mode)
+    return { issue: '当前硬件与会员收费方式与商业路径不符，请按对应路径复核。' }
   if (route.billing && batches.length) {
     if (route.billing !== current.platform?.model)
       return { issue: '本版付款方式与原商业路径不符，请选用对应平台收费路径后复核。' }
@@ -488,6 +492,7 @@ function trialReviewLines(t, current) {
   return [
     review.text,
     review.breakdown,
+    current?.device && deviceRevenueSummary(current),
     review.line?.verdict,
     review.line?.detail,
     review.calc &&

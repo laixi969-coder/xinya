@@ -189,9 +189,17 @@ const familyWords = {
 }
 function brandNames(b, m, set = 0) {
   const mode = studioModes[b.t]
-  if (mode) {
-    let { names, ideas } = mode
-    if (isTradingPlatform(b.q, b.t)) {
+  const device = isConnectedDevice(b.q, b.t) || (b.t === 'app' && appTask(b.q) === 'device')
+  if (mode || device) {
+    let { names, ideas } = mode || {}
+    if (device) {
+      names = '同频 随行记 续连 相应 一路记 连起 双拍 轻记 接力'
+      ideas = [
+        '让设备与配套 App 确认彼此，强调配对的回应。',
+        '从「' + m.scene.slice(0, 48) + '」取意，突出离线时仍能记录。',
+        '从恢复连接后的同步取意，强调记录接得上。',
+      ]
+    } else if (isTradingPlatform(b.q, b.t)) {
       names = '相交集 双方见 约好交 易手集 两相合 有约集 合意集 交个好 对上了'
       ideas = [
         '让名字体现买卖双方在这里相遇。',
@@ -367,7 +375,7 @@ function defaultPack(b = brief, m = studioContext()) {
     names,
     label: (demoCoffee ? m.name : b.q).slice(0, 28),
     sub: demoCoffee ? '挂耳咖啡   /   DRIP COFFEE' : '',
-    series: isTradingPlatform(b.q, b.t) ? '发布 / 撮合 / 交接' : studioSeries[mode] || (demoCoffee ? 'S E R I E S   /   01' : ''),
+    series: appTask(b.q) === 'device' ? '配对 / 离线 / 同步' : isTradingPlatform(b.q, b.t) ? '发布 / 撮合 / 交接' : studioSeries[mode] || (demoCoffee ? 'S E R I E S   /   01' : ''),
     pref: '',
     ink: demoCoffee ? 0 : (palette[look] ?? 0),
     style: demoCoffee ? 'rings' : look === 'garden' ? 'petals' : 'slope',

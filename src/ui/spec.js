@@ -97,6 +97,54 @@ const sampleStages = [
     reference: '需求依据与反证',
   }
 
+const deviceLabels = { hardware: '硬件', firmware: '固件', app: '配套 App' }
+const deviceChecks = { integration: '联调验收', hardware: '硬件单机验收' }
+function validDeviceVersion(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v) &&
+    Object.keys(v).length === 3 && Object.keys(deviceLabels).every(k =>
+      typeof v[k] === 'string' && v[k].trim() === v[k] && v[k].length > 0 && v[k].length <= 80)
+}
+function sameDeviceVersion(a, b) {
+  return !!a && !!b && Object.keys(deviceLabels).every(k => a[k] === b[k])
+}
+function deviceVersionText(v) {
+  return Object.entries(deviceLabels).map(([k, label]) => label + ' ' + v[k]).join(' · ')
+}
+function validPhoneOS(value) {
+  return typeof value === 'string' && value.trim() === value && value.length > 0 && value.length <= 240
+}
+function deviceVersionInputs(record) {
+  return '<div class="fields">' + Object.entries(deviceLabels).map(([k, label]) =>
+    '<label>' + label + '版本<input name="' + k + '" maxlength="80" required value="' +
+      safe(record.deviceVersion?.[k]) + '"></label>',
+  ).join('') + '<label>手机机型与系统范围<input name="phoneOS" maxlength="240" required value="' +
+    safe(record.phoneOS) + '" placeholder="列出适用机型和系统版本"></label></div>'
+}
+function deviceVersionFrom(data) {
+  const deviceVersion = Object.fromEntries(Object.keys(deviceLabels).map(k => [k, data.get(k).trim()]))
+  return { deviceVersion, phoneOS: data.get('phoneOS').trim() }
+}
+function deviceScopeText(record) {
+  return deviceVersionText(record.deviceVersion) + ' · ' + record.phoneOS
+}
+function deviceCriteria(m, trial) {
+  return [
+    {
+      kind: 'integration',
+      promise: '设备与配套 App 能配对，断线恢复后记录完整且不重复',
+      metric: m.metric,
+      target: trial || '',
+      method: '记录硬件、固件、App 和手机系统组合。分别统计首次配对、离线重连、同步耗时、丢失和重复记录。',
+    },
+    {
+      kind: 'hardware',
+      promise: '设备脱离手机仍能独立记录与显示',
+      metric: '独立记录准确且能正常显示的设备数',
+      target: '',
+      method: '断开手机，逐台对照标准记录并核实设备显示。',
+    },
+  ]
+}
 function specDraft(m, r, t = {}) {
   const j = r && judge({ ...r, batches: [] })
   const d = autoDemand(t, r)
@@ -122,7 +170,7 @@ function specDraft(m, r, t = {}) {
       hypotheses.length && (d.fromPrior ? '前版参考 · 需重新验证' : '需求假设 · 保存时记录，验收前请复核'),
       ...hypotheses.map(s => [s.x.inferred && '从证据推测', s.title, s.status, s.refs, s.x.metric, s.x.guard].filter(Boolean).join(' · ')),
     ].filter(Boolean).join('\n').slice(0,4000),
-    items: [{
+    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : [{
       promise: r?.task || m.goal,
       metric: d.metric && !m.delivery?.trading ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
       target: '',
@@ -162,6 +210,10 @@ function validSpecData(t) {
       !s.items.length ||
       s.items.length > 40 ||
       !s.items.every((v) => v && ['promise', 'metric', 'target', 'method'].every((k) => field(v[k]))) ||
+      (s.deviceVersion !== undefined
+        ? !validDeviceVersion(s.deviceVersion) || !validPhoneOS(s.phoneOS) || s.items[0].kind !== 'integration' ||
+          s.items[1]?.kind !== 'hardware' || s.items.slice(2).some(v => v.kind !== undefined)
+        : s.phoneOS !== undefined || s.items.some(v => v.kind !== undefined)) ||
       !Array.isArray(s.bom) ||
       s.bom.length > 100 ||
       !s.bom.every(
@@ -202,6 +254,8 @@ function validSpecData(t) {
         new Date(s.date).toISOString().slice(0, 10) !== s.date ||
         s.date > new Date().toLocaleDateString('sv-SE') ||
         !validSheet(s.spec) ||
+        (s.spec.deviceVersion ? !validDeviceVersion(s.deviceVersion) || !validPhoneOS(s.phoneOS)
+          : s.deviceVersion !== undefined || s.phoneOS !== undefined) ||
         s.spec.revision > t.spec.revision ||
         (s.spec.revision === t.spec.revision && s.spec.id !== t.spec.id) ||
         !Array.isArray(s.checks) ||
@@ -225,14 +279,24 @@ function validSpecData(t) {
             !/^data:image\/jpeg;base64,[\w+/]+=*$/.test(s.photo)))
       )
         return false
+      if (s.rollback !== undefined) {
+        const prior = t.samples.find(x => x?.id === s.rollback?.sampleId)
+        if (!prior || !ids.has(prior.id) || prior.spec.id !== s.spec.id || prior.date > s.date ||
+            sampleVerdict(prior) !== 'pass' || !sameDeviceVersion(prior.deviceVersion, s.deviceVersion) ||
+            !field(s.rollback.reason) || !field(s.rollback.scope)) return false
+      }
       ids.add(s.id)
       names.add(s.name.trim())
       return true
     })
   )
 }
-function specStatus(t) {
+function specStatus(t, connected = false) {
   const s = t.spec
+  if (s && connected && !s.deviceVersion) return {
+    label: '待补联合验收', done: false, blocked: true,
+    detail: '旧任务书缺少版本组合与联调标准。请先修订任务书，再分别验收硬件单机与整机联调。',
+  }
   return s
     ? {
         label: '已定义',
@@ -243,7 +307,12 @@ function specStatus(t) {
     : { label: '待定义', detail: '把用户承诺写成可测量的目标和验收方法。', done: false, blocked: false }
 }
 function latestSample(t) {
-  return t?.samples?.findLast((x) => x.spec.id === t.spec?.id)
+  // Backfilling an earlier test must not roll the project back. Same-day
+  // iterations keep their registration order.
+  let latest
+  for (const sample of t?.samples || [])
+    if (sample.spec.id === t.spec?.id && (!latest || (sample.date || '') >= (latest.date || ''))) latest = sample
+  return latest
 }
 function sampleStatus(t, profile) {
   const s = latestSample(t)
@@ -265,10 +334,11 @@ function sampleStatus(t, profile) {
   const nextStage = profile?.pilot && (advance || s.stage === profile.pilot) ? profile.pilot : initial
   return {
     nextStage,
-    title: result === 'pending' && profile ? '补测' + s.stage + ' · ' + s.name : '',
+    title: result === 'pending' && (profile || s.deviceVersion) ? '补测' + s.stage + ' · ' + s.name : '',
     label: result === 'fail' ? '需整改' : sampleResults[result],
     detail:
       s.name +
+      (s.deviceVersion ? ' · ' + deviceScopeText(s) : '') +
       ' · ' +
       s.stage +
       ' · ' +
@@ -286,6 +356,7 @@ function sampleStatus(t, profile) {
 function specSheetLines(s, profile) {
   return [
     '### 研发任务书 · 规格 V' + s.revision,
+    ...(s.deviceVersion ? ['目标组合　' + deviceScopeText(s)] : []),
     ...Object.entries(specLabels).map(([k, label]) => label + '　' + (s[k] || '待补充')),
     '#### 验收标准',
     ...s.items.map(
@@ -293,7 +364,7 @@ function specSheetLines(s, profile) {
         i +
         1 +
         '. ' +
-        a.promise +
+        (a.kind ? deviceChecks[a.kind] + ' · ' : '') + a.promise +
         '\n   指标　' +
         a.metric +
         '\n   达标条件　' +
@@ -321,6 +392,7 @@ function specText(t, m) {
     ...specSheetLines(t.spec, m.delivery),
     m.delivery ? '### 试点版本与验收' : '### 样品版本与验收',
     sampleStatus(t, m.delivery).detail,
+    t.deviceUpdates?.length && deviceUpdateSummary(t),
     ...(t.samples || []).flatMap((s) => {
       const prior = !seen.has(s.spec.id)
       seen.add(s.spec.id)
@@ -336,6 +408,8 @@ function specText(t, m) {
           s.spec.revision +
           ' · ' +
           sampleResults[sampleVerdict(s)],
+        s.deviceVersion && '实测组合　' + deviceScopeText(s),
+        s.rollback && rollbackText(t, s.rollback),
         '本版变化　' + s.change,
         s.supplier && '供应方反馈　' + s.supplier,
         ...s.checks.map(
@@ -370,6 +444,7 @@ function specPanel(t, m, r) {
     ${t.spec ? specButton('export', '导出任务书与验收 ↓') : ''}</div></div>
     <div class="rdSection specRead"><b>设计范围</b><p>${safe(s.design)}</p>
     <b>交付物</b><p>${safe(s.delivery)}</p>
+    ${s.deviceVersion ? '<b>目标组合</b><p>' + safe(deviceScopeText(s)) + '</p>' : ''}
     ${s.constraints ? '<b>约束</b><p>' + safe(s.constraints) + '</p>' : ''}
     ${s.reference ? '<b>需求依据与反证</b><p>' + safe(s.reference) + '</p>' : ''}
     ${t.spec ? '<p>负责人　' + safe(s.owner || '待分配') + '　交付期限　' + safe(s.deadline || '待定') + '</p>' : ''}</div>
@@ -378,7 +453,7 @@ function specPanel(t, m, r) {
     <div class="rdSection"><b>验收标准</b>
     ${s.items
       .map(
-        (v, i) => `<div class="specCriterion"><b>${i + 1}. ${safe(v.promise)}</b>
+        (v, i) => `<div class="specCriterion"><b>${i + 1}. ${v.kind ? deviceChecks[v.kind] + ' · ' : ''}${safe(v.promise)}</b>
       <p>${safe(v.metric)}　·　${safe(v.target || '请补充达标条件')}</p><div class="rdNote">${safe(v.method)}</div></div>`,
       )
       .join('')}
@@ -391,22 +466,41 @@ function specPanel(t, m, r) {
         : ''
     }`
 }
+function rollbackText(t, rollback) {
+  return '回滚至「' + t.samples.find(x => x.id === rollback.sampleId).name +
+    '」组合 · 原因　' + rollback.reason + ' · 复核范围　' + rollback.scope
+}
+function sampleLock(t, r, s) {
+  if (r?.batches?.some(b => b.sampleId === s.id)) return '试销'
+  if (t.deviceUpdates?.some(x => x.sampleId === s.id)) return '存量升级'
+  if (t.samples?.some(x => x.rollback?.sampleId === s.id)) return '回滚记录'
+  return ''
+}
+function canRollback(s, latest) {
+  return s.deviceVersion && latest && s.spec.id === latest.spec.id &&
+    !sameDeviceVersion(s.deviceVersion, latest.deviceVersion) && sampleVerdict(s) === 'pass'
+}
 function samplePanel(t, m, r) {
   const title = m.delivery ? '试点版本与测试验收' : '样品版本与测试验收'
   if (!t.spec)
     return `<div class="rdHead"><div><h3>${title}</h3><p>先把「${safe(m.metric)}」写成可复测的验收标准，再登记测试版本。</p></div>
       <button type="button" class="primary" data-rd="spec">制定研发任务书</button></div>`
   const status = sampleStatus(t, m.delivery)
+  const latest = latestSample(t)
+  const missing = m.connected && !t.spec.deviceVersion
   return `<div class="rdHead"><div><h3>${title}</h3><p>${safe(status.detail)}</p></div>
-    <div class="rdActions">${specButton('addSample', m.delivery ? '登记试点版本' : '登记新样品', 'primary')}${specButton('export', '导出验收记录 ↓')}</div></div>
-    <p class="rdNote">按登记顺序，以当前规格的最新版本为准。验收由你根据实测结果判定，涉及安全与合规须另行核实。</p>
+    <div class="rdActions">${missing ? rdButton('spec', '补充版本组合与联合验收 →') : specButton('addSample', m.delivery ? '登记试点版本' : '登记新样品', 'primary')}${specButton('export', '导出验收记录 ↓')}</div></div>
+    <p class="rdNote">以当前规格登记日期最新的版本为准，同日按录入先后判断。补录早期样品只作历史参照。验收由你根据实测结果判定，涉及安全与合规须另行核实。</p>
+    ${t.spec.deviceVersion || t.deviceUpdates ? deviceUpdatePanel(t, r) : ''}
     ${[...(t.samples || [])]
       .reverse()
       .map((s) => {
         const current = s.spec.id === t.spec.id,
-          linked = r?.batches?.some((b) => b.sampleId === s.id)
+          linked = sampleLock(t, r, s)
         return `<div class="rdSection specRead"><div class="rdRow"><b>${safe(s.name)} · ${sampleResults[sampleVerdict(s)]}</b>
-        <div class="rdNote">${safe(s.stage)}　${s.date}　${current ? '' : '历史'}规格 V${s.spec.revision}</div></div>
+        <div class="rdNote">${safe(s.stage)}　${s.date}　${s === latest ? '当前版本' : '历史参照'} · ${current ? '' : '历史'}规格 V${s.spec.revision}</div></div>
+        ${s.deviceVersion ? '<p>' + safe(deviceScopeText(s)) + '</p>' : ''}
+        ${s.rollback ? '<p>' + safe(rollbackText(t, s.rollback)) + '</p>' : ''}
         <p>${safe(s.change)}</p>
         ${s.supplier ? '<p>供应方反馈　' + safe(s.supplier) + '</p>' : ''}
         ${s.photo ? `<img class="specPhoto" src="${safe(s.photo)}" alt="样品照片">` : ''}
@@ -416,10 +510,10 @@ function samplePanel(t, m, r) {
         <p>${safe(specSheetLines(s.spec, m.delivery).join('\n').replace(/^#+ /gm, ''))}</p></details>
         <div class="rdActions">${
           linked
-            ? '<span class="rdNote">试销已引用，样品记录已锁定。</span>'
+            ? '<span class="rdNote">' + linked + '已引用，样品记录已锁定。</span>'
             : (current ? specButton('editSample', '记录测试', 'outlined', s.id) : '') +
               specButton('removeSample', '移除', 'linkbtn', s.id)
-        }</div></div>`
+        }${canRollback(s, latest) ? specButton('rollback', '回滚到此组合并复验', 'outlined', s.id) : ''}</div></div>`
       })
       .join('')}`
 }
@@ -429,12 +523,12 @@ function specInput(name, label, value, hint = '', required = false, area = false
   return `<label>${label}${area ? `<textarea ${attrs} rows="2">${safe(value)}</textarea>` : `<input ${attrs} value="${safe(value)}">`}</label>`
 }
 function specItem(item = {}) {
-  return `<fieldset class="specItem"><legend>验收项</legend>
+  return `<fieldset class="specItem" data-kind="${safe(item.kind || '')}"><legend>${item.kind ? deviceChecks[item.kind] + ' · 必验' : '验收项'}</legend>
     <div class="fields">${specInput('promise', '用户承诺', item.promise, '要给用户什么结果', true)}
       ${specInput('metric', '技术或体验指标', item.metric, '如操作时间（秒）', true)}</div>
     ${specInput('target', '达标条件', item.target, '写清阈值、单位和测试条件，如每次操作不超过 30 秒', true)}
     ${specInput('method', '测试方法', item.method, '对照、次数和操作步骤', true, true)}
-    ${specButton('removeRow', '移除此项', 'linkbtn')}</fieldset>`
+    ${item.kind ? '' : specButton('removeRow', '移除此项', 'linkbtn')}</fieldset>`
 }
 function specMaterial(row = {}) {
   return `<div class="specMaterial">
@@ -465,19 +559,23 @@ function technicalSheet(s, route, saved) {
       .join('　'),
   )
   const item = {
-    promise: saved ? route.name : s.items[0].promise,
+    promise: saved || s.items[0].kind === 'integration' ? route.name : s.items[0].promise,
     metric: route.metric,
     target: route.target,
     method: route.method,
   }
   const same = s.items.some((x) => ['metric', 'target', 'method'].every((k) => x[k] === item[k]))
-  const items = saved ? (same ? s.items : [...s.items, item]) : [item]
+  const items = saved || s.items[0].kind === 'integration' ? (same ? s.items : [...s.items, item]) : [item]
   if (items.length > 40 || design.length > 4000 || constraints.length > 4000) return null
   return { ...s, design, constraints, items }
 }
 function editSpecForm(route) {
   const profile = deliveryProfile(brief)
-  const current = temp.spec || specDraft(model(brief, choice, temp), linkName(temp), temp)
+  const m = model(brief, choice, temp)
+  let current = temp.spec || specDraft(m, linkName(temp), temp)
+  if (temp.spec && m.connected && !temp.spec.deviceVersion)
+    current = { ...temp.spec, items: [...deviceCriteria(m, m.deviceTarget || temp.trial), ...temp.spec.items] }
+  const connected = m.connected || current.deviceVersion
   const s = route ? technicalSheet(current, route, !!temp.spec) : current
   if (!s) return toast('合并后会超出任务书容量。请先精简设计范围、约束或验收项。')
   modal(
@@ -491,6 +589,7 @@ function editSpecForm(route) {
     ${specInput('design', specLabels.design, s.design, '', true, true)}
     ${specInput('constraints', specLabels.constraints, s.constraints, profile ? '容量、人手、时间、预算或合规边界' : '材料、工艺、兼容性、预算或合规边界')}
     ${specInput('delivery', specLabels.delivery, s.delivery, '写明交付物及数量', true, true)}
+    ${connected ? '<p class="rdNote">登记目标版本组合。样品按实际组合分别验收硬件单机和联调。</p>' + deviceVersionInputs(s) : ''}
     <div class="fields">${specInput('owner', specLabels.owner, s.owner)}${specInput('deadline', specLabels.deadline, s.deadline)}</div>
     <div id="specItems">${s.items.map(specItem).join('')}</div>
     <div class="rdActions">${specButton('addItem', '＋ 添加验收项')}</div>
@@ -536,14 +635,16 @@ function editSpecForm(route) {
       id: temp.spec?.id || crypto.randomUUID(),
       revision: temp.spec?.revision || 1,
       ...Object.fromEntries(Object.keys(specLabels).map((k) => [k, data.get(k).trim()])),
-      items: Array.from(f.querySelectorAll('.specItem'), (row) =>
-        Object.fromEntries(
+      ...(connected && deviceVersionFrom(data)),
+      items: Array.from(f.querySelectorAll('.specItem'), (row) => ({
+        ...(row.dataset.kind && { kind: row.dataset.kind }),
+        ...Object.fromEntries(
           ['promise', 'metric', 'target', 'method'].map((k) => [
             k,
             row.querySelector('[name=' + k + ']').value.trim(),
           ]),
         ),
-      ),
+      })),
       bom: materials(),
     }
     if (temp.spec && JSON.stringify(next) !== JSON.stringify(temp.spec)) {
@@ -575,14 +676,16 @@ async function samplePhoto(file) {
   }
   throw Error()
 }
-function editSampleForm(prev) {
+function editSampleForm(prev, rollback) {
   const spec = temp.spec,
     samples = temp.samples || []
+  const latest = latestSample(temp)
+  const prior = rollback || (prev?.rollback && samples.find(s => s.id === prev.rollback.sampleId))
   let number = samples.length + 1
   const profile = deliveryProfile(brief)
   const prefix = (profile ? '试点版本' : '样品') + ' '
   while (samples.some((s) => s.name === prefix + number)) number++
-  const stage = prev?.stage || sampleStatus(temp, profile).nextStage
+  const stage = prev?.stage || prior?.stage || sampleStatus(temp, profile).nextStage
   const choices = [...new Set([...initialStages, ...acceptanceStages(profile), stage])]
   modal(
     (prev ? '记录测试' : profile ? '登记试点版本' : '登记新样品') + ' · 规格 V' + spec.revision,
@@ -594,6 +697,11 @@ function editSampleForm(prev) {
       )}</select></label>
       <label>登记日期<input type="date" required name="date" max="${dayR()}" value="${prev?.date || dayR()}"></label>
       ${specInput('source', '测试来源 / 报告编号', prev?.source, '登记结果时必填')}</div>
+    ${spec.deviceVersion ? '<p class="rdNote">核实本批实际测试的版本组合。变更版本请另登记新样品。</p>' +
+      deviceVersionInputs(prev || prior || latest || spec) : ''}
+    ${prior ? '<p class="rdNote">回滚至「' + safe(prior.name) + '」组合。按本次实测填写，不沿用原样品的验收结果和交易。</p>' +
+      specInput('rollbackReason', '回滚原因', prev?.rollback.reason, '', true) +
+      specInput('rollbackScope', '回滚复核范围', prev?.rollback.scope, '受影响的设备、系统和复测项目', true) : ''}
     ${specInput('change', '本版变化', prev?.change, '本次测试的内容及与前版的区别', true, true)}
     ${specInput('supplier', '供应方反馈 · 选填', prev?.supplier, '供应商、工艺限制、报价和交期')}
     ${profile?.pilot ? '<p class="rdNote">初步验收可用「' + profile.stage + '」。到实际交付阶段，请另登记「' + profile.pilot + '」及试行依据，用于 G5 评审。</p>' : ''}
@@ -603,7 +711,7 @@ function editSampleForm(prev) {
     <div class="rdNote">未测试的项目可以先留空。请按约定的达标条件逐项判定，新一轮复测请另登记版本。</div>
     ${spec.items
       .map(
-        (item, i) => `<fieldset class="specCheck"><legend>${i + 1}. ${safe(item.promise)}</legend>
+        (item, i) => `<fieldset class="specCheck"><legend>${i + 1}. ${item.kind ? deviceChecks[item.kind] + ' · ' : ''}${safe(item.promise)}</legend>
       <p>${safe(item.metric)} · ${safe(item.target)}</p><div class="rdNote">${safe(item.method)}</div>
       <div class="fields">
         ${specInput('actual', '实际结果', prev?.checks[i].actual, '记录实测值、单位与异常')}
@@ -616,6 +724,7 @@ function editSampleForm(prev) {
     ${specFooter(profile ? '保存版本与测试' : '保存样品与测试')}</form>`,
   )
   const f = $('sampleForm')
+  if (prior) for (const key of Object.keys(deviceLabels)) f.elements[key].readOnly = true
   f.onsubmit = async (e) => {
     e.preventDefault()
     const data = new FormData(f),
@@ -625,6 +734,8 @@ function editSampleForm(prev) {
     const sample = {
       id: prev?.id || crypto.randomUUID(),
       spec,
+      ...(spec.deviceVersion && deviceVersionFrom(data)),
+      ...(prior && { rollback: { sampleId: prior.id, reason: v('rollbackReason'), scope: v('rollbackScope') } }),
       name: v('name'),
       stage: v('stage'),
       date: v('date'),
@@ -635,6 +746,11 @@ function editSampleForm(prev) {
       reason: v('reason'),
       fix: v('fix'),
     }
+    if (prior && (!prev || prev === latest) && sample.date < latest.date)
+      return (error.textContent = '回滚复验日期不能早于当前样品。')
+    if (!prior && sample.deviceVersion && latest && sample.date >= latest.date &&
+        samples.some(x => canRollback(x, latest) && sameDeviceVersion(sample.deviceVersion, x.deviceVersion)))
+      return (error.textContent = '要重新启用旧组合，请在相应历史样品上选择「回滚到此组合并复验」。')
     if (samples.some((s) => s.id !== sample.id && s.name === sample.name))
       return (error.textContent = '该版本已存在，请换一个名称。')
     if (sample.checks.some((c) => c.result !== 'pending' && (!c.actual || !sample.source)))
@@ -671,7 +787,9 @@ document.addEventListener('click', (e) => {
     return downloadR(specText(temp, model(brief, choice, temp)), '研发任务书-V' + temp.spec.revision + '.md')
   if (op === 'addSample') return editSampleForm()
   const s = temp.samples?.find((v) => v.id === b.dataset.sid)
-  if (!s || linkName(temp)?.batches?.some((batch) => batch.sampleId === s.id)) return
+  if (!s) return
+  if (op === 'rollback' && canRollback(s, latestSample(temp))) return editSampleForm(null, s)
+  if (sampleLock(temp, linkName(temp), s)) return
   if (op === 'editSample' && s.spec.id === temp.spec.id) editSampleForm(s)
   if (op === 'removeSample') {
     modal(

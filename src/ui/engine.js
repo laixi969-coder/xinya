@@ -407,6 +407,62 @@ const tradingQualifier = /^(?:(?:买家|卖家|商家|广告主|供给方|需求
 function isTradingPlatform(q, subject) {
   return !!q && (!subject || subject === 'app') && tradingCarrier.test(digitalSubject(objectName(q)))
 }
+// A bundle owns the device even if the last component is its app or a
+// membership. A stand-alone app, plan, strap or repair has its own subject.
+const wearableName = /(?:手环|智能手表|运动手表|智能腕表)/
+const connectedHardware = /(?:智能硬件|智能设备|蓝牙耳机|智能门锁|智能音箱|智能体脂秤|运动相机|扫地机器人|智能插座|智能灯泡|智能水杯|智能戒指|传感器|硬件)/
+const devicePart = /^(?:硬件(?:买断)?|本体|套装|整机|设备|买断|软硬件?一体|(?:ota)?固件(?:更新)?|升级包)$/
+const deviceApp = /^(?:配套|控制|手机|移动端|伴侣)?(?:app|应用|小程序)(?:会员订阅|会员|订阅|免费|升级|套装)?$/
+function isConnectedDevice(q, subject) {
+  if (!q || (subject && subject !== 'device') || /路演|演讲|讲台/.test(q)) return false
+  const name = objectName(norm(q).replace(/\((?:含|带)?((?:配套|控制|手机)?(?:app|应用|小程序)|固件)\)$/, '+$1'))
+  const wearable = name.match(wearableName)
+  const match = wearable || name.match(connectedHardware)
+  if (!match || /(?:手工|编织|饰品|银饰|珠宝|非智能)手环/.test(name)) return false
+  const tail = name.slice(match.index + match[0].length)
+  if (!wearable && !/app|应用|固件|小程序|软硬/.test(name)) return false
+  const [direct, ...bundle] = tail.split(/[+、,和与及]|含有?|搭配|附带|带/)
+  // A direct suffix describes a separate app. Only a joined app is a component.
+  return (!direct || devicePart.test(direct)) &&
+    bundle.every(part => devicePart.test(part) || deviceApp.test(part) || /^(?:会员订阅|会员|订阅)$/.test(part))
+}
+const firstPairProtocol = '首次配对采用独立分组。将未配对设备与首次使用者一一对应后随机分组，每台设备和每人只体验一种方案，按设备计数。'
+function isFirstPair(b, metric, target, goal) {
+  if (!isConnectedDevice(b.q, b.t) && !(b.t === 'app' && appTask(b.q) === 'device')) return false
+  // A dedicated reconnect test may follow a first-pair study on the same project.
+  for (const text of [[metric, target].join(' '), b.signal, b.q, goal]) {
+    if (!text) continue
+    if (/(?:(?:首次|初次|第一次|新设备|新用户|首台|初始).{0,8}|秒内完成)(?:配对|绑定|连接|激活)/.test(text)) return true
+    if (/重连|重新(?:配对|绑定|连接)|换绑|升级/.test(text)) return false
+    if (/配对|绑定/.test(text)) return true
+  }
+  return false
+}
+const deviceUpgrade = /固件(?:升级|更新)?$|ota|升级/i
+function deviceBrief(q) {
+  const upgrade = deviceUpgrade.test(q)
+  if (!wearableName.test(q)) return [
+    '同时使用设备与配套 App 的用户',
+    '首次配对或设备断线恢复时',
+    '完成设备绑定，断线后恢复连接并同步状态',
+    '连接中断后无法核实设备是否收到指令，容易重复操作。',
+    '直接查看设备状态并手动重试',
+    '设备与 App 的配对确认', '离线状态记录', '配套 App 和固件', '设备试用与首次绑定现场',
+    '首次配对成功率、重连同步时间和重复执行次数',
+  ]
+  return [
+    '使用手环或手表记录运动的佩戴者',
+    upgrade ? '升级后重连设备并核对运动记录时' : '首次配对，或离线运动后重新连接手机时',
+    upgrade ? '升级后恢复连接，同步记录且不重复计步' : '完成设备配对，恢复连接后同步记录且不重复计步',
+    '配对失败后不清楚从哪一步重试，重连时运动记录可能缺失或重复。',
+    '重新连接设备，在手机里手动核对运动记录',
+    '设备与配套 App 的配对确认',
+    '离线记录与自动补传',
+    '配套 App 和固件',
+    upgrade ? '已配对设备的升级入口' : '设备试戴与首次绑定现场',
+    upgrade ? '升级后重连成功率、补传时间和重复记录数' : '首次配对成功率与耗时、离线恢复后首次同步耗时及重复记录数',
+  ]
+}
 function digitalSubject(s) {
   for (const m of s.matchAll(digitalCarrier)) {
     const end = m.index + m[0].length
@@ -438,6 +494,7 @@ function objectName(q) {
     .replace(/[！!？?。.，,、]+$/g, '')
     // Keep an explicit edition as part of the column, before stripping incidental notes.
     .replace(/专栏(?:\((图文|音频|视频)版?\)|(图文|音频|视频)版?)$/, '$1$2专栏')
+    .replace(/\((?:单独|仅|只做)(?:配套)?(app|小程序|应用|会员订阅)\)$/, '$1')
     .replace(/\((app|小程序|软件|网站|课程|活动|服务|空间)\)$/, '$1')
     .replace(/\([^()]*\)$/, '')
     .replace(/(?:改版|设计|优化|升级|开发需求|体验优化|界面设计|设计需求)$/, '')
@@ -474,6 +531,8 @@ function designObject(b) {
 // The delivery channel and the user's task are independent.
 function appTask(q) {
   if (isTradingPlatform(q)) return 'trading'
+  if (isConnectedDevice(q) || (q && (wearableName.test(q) || connectedHardware.test(q)) &&
+      /(?:配对|同步|绑定|固件|配套|控制|手环|手表|腕表)(?:升级)?(?:app|小程序|应用)/.test(objectName(q)))) return 'device'
   if (/进销存|库存管理|排班|考勤|会员管理|管理后台|商家端|财务管理/.test(q)) return ''
   if (/预约|预订|约课|挂号|订酒店|排期/.test(q)) return 'booking'
   if (/商城|购物|配送|外卖|点餐|点单|订餐|电商|买菜|网店|网购/.test(q)) return 'shopping'
@@ -491,6 +550,7 @@ function contentMedia(q) {
 }
 function experienceBrief(q, t) {
   const digital = t === 'app' && appTask(q)
+  if (digital === 'device') return deviceBrief(q)
   if (digital === 'trading')
     return [
       '发布供给的卖家和寻找合适交易的买家',
@@ -625,7 +685,8 @@ function experienceBrief(q, t) {
 }
 function identify(q, override = '') {
   const raw = objectName(q)
-  const s = caseBrands.has(raw) ? '' : digitalSubject(raw)
+  const s = caseBrands.has(raw) ? '' : digitalSubject(raw.replace(/(app)(?:单独|单独版|独立版)$/, '$1'))
+  const connected = isConnectedDevice(q, override)
   const suffix = alias.find(
     ([a]) => s.endsWith(a) && (s === a || (a.length > 1 && !/^[a-z0-9]{1,3}$/.test(a))),
   )
@@ -648,6 +709,7 @@ function identify(q, override = '') {
   const moreSpecific = rule && suffix && suffix[0].length > s.match(rule[1])[0].length
   const explicit =
     override ||
+    (connected && 'device') ||
     caseSubjects.get(norm(q)) ||
     caseSubjects.get(s) ||
     (moreSpecific ? profileType : ending) ||
@@ -674,7 +736,7 @@ function identify(q, override = '') {
       pet: '备好宠物下一次要用的物品',
       house: '方便取用并放回原处',
     }[t] || '独立完成第一次使用'
-  const vals = p
+  const vals = connected ? deviceBrief(q) : p
     ? p.slice(2, 12)
     : experienceBrief(q, t) || [
         '首次尝试' + q + '的人',
@@ -688,7 +750,7 @@ function identify(q, override = '') {
         where,
         '首次独立完成的比例',
       ]
-  return { q, i, t, label, vals, uncertain: !detected, match: p?.[0].split('|')[0], similar: types[t][14] }
+  return { q, i, t, label, vals, uncertain: !detected, match: connected ? '设备与配套 App' : p?.[0].split('|')[0], similar: types[t][14] }
 }
 const labels = [
   '目标用户',
@@ -724,12 +786,13 @@ function intent(x) {
     : needs.findIndex((n) => n.ids.includes(x.id))
 }
 function choose(b) {
-  let lead = profiles[b.i]?.[14],
+  const connected = isConnectedDevice(b.q, b.t)
+  let lead = connected ? (deviceUpgrade.test(b.q) ? '16F' : '09D') : profiles[b.i]?.[14],
     signal = b.signal || '',
     inferred = needs.findIndex((n) => n.re.test(signal)),
     focus = b.focus >= 0 ? b.focus : inferred,
     base = (isRetailSpace(b) ? '09D 06D 11E 10D 15A 02A' : routes[b.t]).split(' ')
-  const s = b.custom ? null : kit.second[b.i],
+  const s = b.custom || connected ? null : kit.second[b.i],
     lens = lenses[b.lens],
     other = s?.[0]
   const hints = [
@@ -758,11 +821,12 @@ function choose(b) {
   return { focus, inferred, ids: ids.slice(0, 6) }
 }
 function design(b, id, measure) {
+  const connected = isConnectedDevice(b.q, b.t)
   const a = byid.get(id),
-    p = profiles[b.i],
+    p = !connected && profiles[b.i],
     featured = p && p[14] === id && !b.custom,
     { focus } = choose(b)
-  const s = kit.second[b.i],
+  const s = !connected && kit.second[b.i],
     second = s && s[0] === id && !b.custom
   const k = second ? s[1] : focus >= 0 ? focus : intent(a),
     n = needs[k],

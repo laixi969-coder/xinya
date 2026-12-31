@@ -95,7 +95,7 @@ function pairComparison(data, layers, alternative = false) {
       ? '有 A 时 B 的增量较小。先排查达标率上限和重复满足，再查实际替代或冲突。'
       : '本次两个增量相同，仍需复测差距，不能认定两项彼此独立。'
   const lines = [
-    `四组对照 · ${names}。其余条件固定，每种 ${n} 人。`,
+    `四组对照 · ${names}。其余条件固定，每种 ${n} ${data.unit === 'device' ? '台' : '人'}。`,
     `基线 ${base}，只加 A ${a}，只加 B ${b}，两项都加 ${both}。`,
     `无 A 时加 B ${pointChange(b-base,n)}，有 A 时加 B ${pointChange(both-a,n)}。交互差 ${pointChange(interaction,n)}。`,
     `${direction}${data.independent ? '独立组需核对客群差异' : '同组轮换需核对顺序和个人变化'}，仅描述样本，不能确定前置、互补、替代或因果。`,
@@ -112,7 +112,8 @@ function contribution(t) {
   })
   const best = bestControl(data, labels)
   const delta = full - best.value
-  const line = `完整版 ${full}/${n}，最佳已测对照「${best.label}」${best.value}/${n}，${delta === 0 ? '持平' : (delta > 0 ? '多 ' : '少 ') + Math.abs(delta) + ' 人达标'}。`
+  const unit = data.unit === 'device' ? '台' : '人'
+  const line = `完整版 ${full}/${n}，最佳已测对照「${best.label}」${best.value}/${n}，${delta === 0 ? '持平' : (delta > 0 ? '多 ' : '少 ') + Math.abs(delta) + ' ' + unit + '达标'}。`
   const pair = pairComparison(data, labels, t.alternative)
   const rows = [line]
   if (t.alternative) rows.push('单一版是独立对照。整套结果只能比较方案，不能归因到某个动作。')
@@ -161,6 +162,7 @@ function contribution(t) {
 function compareResult(data, layerCount) {
   if (
     !data ||
+    (data.unit !== undefined && (data.unit !== 'device' || !data.independent)) ||
     (data.independent !== undefined && typeof data.independent !== 'boolean') ||
     !Array.isArray(data.counts) ||
     data.counts.length !== 4 ||
@@ -183,7 +185,7 @@ function compareResult(data, layerCount) {
   return (
     (data.independent ? '独立分组，每组 ' : '同组 ') +
     total +
-    ' 人，达标人数分别为旧做法 ' +
+    (data.unit === 'device' ? ' 台，达标设备数分别为旧做法 ' : ' 人，达标人数分别为旧做法 ') +
     old +
     '、单一版 ' +
     single +
@@ -1114,6 +1116,30 @@ const raceTrack = {
   },
 }
 const digitalTracks = {
+  device: {
+    ...experienceTracks.app,
+    channel: '设备与配套应用',
+    target: '配对、断线恢复与记录同步',
+    control: '原配对方法',
+    route: '从设备绑定到断线后重连并核对首次同步结果',
+    mock: '用真实设备与配套 App 联调，标记硬件、固件和 App 版本，记录配对耗时、断线补传、重复记录和失败恢复。',
+    setting: '固定设备与软件版本、网络和测试数据，',
+    terms: {
+      ...appTerms,
+      任务: '设备绑定', 进度: '同步进度', 记录: '离线记录', 提交: '确认绑定',
+      触点: '设备详情页', 交付: '首次同步', 异常: '蓝牙断连', 资源: '补传队列',
+      并步: '配对后自动同步', 合并: '设备配对后自动同步，标明待补传记录和重试入口', 并步指标: '配对到首次同步的用时',
+    },
+    changes: {
+      '03C': '简化绑定|扫描设备上的配对码，核对设备后确认绑定|首次配对成功率与耗时',
+      '05A': '确认连接状态|设备和应用同时标明已绑定的设备编号与上次同步时间|误绑定率与首次同步耗时',
+      '05C': '配对指引|绑定时逐步提示距离、权限和设备状态，保留失败原因|首次配对成功率与耗时',
+      '05F': '断线续传|按记录编号从上次已确认处补传，重试时跳过已同步的记录|断线后补传耗时及遗漏和重复记录数',
+      '09D': '绑定与离线同步|核对设备上的配对码，配套 App 确认绑定，离线恢复后按编号补传去重|首次配对耗时、首次同步成功率与重复记录数',
+      '11C': '静默提示|配对成功时设备短振，应用同步提示当前连接状态|配对结果误判率',
+      '16F': '升级失败恢复|记录升级前的固件与应用版本，失败后回退再重连核对记录|升级后重连与首次同步成功率',
+    },
+  },
   trading: {
     ...experienceTracks.app,
     channel: '交易平台',
@@ -1186,6 +1212,7 @@ function firstVisit(b) {
   return [b.vals?.[0], b.vals?.[1], b.vals?.[2], b.signal].some((v) => visit.test(v))
 }
 function experienceTrack(b) {
+  if (isConnectedDevice(b.q, b.t)) return digitalTracks.device
   if (firstVisit(b))
     return { ...experienceTracks.venue, group: '将首次到访者随机分成两组，让不同组分别体验' }
   if (b.t === 'app' && !b.match) return digitalTracks[appTask(b.q)] || experienceTracks.app
@@ -1225,7 +1252,7 @@ function experienceDesign(b, id, measure) {
   const terms = experienceTerms(b)
   const cell = track.changes?.[id] || track.methods[r][c]
   const [label, action, suggested] = cell.replace(/\{([^}]+)\}/g, (_, key) => terms[key]).split('|')
-  const metric = measure || (track === digitalTracks.trading && !track.changes[id] ? b.vals[9] : suggested)
+  const metric = measure || ((track === digitalTracks.trading || track === digitalTracks.device) && !track.changes[id] ? b.vals[9] : suggested)
   const zone = track.rows[r]
   const channel = track.channel || (isRetailSpace(b) ? '门店' : '场所')
   const route = track.route || '从入口经目标区到' + terms.终
@@ -1235,14 +1262,16 @@ function experienceDesign(b, id, measure) {
     track === mediaTrack && !track.changes[id]
       ? '为对应片段提供带时间点的文字稿，按以下方式调整配套内容。' + action
       : action
+  const group = track === digitalTracks.device && isFirstPair(b, metric)
+    ? '将未配对的设备和首次使用者随机独立分组，分别体验' : track.group
   const trial =
-    (track.group || '让同一批人轮换') +
+    (group || '让同一批人轮换') +
     track.control +
     '和「' +
     label +
     '」，' +
     route +
-    (track.group || b.t === 'solution' ? '' : '完成同一任务') +
+    (group || b.t === 'solution' || track === digitalTracks.device ? '' : '完成同一任务') +
     '。比较' +
     metric +
     '，另记中途放弃人数。若关键指标未改善或放弃增多，撤回改动。'
@@ -1445,6 +1474,9 @@ function mixTrial(base, b, ids) {
   const measures = track
     ? unique([base.metric || design(b, ids[0]).metric, ...ids.slice(1).map((id) => experienceDesign(b, id).metric)])
     : unique(ids.slice(1).map((id) => needs[intent(byid.get(id))].metric))
+  if (isFirstPair(b, base.metric, base.deviceTarget, base.goal))
+    return firstPairProtocol + '三组设备数量相同，对照旧做法、单一版和组合版。' +
+      unique([base.deviceTarget, ...measures].filter(Boolean)).join(' ') + ' 按组记录达标设备数与参与设备数，逐项撤去时另用独立组。'
   return (
     (track?.setting || '') +
     (track?.group ? '请把背景和经验相近的人分成三组，每组人数相同，让不同组分别体验' : '请同一批人轮换') +

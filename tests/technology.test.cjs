@@ -161,3 +161,64 @@ test('导入拒绝重复编号、异常链接、错误版本、空证据和不�
   ])
     assert.equal(api.validTechnology(invalid), false)
 })
+
+test('联合设备的独立试验须匹配实测组合；更改任一版本或手机系统都要复核', () => {
+  const deviceVersion = { hardware: 'H1', firmware: 'F1', app: 'A1' }
+  const scope = { deviceVersion, phoneOS: '安卓 14' }
+  const sheet = { ...spec, ...scope }
+  const p = { spec: sheet, technology: { ...data, checks: [{ ...check, ...scope }] } }
+  assert.equal(api.validTechnology(p.technology), true)
+  assert.equal(api.technologyStatus(p).done, true)
+  for (const change of [
+    { phoneOS: 'iOS 18' },
+    ...Object.keys(deviceVersion).map(key => ({ deviceVersion: { ...deviceVersion, [key]: '2.0' } })),
+  ]) {
+    const samples = [{ ...scope, spec: sheet, ...change }]
+    assert.equal(api.technologyStatus({ ...p, samples }).stale, true)
+  }
+  for (const change of [
+    { phoneOS: '' }, { deviceVersion: null }, { general: '通用' }, { failedSampleId: 'sample' },
+  ]) assert.equal(api.validTechnology({ ...data, checks: [{ ...check, ...scope, ...change }] }), false)
+})
+
+test('同日旧样品和跨组合旧凭据均不能推翻当前失败，新凭据可以同日复验', () => {
+  const scope = { deviceVersion: { hardware: 'H1', firmware: 'F2', app: 'A1' }, phoneOS: '安卓 14' }
+  const sheet = { ...spec, ...scope }
+  const old = { ...check, ...scope, deviceVersion: { ...scope.deviceVersion, firmware: 'F1' } }
+  const sample = {
+    spec: sheet, ...scope, id: 'before', name: '旧样品', date: check.date, source: '第一批测试',
+    checks: [{ actual: check.actual, result: 'pass' }],
+  }
+  const fail = { ...check, ...scope, id: 'trial2', failedSampleId: sample.id, result: 'fail', proof: '测试失败' }
+  const p = { spec: sheet, samples: [sample], technology: { ...data, checks: [old, fail] } }
+  assert.equal(api.validTechnology(p.technology), true)
+  const [ref] = api.techReferences(p, route)
+  for (const patch of [
+    ref, { proof: '自有抽样记录 甲' }, { proof: '测试失败' }, { proof: '早期检测', date: '2025-08-09' },
+    { deviceVersion: old.deviceVersion, proof: '其他版本检测' },
+    { general: '仅通用结论', proof: '通用试验', deviceVersion: undefined, phoneOS: undefined },
+  ]) {
+    const checks = [old, fail, { ...check, ...scope, id: 'trial3', ...patch }]
+    assert.equal(api.technologyStatus({ ...p, technology: { ...data, checks } }).blocked, true)
+  }
+  p.technology.checks.push({ ...check, ...scope, id: 'trial4', proof: '同日复测' })
+  assert.equal(api.technologyStatus(p).done, true)
+})
+
+test('通用原理和特定组合均有失败时，任一顺序都要分别复验', () => {
+  const scope = { deviceVersion: { hardware: 'H1', firmware: 'F1', app: 'A1' }, phoneOS: '安卓 14' }
+  const specific = { ...check, ...scope, id: 'specific', result: 'fail', proof: '机型失败' }
+  const general = { ...check, id: 'general', result: 'fail', proof: '通用失败', general: '同规格下均适用' }
+  const retest = c => ({ ...c, id: c.id + '-retest', result: 'pass', proof: c.proof + '后的复验记录' })
+  for (const order of [[specific, general], [general, specific]]) {
+    for (const [first, second] of [[specific, general], [general, specific]]) {
+      const checks = [...order, retest(first)]
+      const p = { spec: { ...spec, ...scope }, technology: { ...data, checks } }
+      assert.equal(api.technologyStatus(p).blocked, true)
+      assert.ok(api.technologyStatus(p).detail.includes(second.proof))
+      checks.push(retest(second))
+      assert.equal(api.validTechnology(p.technology), true)
+      assert.equal(api.technologyStatus(p).done, true)
+    }
+  }
+})

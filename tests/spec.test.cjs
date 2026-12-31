@@ -117,3 +117,36 @@ test('拒绝虚假验收、重复版本、无效日期、越界金额及非本�
     assert.equal(lib.validSpecData({ spec: { ...spec, bom: [{ ...row, ...patch }] } }), false)
   }
 })
+
+test('联合验收须有版本、机型系统、单机和联调标准，旧任务书可读并提示补齐', () => {
+  const deviceVersion = { hardware: 'H1', firmware: '1.0', app: '1.1' }
+  const scope = { deviceVersion, phoneOS: '安卓14' }
+  const sheet = { ...spec, ...scope, items: spec.items.map((x, i) => ({ ...x, kind: i ? 'hardware' : 'integration' })) }
+  const first = { ...sample, ...scope, spec: sheet }
+  const data = { spec: sheet, samples: [first] }
+  assert.equal(lib.validSpecData(data), true)
+  assert.equal(lib.specStatus(data, true).done, true)
+  assert.equal(lib.validSpecData({ spec, samples: [sample] }), true)
+  assert.equal(lib.specStatus({ spec }, true).blocked, true)
+  for (const change of [
+    { deviceVersion: { ...deviceVersion, app: '' } }, { deviceVersion: { ...deviceVersion, firmware: 1 } },
+    { phoneOS: ' ' }, { deviceVersion: undefined },
+  ]) {
+    assert.equal(lib.validSpecData({ spec: { ...sheet, ...change } }), false)
+    assert.equal(lib.validSpecData({ ...data, samples: [{ ...first, ...change }] }), false)
+  }
+  assert.equal(lib.validSpecData({ spec: { ...sheet, items: sheet.items.slice(0, 1) } }), false)
+  assert.equal(lib.validSpecData({ spec: { ...sheet, items: sheet.items.toReversed() } }), false)
+})
+
+test('按测试日期确定当前样品，同日按登记顺序。补录早期样品不改变失败结论', () => {
+  const failed = {
+    ...sample, id: 'second', name: '试样乙', reason: '密封失效', fix: '复测',
+    checks: [sample.checks[0], { result: 'fail', actual: '漏 5 克' }],
+  }
+  const earlier = { ...sample, id: 'third', name: '试样丙', date: '2025-10-10' }
+  const data = { spec, samples: [sample, failed, earlier] }
+  assert.equal(lib.validSpecData(data), true)
+  assert.equal(lib.sampleStatus(data).blocked, true)
+  assert.match(lib.sampleStatus(data).detail, /试样乙/)
+})
