@@ -5,7 +5,7 @@ const vm = require('node:vm')
 
 const kit = vm.runInNewContext(
   ['sales', 'cohorts'].map((name) => fs.readFileSync('src/ui/' + name + '.js', 'utf8')).join('\n;\n') +
-    '\n;({ salesGroups, saleBinding, subscriptionRisk, readCohorts, cohortsSummary, cohortsRisk, cohortGrowth, cohortEvolution, cohortCreation })',
+    '\n;({ salesGroups, saleBinding, subscriptionReview, subscriptionRisk, readCohorts, cohortsSummary, cohortsRisk, cohortGrowth, cohortEvolution, cohortCreation })',
 )
 const group = { sampleId: 'sample1', sampleName: '甲', channel: '门店', price: 10 }
 const batch = {
@@ -154,7 +154,7 @@ test('坏的批量表和备份不接受。重复口径、缺失年龄、混权�
   assert.throws(() => kit.readCohorts([plan, { ...plan, channel: ' 门 店 ' }]))
   assert.throws(() => kit.readCohorts(null))
   for (const invalid of [
-    { growth: null },
+    { growth: undefined },
     { days: 0 },
     { price: NaN },
     { source: '' },
@@ -229,7 +229,78 @@ test('订阅只接受已核账同组最近到期的正常价复购，折扣、�
   assert.match(risk({ date: new Date().toLocaleDateString('sv-SE') }), /观察期冲突/)
   assert.equal(risk({ date: new Date().toLocaleDateString('sv-SE'), mature: 0, repeat: null }), '')
   assert.equal(risk({ repeat: 0 }, { kind: 'rare' }), '')
-  assert.match(risk({ repeat: 0 }, { cohorts: undefined }), /先复核留存/)
+  assert.match(risk({ repeat: 0 }, { cohorts: undefined }), /订阅续费待核.*观察期/)
+})
+
+function subscription(batches) {
+  const g = kit.salesGroups({ batches })[0]
+  return {
+    ...study(batches, { growth: null }),
+    kind: 'subscription',
+    actual: true,
+    period: g.period,
+    cost: g.cost,
+    saleBinding: kit.saleBinding(g.rows),
+  }
+}
+const daysAgo = (days) => {
+  const date = new Date()
+  date.setDate(date.getDate() - days)
+  return date.toLocaleDateString('sv-SE')
+}
+
+test('订阅可只存观察期和来源。以首购后满 30 天为界，改期或删除后重新核对到期资格', () => {
+  const older = { ...batch, date: daysAgo(60), mature: 40, repeat: 0 }
+  const newer = { ...batch, date: daysAgo(30), source: '乙区', proof: '模拟乙', mature: 40 }
+  const r = subscription([newer, older])
+  assert.equal(kit.subscriptionRisk(r), '')
+  assert.equal(kit.subscriptionReview(r).coverage, '')
+  assert.match(kit.cohortsSummary(r), /到期复购 5 \/ 80 人（6.25%）[\s\S]*每期 30 天 · 同店，去重/)
+  assert.doesNotMatch(kit.cohortsSummary(r), /净现值/)
+  r.cohorts[0].days = 31
+  assert.match(kit.subscriptionRisk(r), /观察期冲突/)
+  assert.equal(kit.subscriptionReview(r).pending, false)
+  assert.match(kit.cohortsSummary(r), /到期复购 0 \/ 40 人（0%）[\s\S]*40 人未到期/)
+  r.cohorts = []
+  assert.equal(kit.subscriptionReview(r).pending, true)
+  assert.match(kit.cohortsSummary(r), /订阅续费待核.*观察期/)
+  assert.doesNotMatch(kit.cohortsSummary(r), /到期复购|覆盖率|每期 30 天|先复核留存/)
+
+  for (const date of [daysAgo(0), daysAgo(29)]) {
+    const early = { ...newer, date }
+    assert.match(kit.subscriptionRisk(subscription([older, early])), /观察期冲突/)
+    const pending = { ...early, mature: 0, repeat: null }
+    assert.match(kit.subscriptionRisk(subscription([pending, older])), /尚无同客正常价续费/)
+    const ok = subscription([{ ...older, repeat: 1 }, pending])
+    assert.equal(kit.subscriptionRisk(ok), '')
+    assert.equal(kit.subscriptionReview(ok).coverage, '')
+    assert.match(kit.cohortsSummary(ok), /40 人未到期/)
+  }
+  const waiting = subscription([older, newer].map((b) => ({ ...b, date: daysAgo(1), mature: 0, repeat: null })))
+  assert.equal(kit.subscriptionReview(waiting).pending, true)
+  assert.match(kit.subscriptionRisk(waiting), /首批满 30 天/)
+  assert.equal(kit.subscriptionReview(waiting).coverage, '')
+})
+
+test('续费追踪覆盖率按到期日区分批次，扣除全退，排除未到期，仅提醒且不另设通过线', () => {
+  const older = { ...batch, mature: 40, repeat: 20 }
+  const newer = { ...batch, date: '2022-04-02', source: '乙区', proof: '模拟乙', refunded: 0, mature: 1, repeat: 1 }
+  const pending = { ...batch, date: daysAgo(0), source: '丙区', proof: '模拟丙', mature: 0, repeat: null }
+  const r = subscription([newer, older, pending])
+  const warning = /2022-04-02 首购批次续费追踪覆盖率 1 \/ 50 人（2%），49 人未追踪（98%）/
+  assert.match(kit.subscriptionReview(r).coverage, warning)
+  assert.match(kit.cohortsSummary(r), warning)
+  assert.match(kit.cohortsSummary(r), /到期复购 21 \/ 41 人（51.22%）。[\s\S]*40 人未到期/)
+  assert.equal(kit.subscriptionRisk(r), '')
+  assert.equal(kit.cohortsRisk(r), '')
+  const missing = subscription([older, { ...newer, repeat: null }])
+  assert.equal(kit.subscriptionReview(missing).pending, true)
+  assert.match(kit.subscriptionReview(missing).coverage, /覆盖率 0 \/ 50 人（0%），50 人未追踪（100%）/)
+  const sameDay = subscription([{ ...older, date: newer.date }, newer])
+  assert.match(kit.subscriptionReview(sameDay).coverage, /覆盖率 41 \/ 90 人（45.56%），49 人未追踪/)
+  const priorGap = subscription([{ ...older, mature: 30 }, { ...newer, mature: 50 }])
+  assert.match(kit.subscriptionReview(priorGap).coverage, /全部已到期交付未退客户续费追踪覆盖率 80 \/ 90 人（88.89%），10 人未追踪/)
+  assert.doesNotMatch(kit.cohortsSummary({ ...r, kind: 'goods' }), /续费追踪覆盖率/)
 })
 
 test('订阅核账不能挑价格。另一个正常价的零续费、错误窗口会拦截，其他渠道、旧样品和优惠隔离', () => {

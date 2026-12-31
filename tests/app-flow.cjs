@@ -116,8 +116,16 @@ async function subscribe(t, width) {
 
   // Both batches are profitable, but the most recent group has no renewals.
   const first = '2026-09-01'
-  const second = '2026-10-01'
+  const recent = new Date()
+  recent.setDate(recent.getDate() - 45)
+  const second = recent.toLocaleDateString('sv-SE')
   await orders(batch(first, '甲', 40, 20), batch(second, '乙', 50, 0))
+  async function windowDays(days) {
+    await nav('sales')
+    await click('[data-cohort]')
+    await submit({ days, source: '模拟 App 账户订阅账单' })
+  }
+  await windowDays(30)
   await account(90, 120)
   await sign(4)
   await sign(5)
@@ -149,9 +157,23 @@ async function subscribe(t, width) {
   await follow('gates', /有条件扩大一批/)
   await sign(7)
   await reopenCompleted()
-  const [file] = await Promise.all([p.waitForEvent('download'), click('#rdPanel [data-lab=export]')])
-  const markdown = fs.readFileSync(await file.path(), 'utf8')
-  for (const text of ['订阅与续费', '应用试运行', '1760.00', 'G7 扩张决策']) assert.ok(markdown.includes(text), text)
+  async function report() {
+    const [file] = await Promise.all([p.waitForEvent('download'), click('#rdPanel [data-lab=export]')])
+    return fs.readFileSync(await file.path(), 'utf8')
+  }
+  const markdown = await report()
+  for (const text of ['订阅与续费', '每期 30 天 · 模拟 App 账户订阅账单', '应用试运行', '1760.00', 'G7 扩张决策'])
+    assert.ok(markdown.includes(text), text)
+
+  // The same payments are ineligible under a longer renewal window.
+  await windowDays(60)
+  await nav('gates')
+  for (const i of [6, 7]) assert.match(await gate(i), /风险/)
+  const revised = await report()
+  for (const text of ['每期 60 天', '观察期冲突', '原评审待复核']) assert.ok(revised.includes(text), text)
+  assert.doesNotMatch(revised, /每期 30 天 · 模拟 App 账户订阅账单|有条件扩大一批/)
+  await windowDays(30)
+  await reopenCompleted()
 
   // A correction after sign-off must also withdraw the expansion recommendation, not the signed history.
   await correct(first)

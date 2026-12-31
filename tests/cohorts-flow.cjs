@@ -192,6 +192,11 @@ for (const repriced of [false, true])
       await p.check('#saleForm [name=independent]')
       await submit()
     }
+    for (const price of repriced ? [100, 90] : [100]) {
+      await click(`.cohortPanel article:has-text("每单 ${price} 元") [data-cohort]`)
+      await fill({ days: 365, source: '模拟年卡到期账单' })
+      await submit()
+    }
     await click('[data-sale=cost]')
     await click('[data-sale=confirmCost]')
     await click('#rdPanel [data-rd=cost]')

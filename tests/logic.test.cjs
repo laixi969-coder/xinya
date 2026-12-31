@@ -835,6 +835,62 @@ test('服务工单按履约、满额、核账和反证分别指向可处理的�
   check({ ev, batches: [{ ...firstBatch, sampleId: 'older' }] }, 'research', /拒绝|弃用/)
 })
 
+test('同一份专栏账单按确认的收费方式复核，报价文案和旧签字都不能替代续费证据', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '内容试发行'
+  t.gates = { history: [{ stage: 7, to: 7, decision: '继续投入' }] }
+  const r = { ...study, q: '付费专栏', price: '按月订阅', subject: 'content', kind: 'undecided' }
+  const checks = () => lib.gateChecks(t, {}, r)
+  const advice = () => lib.projectJudgement(r, t)
+  assert.equal(advice().resource, '确认收费与使用方式')
+  for (const i of [4, 6, 7]) {
+    const gate = checks()[i]
+    assert.ok(!gate.done && !gate.blocked)
+    assert.equal(gate.target, 'research')
+    assert.match(gate.detail, /交付与收费方式/)
+  }
+  assert.ok(lib.gatesStatus(t, r).stale)
+  r.kind = 'subscription'
+  assert.ok(checks()[4].done)
+  assert.match(advice().why, /观察期/)
+  for (const i of [6, 7]) {
+    const gate = checks()[i]
+    assert.ok(!gate.done && !gate.blocked)
+    assert.equal(gate.target, 'sales')
+  }
+  for (const kind of ['goods', 'business']) {
+    r.kind = kind
+    assert.ok(lib.gatesStatus(t, r).done)
+    assert.equal(advice().resource, '有条件扩大一批')
+  }
+})
+
+test('试播到账后先处理履约，试发行待测或改规格时回到本版验收，验收后才补新版交易', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '内容试播'
+  const r = { ...study, q: '付费专栏（音频版）', subject: 'content', batches: [firstBatch, { ...secondBatch, paid: 6 }] }
+  const check = (target, detail) => {
+    const gates = lib.gateChecks(t, {}, r)
+    for (const i of [4, 6, 7]) {
+      assert.ok(gates[i].blocked && !gates[i].done)
+      assert.equal(gates[i].target, target)
+      assert.match(gates[i].detail, detail)
+    }
+  }
+  check('sales', /付款未交付/)
+  r.batches[1].paid = 5
+  check('sample', /内容试发行/)
+  const next = { ...sample, id: 'sample2', stage: '内容试发行', name: '音频 B', checks: [{ result: 'pending' }] }
+  t.samples.push(next)
+  check('sample', /音频 B.*内容试发行.*补测/)
+  next.checks[0].result = 'pass'
+  check('sales', /历史试销/)
+  t.spec = { ...t.spec, id: 'spec2', revision: 2 }
+  check('sample', /规格 V2.*内容试播/)
+})
+
 test('订阅缺付款方或账目来源时，G4 指向相应表单，G6 的续费提示仍去台账', () => {
   const { t, sample, study } = pilotFixture()
   delete t.supply

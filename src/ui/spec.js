@@ -237,28 +237,38 @@ function latestSample(t) {
 }
 function sampleStatus(t, profile) {
   const s = latestSample(t)
+  const initial = profile?.stage || '功能样'
   if (!s)
     return {
+      nextStage: initial,
       label: t.samples?.length ? '待复测' : profile ? '待验证' : '待打样',
       done: false,
       blocked: false,
       detail: t.samples?.length
-        ? '任务书有更新，请按新规格重新验收。'
+        ? '任务书有更新，请按规格 V' + t.spec.revision + ' 重新验收' + (profile?.stage || '样品') + '。'
         : profile
           ? '保存任务书后，登记' + profile.stage + '的实测结果。'
           : '保存任务书后，按样品版本记录测试结果。',
     }
   const result = sampleVerdict(s)
+  const advance = profile?.pilot && s.stage === initial && result === 'pass'
+  const nextStage = profile?.pilot && (advance || s.stage === profile.pilot) ? profile.pilot : initial
   return {
+    nextStage,
+    title: result === 'pending' && profile?.pilot ? '补测' + s.stage + ' · ' + s.name : '',
     label: result === 'fail' ? '需整改' : sampleResults[result],
     detail:
       s.name +
       ' · ' +
+      s.stage +
+      ' · ' +
       (result === 'fail'
         ? s.fix
         : result === 'pass'
-          ? '本版各项通过，试销与扩大交付仍需分别验证。'
-          : '还有项目待验收。'),
+          ? advance
+            ? '本版各项通过，请另登记' + profile.pilot + '并验收，再登记对应交易。'
+            : '本版各项通过，试销与扩大交付仍需分别验证。'
+          : '还有项目待验收，请在该版本的「记录测试」中补测。'),
     done: result === 'pass',
     blocked: result === 'fail',
   }
@@ -562,7 +572,7 @@ function editSampleForm(prev) {
   const profile = deliveryProfile(brief)
   const prefix = (profile ? '试点版本' : '样品') + ' '
   while (samples.some((s) => s.name === prefix + number)) number++
-  const stage = prev?.stage || profile?.stage || '功能样'
+  const stage = prev?.stage || sampleStatus(temp, profile).nextStage
   const choices = [...new Set([...initialStages, ...acceptanceStages(profile), stage])]
   modal(
     (prev ? '记录测试' : profile ? '登记试点版本' : '登记新样品') + ' · 规格 V' + spec.revision,

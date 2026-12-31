@@ -51,7 +51,6 @@ function readCohorts(raw) {
     cohortCheck(!keys.has(cohortKey(plan)), '同一样品、渠道、价格的复核不可重复。')
     keys.add(cohortKey(plan))
     cohortCheck(int(days, 1, 3650) && text(source, 240), '请填写观察期和可追溯的对照口径。')
-    cohortCheck(growth || evolution || tasks, '请填写至少一种跨期数据。')
     if (growth !== null) {
       fields(growth, [...Object.keys(cohortGrowthFields), 'opportunities', 'tail'])
       for (const [k, label] of Object.entries(cohortGrowthFields)) {
@@ -339,22 +338,76 @@ function cohortGroups(r) {
   for (const b of r?.batches || []) {
     if (b.bias !== 'regular') continue
     const key = cohortKey(b)
-    if (!groups.has(key)) groups.set(key, { batch: b, rows: [], plan: plans.get(key) })
+    if (!groups.has(key))
+      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: r.kind === 'subscription' })
     groups.get(key).rows.push(b)
   }
   return [...groups.values()]
 }
 const cohortToday = () => Date.parse(new Date().toLocaleDateString('sv-SE'))
-const cohortPending = (b, plan, today) => plan && Date.parse(b.date) + plan.days * 86400000 > today
+
+// Count elapsed local calendar days, independent of the clock time and DST.
+// Count deliveries net of full refunds, regardless of the renewal outcome.
+function cohortObservation(rows, plan, today, audited = true) {
+  let tracked = 0,
+    repeated = 0,
+    eligible = 0,
+    early = false,
+    latest
+  for (const b of rows) {
+    if (plan && Date.parse(b.date) + plan.days * 86400000 > today) {
+      if (b.mature) early = true
+      continue
+    }
+    const measured = b.mature > 0 && b.repeat != null
+    // A pending or untracked trial at another price cannot erase a measured zero.
+    if (!audited && (!measured || (b.repeat > 0 && !b.independent))) continue
+    const retained = b.delivered - b.refunded
+    eligible += retained
+    if (measured) {
+      tracked += b.mature
+      repeated += b.repeat
+    }
+    if (!retained || (latest && b.date < latest.date)) continue
+    if (!latest || b.date > latest.date)
+      latest = { date: b.date, eligible: 0, tracked: 0, repeated: 0, missing: false }
+    latest.eligible += retained
+    if (measured) {
+      latest.tracked += b.mature
+      latest.repeated += b.repeat
+    } else latest.missing = true
+  }
+  return { tracked, repeated, eligible, early, latest }
+}
+
+function renewalCoverage({ eligible, tracked, latest }) {
+  if (tracked === eligible) return ''
+  const percent = (n) => {
+    const value = Number((100 * n).toFixed(2))
+    if (value === 100 && n < 1) return '>99.99%'
+    if (value === 0 && n > 0) return '<0.01%'
+    return value + '%'
+  }
+  const describe = (label, count, total) =>
+    label + '续费追踪覆盖率 ' + count + ' / ' + total + ' 人（' + percent(count / total) + '），' +
+    (total - count) + ' 人未追踪（' + percent((total - count) / total) + '）。'
+  const missing = latest.eligible - latest.tracked
+  return (
+    (missing ? describe(latest.date + ' 首购批次', latest.tracked, latest.eligible) : '') +
+    (eligible - tracked > missing ? describe('全部已到期交付未退客户', tracked, eligible) : '') +
+    '请补查未追踪客户的续费情况。'
+  )
+}
 
 // Keep distinct prices separate. An adverse outcome at another normal price
 // can block expansion, but its renewals cannot validate the audited group.
-function subscriptionRisk(r) {
-  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return ''
+function subscriptionReview(r) {
+  const result = { risk: '', pending: false, coverage: '' }
+  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return result
   const groups = salesGroups(r)
   const audited = groups.find((g) => g.aligned && g.rows[0].sampleId)
-  if (!audited) return ''
-  if (!audited.repeatable) return '订阅批次需先核实独立客源、交付和凭据。'
+  if (!audited) return result
+  if (!audited.repeatable) return { ...result, risk: '订阅批次需先核实独立客源、交付和凭据。' }
   const today = cohortToday()
   const base = audited.rows[0]
   const plans = new Map((r.cohorts || []).map((x) => [cohortKey(x), x]))
@@ -366,80 +419,72 @@ function subscriptionRisk(r) {
       saleReferenceKey(first.channel) !== saleReferenceKey(base.channel)
     )
       continue
-    const issue = renewalIssue(rows, plans.get(cohortKey(first)), today, first.price === base.price)
-    if (issue) return first.price + ' 元组 · ' + issue
-  }
-  return ''
-}
-function renewalIssue(rows, plan, today, audited) {
-  let latest = '',
-    renewed = 0,
-    missing = false
-  for (const b of rows) {
-    if (cohortPending(b, plan, today)) {
-      if (b.mature) return '所填订阅到期人数与观察期冲突，请核实续费日期。'
+    const primary = first.price === base.price
+    const price = first.price + ' 元组 · '
+    const plan = plans.get(cohortKey(first))
+    if (!plan) {
+      if (primary || rows.some((b) => b.mature)) {
+        result.pending = true
+        result.risk = price + '订阅续费待核，请在试销台账的跨期复核中填写观察期和来源。'
+      }
       continue
     }
-    // A pending or untracked trial at another price cannot erase a measured zero.
-    if (!audited && (!b.mature || b.repeat == null || (b.repeat > 0 && !b.independent))) continue
-    // Without an explicit period, a confirmed zero denotes a pending cohort.
-    if ((!plan && b.mature === 0) || b.date < latest) continue
-    if (b.date > latest) {
-      latest = b.date
-      renewed = 0
-      missing = false
+    const observation = cohortObservation(rows, plan, today, primary)
+    const { latest, early } = observation
+    if (early)
+      return { ...result, pending: false, risk: price + '所填订阅到期人数与观察期冲突，请核实续费日期。' }
+    if (primary) result.coverage = renewalCoverage(observation)
+    if (!latest || latest.missing) {
+      if (primary) {
+        result.pending = true
+        result.risk =
+          price +
+          (latest
+            ? '订阅续费待核，请追踪最近到期批次的同客正常价续费。'
+            : '订阅续费待核，请等首批满 ' + plan.days + ' 天观察期后核对续费。')
+      }
+    } else if (!latest.repeated) {
+      return { ...result, pending: false, risk: price + latest.date + ' 首购批次到期后尚无同客正常价续费，先复核留存。' }
     }
-    if (!b.mature || b.repeat == null) missing = true
-    else renewed += b.repeat
   }
-  if (!latest && !audited) return ''
-  if (!latest || missing) return '订阅续费待核，请追踪最近到期批次的同客正常价续费。'
-  return renewed > 0 ? '' : latest + ' 首购批次到期后尚无同客正常价续费，先复核留存。'
+  return result
+}
+function subscriptionRisk(r) {
+  return subscriptionReview(r).risk
 }
 
-function assessCohort({ batch, rows, plan }, proofCounts) {
+function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   const lines = [],
     risks = []
   let projection = []
+  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  if (rows.some((b) => b.stockouts))
+    lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
+  if (subscription && !plan) {
+    lines.push('请补充订阅观察期和来源，核实到期日后再计算续费。')
+    return { scope, lines, risks, projection }
+  }
   const actual = saleTotals(rows)
   const settled =
     rows.every((b) => b.independent && b.paid === b.delivered) && !saleReferenceIssue(rows, proofCounts)
-  let tracked = 0,
-    repeated = 0,
-    retained = 0,
-    reach = 0
-  const today = cohortToday()
-  let early = false
-  for (const b of rows) {
-    reach += b.reach
-    retained += b.delivered - b.refunded
-    if (b.mature == null || b.repeat == null || b.mature === 0) continue
-    if (cohortPending(b, plan, today)) {
-      early = true
-      continue
-    }
-    tracked += b.mature
-    repeated += b.repeat
-  }
-  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  const { retained } = actual
+  const reach = rows.reduce((sum, b) => sum + b.reach, 0)
+  const observation = cohortObservation(rows, plan, cohortToday())
+  const { tracked, repeated, eligible, early } = observation
+  const coverage = subscription && settled ? renewalCoverage(observation) : ''
   const repeat = tracked && settled ? repeated / tracked : null
-  if (rows.some((b) => b.stockouts))
-    lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
-  lines.push(
-    !settled
-      ? '先确认独立客源、唯一凭据和全部交付，暂不合并复购人数。'
-      : repeat == null
+  if (!settled) lines.push('先确认独立客源、唯一凭据和全部交付，暂不合并复购人数。')
+  else if (subscription && !eligible)
+    lines.push(retained ? '尚有 ' + retained + ' 人未到期，首批仍在订阅观察期内。' : '尚无交付未退客户。')
+  else {
+    lines.push(
+      repeat == null
         ? '复购待核，补充到期人数及其中同客正常价复购人数。'
-        : '到期复购 ' +
-          repeated +
-          ' / ' +
-          tracked +
-          ' 人（' +
-          cohortNumber(repeat * 100) +
-          '%），另有 ' +
-          (retained - tracked) +
-          ' 人未到期或未追踪。',
-  )
+        : '到期复购 ' + repeated + ' / ' + tracked + ' 人（' + cohortNumber(repeat * 100) + '%）' +
+            (subscription ? '。' : '，另有 ' + (retained - tracked) + ' 人未到期或未追踪。'),
+    )
+    if (subscription && retained > eligible) lines.push('另有 ' + (retained - eligible) + ' 人未到期。')
+  }
   if (early) lines.push('未到所设观察期的批次已排除，核对登记日与观察窗。')
   if (!plan) return { scope, lines, risks, projection }
   lines.push('每期 ' + plan.days + ' 天 · ' + plan.source)
@@ -524,7 +569,7 @@ function assessCohort({ batch, rows, plan }, proofCounts) {
     )
     if (tasks.required && !sustained) risks.push('扩大依赖新增需求，尚缺持续新增的对照支持')
   }
-  return { scope, lines, risks, projection }
+  return { scope, lines, risks, projection, coverage }
 }
 function cohortsSummary(r, t) {
   if (!r || r.kind === 'internal') return ''
@@ -540,6 +585,7 @@ function cohortsSummary(r, t) {
         return [
           '跨期复核 · ' + v.scope,
           ...v.lines,
+          ...(v.coverage ? [v.coverage] : []),
           ...v.risks,
           ...(v.projection.length
             ? [
@@ -591,6 +637,7 @@ function cohortsPanel(r, t) {
           '</button></div>' +
           v.risks.map((x) => '<p class="rdError">' + safe(x) + '</p>').join('') +
           v.lines.map((x) => '<p>' + safe(x) + '</p>').join('') +
+          (v.coverage ? '<p><strong>' + safe(v.coverage) + '</strong></p>' : '') +
           cash +
           '</article>'
         )
@@ -631,9 +678,9 @@ function cohortForm(group) {
     rows?.map((row) => row.map((x) => (Array.isArray(x) ? x.join('/') : x)).join(', ')).join('\n')
   modal(
     '跨期复核 · ' + channel + ' · ' + price + ' 元',
-    `<form id="cohortForm" class="rdForm"><p class="rdNote">与本组正常价首单同步复算。每个模块勾选后保存，取消勾选会移除该模块。示例只说明格式，支持粘贴表格。</p>
-    <div class="fields">${num('days', '一期天数（首次复购窗口）', plan?.days)}
-    <label>可比口径与来源<input name="source" maxlength="240" placeholder="如 3 月同店早餐组，按小票去重" value="${safe(plan?.source)}"></label></div>
+    `<form id="cohortForm" class="rdForm"><p class="rdNote">可只填观察期和来源。按首购日加观察期天数核对到期日。下方模块选填，取消勾选会移除该模块。</p>
+    <div class="fields">${num('days', '观察期天数（首次复购或续费）', plan?.days)}
+    <label>可比口径与来源<input name="source" maxlength="240" placeholder="${group.subscription ? '如每 30 天续费，按订阅账单去重' : '如 3 月同店早餐组，按小票去重'}" value="${safe(plan?.source)}"></label></div>
     ${block(
       'growth',
       '多期增长与垫资',

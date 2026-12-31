@@ -461,6 +461,7 @@ function salesStatus(r, j = judge(r || { ev: [] })) {
         title: '补充付款与决策方',
         detail: '在验证条件中填写实际付款方，区分使用者、采购人和验收人。',
       }
+    if (j.needsKind) return { target: 'research', title: j.resource, detail: j.items[2].why }
     if (complete && !done)
       return {
         target: 'cost',
@@ -516,7 +517,7 @@ function saleSummary(b) {
       rate(b.refunded, b.delivered) +
       (b.mature == null
         ? '　交付未退者复购 未测（到期人数未核）'
-        : '　已到复购期 ' + b.mature + ' 人，到期复购率 ' + rate(b.repeat, b.mature)),
+        : '　填报已到复购期 ' + b.mature + ' 人，填报到期复购率 ' + rate(b.repeat, b.mature)),
     b.units != null && '交付未退商品总量 ' + b.units + (b.scope?.unit || ' 件'),
     b.oldOrders != null && '同期老款实销 ' + b.oldOrders + ' 单',
     b.scope && '完整一期 · ' + b.scope.period + ' · ' + b.scope.customer,

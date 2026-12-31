@@ -154,6 +154,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
+    renewal = r.kind === 'subscription' && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
     cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
@@ -169,13 +170,15 @@ function judge(r) {
     hasChoice = !!pos[1].length || sales.paid || sales.sold,
     neg = adverse.map((k) => match(k)),
     hot = match('commit'),
-    moneySupported =
+    accountsReady =
       cost.covered &&
       sales.confirmed &&
       sales.complete &&
       !!r.payer?.trim() &&
       !!r.period?.trim() &&
       !!r.book?.trim(),
+    needsKind = accountsReady && r.kind === 'undecided',
+    moneySupported = accountsReady && !needsKind,
     economicsRisk = cost.loss || cost.over || cost.low || cost.conflict
   if (r.batches?.length && r.kind !== 'internal') {
     const total = saleTotals(r.batches)
@@ -238,7 +241,9 @@ function judge(r) {
                 ? '已记录交付、资金或激励方面的反证。'
                 : moneySupported
                   ? '有多批正常价交付和同期正结余记录。仍要检查获客可复制性、回款与关键依赖。'
-                  : sales.summary),
+                  : needsKind
+                    ? '请在「验证条件」中确认「交付与收费方式」，以便核对是否需要追踪续费。'
+                    : sales.summary),
     ),
   ]
   if (noncommercial) {
@@ -324,6 +329,20 @@ function judge(r) {
     measure = '按约交付且未退款的人数 / 收到同一报价的目标人数，另记选择旧办法的原因。'
     goOn = '出现自愿付费且成功交付后，再换一批独立用户复核。'
     halt = '若只愿试用、不愿按实际价格选择，先拆查价格、触达和信任。'
+  } else if (needsKind) {
+    resource = '确认收费与使用方式'
+    why = items[2].why
+    what = '按订单约定选择单次交易、订阅与续费、企业采购或其他实际方式。'
+    measure = '付款方、交付范围、授权期限与续费约定。'
+    goOn = '选定方式后，按对应条件复核商业依据。'
+    halt = '未确认前暂缓扩大。'
+  } else if (strong && renewal.risk) {
+    resource = '核对订阅续费'
+    why = renewal.risk
+    what = '在试销台账确认观察期和来源，再按首购批次核对到期与续费人数。'
+    measure = '最近到期批次中，同客正常价续费人数和追踪覆盖率。'
+    goOn = '确认到期续费后再复核持续性。'
+    halt = '到期依据不明或未见续费时暂停扩大。'
   } else if (strong && !sales.crossDay) {
     resource = '补充跨日交付记录'
     why = '本次核账的独立批次只覆盖一个交易日，尚缺持续交付依据。'
@@ -334,6 +353,7 @@ function judge(r) {
   } else if (strong) {
     resource = '有条件扩大一批'
     why = '当前记录支持三个判断，扩大前仍须单独检查正常价、履约与现金边界。'
+    if (renewal.coverage) why += ' ' + renewal.coverage
     what = '在可撤回的小范围内用另一批客源按相同承诺交付，单独核对回款时间。'
     measure = '新增批次净贡献、交付达成率、退款及回款周期。'
     goOn = '贡献和履约均能复现，且不突破现金与产能约束，才再增加一批。'
@@ -361,7 +381,9 @@ function judge(r) {
                 ? '给出真实价格和旧方案后，使用者会选什么，谁来拍板？'
                 : !delivered
                   ? '交付后谁实际付了多少，有哪些退款或撤销？'
-                  : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
+                  : needsKind
+                    ? items[2].why
+                    : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
   const alt = ads
     ? '使用方可能欢迎免费服务，但广告主未必愿为这种触达付费。'
     : scope
@@ -379,6 +401,8 @@ function judge(r) {
   if (ads && !r.payer?.trim() && !stop[2]) items[2].why = '广告主或其他付费方的独立价值与付款记录未核实。'
   return {
     items,
+    needsKind,
+    renewal,
     cost,
     sales,
     support,

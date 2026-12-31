@@ -37,15 +37,19 @@ function assessBusinessScope(current, t) {
   if (!t.commercial) return ''
   const c = t.commercial,
     r = selectedRoute(t)
-  const rows = (current.batches || []).filter((b) => b.bias === 'regular')
-  if (!rows.length) return ''
+  if (!current.batches?.length) return ''
+  const batches = current.batches.slice().sort((a, b) => a.date.localeCompare(b.date))
+  const rows = batches.filter((b) => b.bias === 'regular')
   const month = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period)
   const week = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period)
   const day = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然|营业)?(?:天|日)$/.test(c.period)
   const days = week ? 7 : day ? 1 : Number(c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)?.[1] ?? 0)
-  rows.sort((a, b) => a.date.localeCompare(b.date))
+  const overlaps = (a, b) => month
+    ? a.date.slice(0, 7) === b.date.slice(0, 7)
+    : a.date === b.date || Date.parse(b.date) - Date.parse(a.date) < days * 86400000
+  const channel = saleReferenceKey(r.channel)
   for (const [i, b] of rows.entries()) {
-    if (saleReferenceKey(b.channel) !== saleReferenceKey(r.channel))
+    if (saleReferenceKey(b.channel) !== channel)
       return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
     if ((b.scope && !scopeMatches(c, b)) || b.units == null)
       return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
@@ -56,19 +60,39 @@ function assessBusinessScope(current, t) {
     )
       return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
     if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
-    if (BigInt(b.units) * BigInt(b.delivered) > BigInt(r.row.capacity) * BigInt(b.delivered - b.refunded))
-      return '计入退款订单后交付量超过原产能，先核实追加资源与成本。'
     const prev = rows[i - 1]
     if (!prev || (!prev.scope && !b.scope)) continue
     if (prev.date === b.date) return '同一期有多批试销，请先去重并合并，不重复扣除固定成本。'
     if ((!prev.scope || !b.scope) && !month && !days)
       return '自定义周期含未确认批次，无法排除重叠，请先核对完整周期。'
-    const overlap = month
-      ? prev.date.slice(0, 7) === b.date.slice(0, 7)
-      : Date.parse(b.date) - Date.parse(prev.date) < days * 86400000
-    if (overlap) return '试销期末存在重叠，请先按同一完整周期去重。'
+    if (overlaps(prev, b)) return '试销期末存在重叠，请先按同一完整周期去重。'
   }
-  return rows.some((b) => b.scope) ? '' : '请先确认至少一个完整周期和对应费用。'
+
+  // All prices share the period's delivery capacity in units. ledgerRisk
+  // separately checks the audited window's order count.
+  const deliveries = batches.filter((b) => b.delivered && saleReferenceKey(b.channel) === channel)
+  const ends = new Set(rows.filter((b) => b.scope).map((b) => b.date))
+  const quantities = []
+  let start = 0,
+    total = 0n,
+    peak = { units: 0n }
+  for (const b of deliveries) {
+    if (b.scope && (b.scope.unit !== r.unit || b.scope.period !== c.period))
+      return '同渠道交付单位或周期与原方案不符，请先核对产能。'
+    if (!month && !days && !b.scope && !ends.has(b.date))
+      return '自定义周期无法对齐，请核对同渠道各批次的期末和交付总量。'
+    const retained = b.delivered - b.refunded
+    if (b.units == null || !retained || (b.refunded && b.units % retained))
+      return '请核对同渠道各批次的交付总量与退款前每单件数，不能从订单数推算产能。'
+    while (start < quantities.length && !overlaps(deliveries[start], b)) total -= quantities[start++]
+    const used = (BigInt(b.units) * BigInt(b.delivered)) / BigInt(retained)
+    quantities.push(used)
+    total += used
+    if (total > peak.units) peak = { units: total, date: b.date }
+  }
+  if (peak.units > BigInt(r.row.capacity))
+    return `截至 ${peak.date}，同期含促销、特殊样本和退款订单共交付 ${peak.units} ${r.unit}，超过原产能 ${r.row.capacity} ${r.unit}，先核实追加资源与成本。`
+  return rows.length && !ends.size ? '请先确认至少一个完整周期和对应费用。' : ''
 }
 
 // A usable comparison can coexist with a restriction on expansion. Never

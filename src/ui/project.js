@@ -31,7 +31,7 @@ function recommendationHold(t, r) {
   if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
   const current = scopedSales(r, t)
   return ledgerRisk(current)?.detail || current.saleRestriction ||
-    (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
+    (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
 }
 // Both G5 and the investment recommendation use the same accepted sample and supply evidence.
 function pilotEvidence(sample, delivery, supply) {
@@ -153,10 +153,9 @@ function gateChecks(t, m, study) {
   const j = judge(r || { ev: [] })
   const landscape = landscapeStatus(t, study)
   const sample = latestSample(t)
-  const acceptance = sampleStatus(t)
-  const sales = salesStatus(r, j)
+  const delivery = m.delivery || deliveryProfile({ t: m.t || study?.subject, q: m.q || study?.q || '' })
+  const acceptance = sampleStatus(t, delivery)
   const supply = supplyStatus(t, study)
-  const delivery = m.delivery || deliveryProfiles[m.t]
   const needsSupply = !j.noncommercial && (!delivery || !!t.supply)
   const row = (target, state) => ({ target, ...state })
   const test = (target, done, pass, gap, detail, blocked = false) => ({
@@ -173,11 +172,28 @@ function gateChecks(t, m, study) {
       ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
+  const acceptanceDetail = acceptance.done && !technical
+    ? '当前为' + sample.stage + '，请补充' + acceptance.nextStage + '验收。'
+    : acceptance.detail
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const salesTarget = technical && pilot.missingStage && !j.sales.ledgerIssue ? 'sample' : sales.target
+  const sales = salesStatus(r, j)
+  // Historical orders stay visible, but a new order cannot bind to an unaccepted version.
+  const awaitingVersion = delivery?.pilot && t.spec && t.samples?.length && !technical
+  if (
+    !j.noncommercial &&
+    !j.sales.ledgerIssue &&
+    !j.items.some((x) => x.tag === '有反证') &&
+    (awaitingVersion || (technical && pilot.missingStage))
+  ) {
+    sales.target = 'sample'
+    sales.label = acceptance.done ? '待验收' + acceptance.nextStage : acceptance.label
+    sales.detail = acceptanceDetail
+    sales.done = false
+    sales.blocked ||= acceptance.blocked
+  }
   const salesGroup = j.sales.group
   const usage = j.items[1].plus.filter((e) => e.kind === 'use')
-  const business = { ...sales, target: salesTarget }
+  const business = { ...sales }
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
     business.detail =
@@ -214,7 +230,7 @@ function gateChecks(t, m, study) {
     commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' +
       (revision.text || routeExperiment(t.commercial).threshold)
   }
-  const renewal = !sales.blocked && r?.kind === 'subscription' && subscriptionRisk(r)
+  const renewal = sales.blocked ? {} : j.renewal
   const launch = j.noncommercial
     ? test(
         'research',
@@ -225,17 +241,18 @@ function gateChecks(t, m, study) {
         commercial.blocked,
       )
     : test(
-        renewal ? 'sales' : salesTarget,
-        sales.done && j.sales.crossDay && !renewal,
+        renewal.risk ? 'sales' : sales.target,
+        sales.done && j.sales.crossDay && !renewal.risk,
         r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
-        renewal ? '待核实同客续费' : '待跨期验证',
-        renewal || (sales.done
+        renewal.risk ? '待核实同客续费' : '待跨期验证',
+        renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               new Set(salesGroup.rows.map((b) => b.date)).size +
               ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
-        sales.blocked || !!renewal,
+        sales.blocked || (!!renewal.risk && !renewal.pending),
       )
+  if (renewal.coverage) launch.detail += ' ' + renewal.coverage
   const linked = autoDemand(t, r)
   const rows = [
     opportunity,
@@ -246,9 +263,7 @@ function gateChecks(t, m, study) {
       technical,
       '已验收',
       '待验证功能',
-      acceptance.done && !technical
-        ? '当前为' + sample.stage + '，请补充' + (delivery?.stage || '功能样') + '验收。'
-        : acceptance.detail,
+      acceptanceDetail,
       acceptance.blocked,
     ),
     commercial,
@@ -266,7 +281,7 @@ function gateChecks(t, m, study) {
     const tech = technologyStatus(t, study)
     const proof = rows[3]
     rows[3] = {
-      target: proof.blocked || tech.done ? 'sample' : 'technology',
+      target: proof.blocked || tech.done || (awaitingVersion && tech.stale) ? 'sample' : 'technology',
       done: proof.done && tech.done,
       blocked: !!(proof.blocked || tech.blocked || tech.stale),
       label: proof.blocked || tech.done ? proof.label : tech.label,
@@ -295,6 +310,7 @@ function gateChecks(t, m, study) {
   // Surface the actual blocker before a routine missing step, including on the dashboard.
   const requirements = [
     hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
+    renewal.risk && launch,
     ...rows,
     trial?.blocked && row('gates', trial),
     comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },
@@ -310,7 +326,7 @@ function gateChecks(t, m, study) {
       !next,
       '可提交扩张评审',
       '仍需复核',
-      [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
+      [review, next !== launch && renewal.coverage, !comparison && t.comparison && contribution(t)?.rows.join(' '),
         next?.target !== 'design' && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
       next?.blocked,
     ),

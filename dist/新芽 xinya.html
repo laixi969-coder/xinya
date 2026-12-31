@@ -7875,6 +7875,8 @@ const versionTail =
 function objectName(q) {
   let name = norm(q)
     .replace(/[！!？?。.，,、]+$/g, '')
+    // Keep an explicit edition as part of the column, before stripping incidental notes.
+    .replace(/专栏(?:\((图文|音频|视频)版?\)|(图文|音频|视频)版?)$/, '$1$2专栏')
     .replace(/\((app|小程序|软件|网站|课程|活动|服务|空间)\)$/, '$1')
     .replace(/\([^()]*\)$/, '')
     .replace(/(?:改版|设计|优化|升级|开发需求|体验优化|界面设计|设计需求)$/, '')
@@ -7911,7 +7913,8 @@ function appTask(q) {
 // Follow the medium of the work itself, even when it teaches another medium.
 function contentMedia(q) {
   const name = objectName(q)
-  if (/(?:电子书|纸质书|绘本|期刊|书籍|杂志|图文专栏)$/.test(name)) return ''
+  if (/(?:电子书|纸质书|绘本|期刊|书籍|杂志|图文(?:付费)?专栏)$/.test(name)) return ''
+  if (/视频(?:付费)?专栏$/.test(name)) return 'video'
   if (/播客|音频|有声|电台|听书/.test(name)) return 'audio'
   return /视频|影视|电影|剧集|短剧|纪录片|短片|专题片|录播|教学片/.test(name) ? 'video' : ''
 }
@@ -11886,28 +11889,38 @@ function latestSample(t) {
 }
 function sampleStatus(t, profile) {
   const s = latestSample(t)
+  const initial = profile?.stage || '功能样'
   if (!s)
     return {
+      nextStage: initial,
       label: t.samples?.length ? '待复测' : profile ? '待验证' : '待打样',
       done: false,
       blocked: false,
       detail: t.samples?.length
-        ? '任务书有更新，请按新规格重新验收。'
+        ? '任务书有更新，请按规格 V' + t.spec.revision + ' 重新验收' + (profile?.stage || '样品') + '。'
         : profile
           ? '保存任务书后，登记' + profile.stage + '的实测结果。'
           : '保存任务书后，按样品版本记录测试结果。',
     }
   const result = sampleVerdict(s)
+  const advance = profile?.pilot && s.stage === initial && result === 'pass'
+  const nextStage = profile?.pilot && (advance || s.stage === profile.pilot) ? profile.pilot : initial
   return {
+    nextStage,
+    title: result === 'pending' && profile?.pilot ? '补测' + s.stage + ' · ' + s.name : '',
     label: result === 'fail' ? '需整改' : sampleResults[result],
     detail:
       s.name +
       ' · ' +
+      s.stage +
+      ' · ' +
       (result === 'fail'
         ? s.fix
         : result === 'pass'
-          ? '本版各项通过，试销与扩大交付仍需分别验证。'
-          : '还有项目待验收。'),
+          ? advance
+            ? '本版各项通过，请另登记' + profile.pilot + '并验收，再登记对应交易。'
+            : '本版各项通过，试销与扩大交付仍需分别验证。'
+          : '还有项目待验收，请在该版本的「记录测试」中补测。'),
     done: result === 'pass',
     blocked: result === 'fail',
   }
@@ -12211,7 +12224,7 @@ function editSampleForm(prev) {
   const profile = deliveryProfile(brief)
   const prefix = (profile ? '试点版本' : '样品') + ' '
   while (samples.some((s) => s.name === prefix + number)) number++
-  const stage = prev?.stage || profile?.stage || '功能样'
+  const stage = prev?.stage || sampleStatus(temp, profile).nextStage
   const choices = [...new Set([...initialStages, ...acceptanceStages(profile), stage])]
   modal(
     (prev ? '记录测试' : profile ? '登记试点版本' : '登记新样品') + ' · 规格 V' + spec.revision,
@@ -13208,6 +13221,7 @@ function salesStatus(r, j = judge(r || { ev: [] })) {
         title: '补充付款与决策方',
         detail: '在验证条件中填写实际付款方，区分使用者、采购人和验收人。',
       }
+    if (j.needsKind) return { target: 'research', title: j.resource, detail: j.items[2].why }
     if (complete && !done)
       return {
         target: 'cost',
@@ -13263,7 +13277,7 @@ function saleSummary(b) {
       rate(b.refunded, b.delivered) +
       (b.mature == null
         ? '　交付未退者复购 未测（到期人数未核）'
-        : '　已到复购期 ' + b.mature + ' 人，到期复购率 ' + rate(b.repeat, b.mature)),
+        : '　填报已到复购期 ' + b.mature + ' 人，填报到期复购率 ' + rate(b.repeat, b.mature)),
     b.units != null && '交付未退商品总量 ' + b.units + (b.scope?.unit || ' 件'),
     b.oldOrders != null && '同期老款实销 ' + b.oldOrders + ' 单',
     b.scope && '完整一期 · ' + b.scope.period + ' · ' + b.scope.customer,
@@ -18010,7 +18024,7 @@ function recommendationHold(t, r) {
   if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
   const current = scopedSales(r, t)
   return ledgerRisk(current)?.detail || current.saleRestriction ||
-    (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
+    (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
 }
 // Both G5 and the investment recommendation use the same accepted sample and supply evidence.
 function pilotEvidence(sample, delivery, supply) {
@@ -18132,10 +18146,9 @@ function gateChecks(t, m, study) {
   const j = judge(r || { ev: [] })
   const landscape = landscapeStatus(t, study)
   const sample = latestSample(t)
-  const acceptance = sampleStatus(t)
-  const sales = salesStatus(r, j)
+  const delivery = m.delivery || deliveryProfile({ t: m.t || study?.subject, q: m.q || study?.q || '' })
+  const acceptance = sampleStatus(t, delivery)
   const supply = supplyStatus(t, study)
-  const delivery = m.delivery || deliveryProfiles[m.t]
   const needsSupply = !j.noncommercial && (!delivery || !!t.supply)
   const row = (target, state) => ({ target, ...state })
   const test = (target, done, pass, gap, detail, blocked = false) => ({
@@ -18152,11 +18165,28 @@ function gateChecks(t, m, study) {
       ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
+  const acceptanceDetail = acceptance.done && !technical
+    ? '当前为' + sample.stage + '，请补充' + acceptance.nextStage + '验收。'
+    : acceptance.detail
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const salesTarget = technical && pilot.missingStage && !j.sales.ledgerIssue ? 'sample' : sales.target
+  const sales = salesStatus(r, j)
+  // Historical orders stay visible, but a new order cannot bind to an unaccepted version.
+  const awaitingVersion = delivery?.pilot && t.spec && t.samples?.length && !technical
+  if (
+    !j.noncommercial &&
+    !j.sales.ledgerIssue &&
+    !j.items.some((x) => x.tag === '有反证') &&
+    (awaitingVersion || (technical && pilot.missingStage))
+  ) {
+    sales.target = 'sample'
+    sales.label = acceptance.done ? '待验收' + acceptance.nextStage : acceptance.label
+    sales.detail = acceptanceDetail
+    sales.done = false
+    sales.blocked ||= acceptance.blocked
+  }
   const salesGroup = j.sales.group
   const usage = j.items[1].plus.filter((e) => e.kind === 'use')
-  const business = { ...sales, target: salesTarget }
+  const business = { ...sales }
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
     business.detail =
@@ -18193,7 +18223,7 @@ function gateChecks(t, m, study) {
     commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' +
       (revision.text || routeExperiment(t.commercial).threshold)
   }
-  const renewal = !sales.blocked && r?.kind === 'subscription' && subscriptionRisk(r)
+  const renewal = sales.blocked ? {} : j.renewal
   const launch = j.noncommercial
     ? test(
         'research',
@@ -18204,17 +18234,18 @@ function gateChecks(t, m, study) {
         commercial.blocked,
       )
     : test(
-        renewal ? 'sales' : salesTarget,
-        sales.done && j.sales.crossDay && !renewal,
+        renewal.risk ? 'sales' : sales.target,
+        sales.done && j.sales.crossDay && !renewal.risk,
         r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
-        renewal ? '待核实同客续费' : '待跨期验证',
-        renewal || (sales.done
+        renewal.risk ? '待核实同客续费' : '待跨期验证',
+        renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               new Set(salesGroup.rows.map((b) => b.date)).size +
               ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
-        sales.blocked || !!renewal,
+        sales.blocked || (!!renewal.risk && !renewal.pending),
       )
+  if (renewal.coverage) launch.detail += ' ' + renewal.coverage
   const linked = autoDemand(t, r)
   const rows = [
     opportunity,
@@ -18225,9 +18256,7 @@ function gateChecks(t, m, study) {
       technical,
       '已验收',
       '待验证功能',
-      acceptance.done && !technical
-        ? '当前为' + sample.stage + '，请补充' + (delivery?.stage || '功能样') + '验收。'
-        : acceptance.detail,
+      acceptanceDetail,
       acceptance.blocked,
     ),
     commercial,
@@ -18245,7 +18274,7 @@ function gateChecks(t, m, study) {
     const tech = technologyStatus(t, study)
     const proof = rows[3]
     rows[3] = {
-      target: proof.blocked || tech.done ? 'sample' : 'technology',
+      target: proof.blocked || tech.done || (awaitingVersion && tech.stale) ? 'sample' : 'technology',
       done: proof.done && tech.done,
       blocked: !!(proof.blocked || tech.blocked || tech.stale),
       label: proof.blocked || tech.done ? proof.label : tech.label,
@@ -18274,6 +18303,7 @@ function gateChecks(t, m, study) {
   // Surface the actual blocker before a routine missing step, including on the dashboard.
   const requirements = [
     hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
+    renewal.risk && launch,
     ...rows,
     trial?.blocked && row('gates', trial),
     comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },
@@ -18289,7 +18319,7 @@ function gateChecks(t, m, study) {
       !next,
       '可提交扩张评审',
       '仍需复核',
-      [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
+      [review, next !== launch && renewal.coverage, !comparison && t.comparison && contribution(t)?.rows.join(' '),
         next?.target !== 'design' && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
       next?.blocked,
     ),
@@ -18518,10 +18548,18 @@ function developmentState(t, m, stages) {
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     const pilot = sample.done && m.delivery && pilotEvidence(latestSample(t), m.delivery)
     const needsVersion = r?.saleRestriction && (!r.batches.length || pilot?.missingStage)
+    const acceptance = [
+      'sample',
+      sample.title || '按当前任务书验收' + (m.delivery ? sample.nextStage : '样品'),
+      sample.detail,
+    ]
     const saleStep = [sales.target, sales.title, sales.detail]
     // Switching versions archives current orders. Resolve actual ledger problems first.
+    if (sales.blocked && (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证'))) return saleStep
+    // A route that cites the old version can only be retested against the new one.
+    if (m.delivery?.pilot && t.spec && !sample.done && t.samples?.length && checks.technology.stale)
+      return acceptance
     if (sales.blocked) {
-      if (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证')) return saleStep
       if (!needsVersion && !r?.trialPeriods?.restriction) return saleStep
       if (limit && limit[0] !== 'sales') return limit
       if (r.trialPeriods?.restriction) return saleStep
@@ -18532,12 +18570,7 @@ function developmentState(t, m, stages) {
     const mix = t.comparison && mixLimit(t)
     if (mix) return ['design', mix.title, mix.detail]
     if (!spec.done) return ['spec', '把承诺写成验收标准', spec.detail]
-    if (!sample.done)
-      return [
-        'sample',
-        m.delivery ? '按当前任务书验收' + m.delivery.stage : '按当前任务书验收样品',
-        sample.detail,
-      ]
+    if (!sample.done) return acceptance
     if (t.technology?.selected && !checks.technology.done)
       return ['technology', '先验证选定的技术路线', checks.technology.detail]
     if (pilot?.missingStage) return ['sample', '登记' + pilot.missingStage + '结果', pilot.detail]
@@ -18554,7 +18587,11 @@ function developmentState(t, m, stages) {
           ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
-    if (sales.done) return [j.sales.crossDay ? 'gates' : 'sales', j.resource, j.what + ' ' + j.halt]
+    if (sales.done) {
+      if (j.renewal.risk) return ['sales', j.resource, j.renewal.risk]
+      const reason = [j.what, j.halt, j.renewal.coverage].filter(Boolean).join(' ')
+      return [j.sales.crossDay ? 'gates' : 'sales', j.resource, reason]
+    }
     return saleStep
   }
   const [target, title, reason] = next()
@@ -18718,15 +18755,19 @@ function assessBusinessScope(current, t) {
   if (!t.commercial) return ''
   const c = t.commercial,
     r = selectedRoute(t)
-  const rows = (current.batches || []).filter((b) => b.bias === 'regular')
-  if (!rows.length) return ''
+  if (!current.batches?.length) return ''
+  const batches = current.batches.slice().sort((a, b) => a.date.localeCompare(b.date))
+  const rows = batches.filter((b) => b.bias === 'regular')
   const month = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period)
   const week = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period)
   const day = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然|营业)?(?:天|日)$/.test(c.period)
   const days = week ? 7 : day ? 1 : Number(c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)?.[1] ?? 0)
-  rows.sort((a, b) => a.date.localeCompare(b.date))
+  const overlaps = (a, b) => month
+    ? a.date.slice(0, 7) === b.date.slice(0, 7)
+    : a.date === b.date || Date.parse(b.date) - Date.parse(a.date) < days * 86400000
+  const channel = saleReferenceKey(r.channel)
   for (const [i, b] of rows.entries()) {
-    if (saleReferenceKey(b.channel) !== saleReferenceKey(r.channel))
+    if (saleReferenceKey(b.channel) !== channel)
       return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
     if ((b.scope && !scopeMatches(c, b)) || b.units == null)
       return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
@@ -18737,19 +18778,39 @@ function assessBusinessScope(current, t) {
     )
       return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
     if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
-    if (BigInt(b.units) * BigInt(b.delivered) > BigInt(r.row.capacity) * BigInt(b.delivered - b.refunded))
-      return '计入退款订单后交付量超过原产能，先核实追加资源与成本。'
     const prev = rows[i - 1]
     if (!prev || (!prev.scope && !b.scope)) continue
     if (prev.date === b.date) return '同一期有多批试销，请先去重并合并，不重复扣除固定成本。'
     if ((!prev.scope || !b.scope) && !month && !days)
       return '自定义周期含未确认批次，无法排除重叠，请先核对完整周期。'
-    const overlap = month
-      ? prev.date.slice(0, 7) === b.date.slice(0, 7)
-      : Date.parse(b.date) - Date.parse(prev.date) < days * 86400000
-    if (overlap) return '试销期末存在重叠，请先按同一完整周期去重。'
+    if (overlaps(prev, b)) return '试销期末存在重叠，请先按同一完整周期去重。'
   }
-  return rows.some((b) => b.scope) ? '' : '请先确认至少一个完整周期和对应费用。'
+
+  // All prices share the period's delivery capacity in units. ledgerRisk
+  // separately checks the audited window's order count.
+  const deliveries = batches.filter((b) => b.delivered && saleReferenceKey(b.channel) === channel)
+  const ends = new Set(rows.filter((b) => b.scope).map((b) => b.date))
+  const quantities = []
+  let start = 0,
+    total = 0n,
+    peak = { units: 0n }
+  for (const b of deliveries) {
+    if (b.scope && (b.scope.unit !== r.unit || b.scope.period !== c.period))
+      return '同渠道交付单位或周期与原方案不符，请先核对产能。'
+    if (!month && !days && !b.scope && !ends.has(b.date))
+      return '自定义周期无法对齐，请核对同渠道各批次的期末和交付总量。'
+    const retained = b.delivered - b.refunded
+    if (b.units == null || !retained || (b.refunded && b.units % retained))
+      return '请核对同渠道各批次的交付总量与退款前每单件数，不能从订单数推算产能。'
+    while (start < quantities.length && !overlaps(deliveries[start], b)) total -= quantities[start++]
+    const used = (BigInt(b.units) * BigInt(b.delivered)) / BigInt(retained)
+    quantities.push(used)
+    total += used
+    if (total > peak.units) peak = { units: total, date: b.date }
+  }
+  if (peak.units > BigInt(r.row.capacity))
+    return `截至 ${peak.date}，同期含促销、特殊样本和退款订单共交付 ${peak.units} ${r.unit}，超过原产能 ${r.row.capacity} ${r.unit}，先核实追加资源与成本。`
+  return rows.length && !ends.size ? '请先确认至少一个完整周期和对应费用。' : ''
 }
 
 // A usable comparison can coexist with a restriction on expansion. Never
@@ -20520,6 +20581,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
+    renewal = r.kind === 'subscription' && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
     cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
@@ -20535,13 +20597,15 @@ function judge(r) {
     hasChoice = !!pos[1].length || sales.paid || sales.sold,
     neg = adverse.map((k) => match(k)),
     hot = match('commit'),
-    moneySupported =
+    accountsReady =
       cost.covered &&
       sales.confirmed &&
       sales.complete &&
       !!r.payer?.trim() &&
       !!r.period?.trim() &&
       !!r.book?.trim(),
+    needsKind = accountsReady && r.kind === 'undecided',
+    moneySupported = accountsReady && !needsKind,
     economicsRisk = cost.loss || cost.over || cost.low || cost.conflict
   if (r.batches?.length && r.kind !== 'internal') {
     const total = saleTotals(r.batches)
@@ -20604,7 +20668,9 @@ function judge(r) {
                 ? '已记录交付、资金或激励方面的反证。'
                 : moneySupported
                   ? '有多批正常价交付和同期正结余记录。仍要检查获客可复制性、回款与关键依赖。'
-                  : sales.summary),
+                  : needsKind
+                    ? '请在「验证条件」中确认「交付与收费方式」，以便核对是否需要追踪续费。'
+                    : sales.summary),
     ),
   ]
   if (noncommercial) {
@@ -20690,6 +20756,20 @@ function judge(r) {
     measure = '按约交付且未退款的人数 / 收到同一报价的目标人数，另记选择旧办法的原因。'
     goOn = '出现自愿付费且成功交付后，再换一批独立用户复核。'
     halt = '若只愿试用、不愿按实际价格选择，先拆查价格、触达和信任。'
+  } else if (needsKind) {
+    resource = '确认收费与使用方式'
+    why = items[2].why
+    what = '按订单约定选择单次交易、订阅与续费、企业采购或其他实际方式。'
+    measure = '付款方、交付范围、授权期限与续费约定。'
+    goOn = '选定方式后，按对应条件复核商业依据。'
+    halt = '未确认前暂缓扩大。'
+  } else if (strong && renewal.risk) {
+    resource = '核对订阅续费'
+    why = renewal.risk
+    what = '在试销台账确认观察期和来源，再按首购批次核对到期与续费人数。'
+    measure = '最近到期批次中，同客正常价续费人数和追踪覆盖率。'
+    goOn = '确认到期续费后再复核持续性。'
+    halt = '到期依据不明或未见续费时暂停扩大。'
   } else if (strong && !sales.crossDay) {
     resource = '补充跨日交付记录'
     why = '本次核账的独立批次只覆盖一个交易日，尚缺持续交付依据。'
@@ -20700,6 +20780,7 @@ function judge(r) {
   } else if (strong) {
     resource = '有条件扩大一批'
     why = '当前记录支持三个判断，扩大前仍须单独检查正常价、履约与现金边界。'
+    if (renewal.coverage) why += ' ' + renewal.coverage
     what = '在可撤回的小范围内用另一批客源按相同承诺交付，单独核对回款时间。'
     measure = '新增批次净贡献、交付达成率、退款及回款周期。'
     goOn = '贡献和履约均能复现，且不突破现金与产能约束，才再增加一批。'
@@ -20727,7 +20808,9 @@ function judge(r) {
                 ? '给出真实价格和旧方案后，使用者会选什么，谁来拍板？'
                 : !delivered
                   ? '交付后谁实际付了多少，有哪些退款或撤销？'
-                  : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
+                  : needsKind
+                    ? items[2].why
+                    : '在换一批正常价格的客户后，获客、交付和退款会怎样改变结余？'
   const alt = ads
     ? '使用方可能欢迎免费服务，但广告主未必愿为这种触达付费。'
     : scope
@@ -20745,6 +20828,8 @@ function judge(r) {
   if (ads && !r.payer?.trim() && !stop[2]) items[2].why = '广告主或其他付费方的独立价值与付款记录未核实。'
   return {
     items,
+    needsKind,
+    renewal,
     cost,
     sales,
     support,
@@ -22447,7 +22532,6 @@ function readCohorts(raw) {
     cohortCheck(!keys.has(cohortKey(plan)), '同一样品、渠道、价格的复核不可重复。')
     keys.add(cohortKey(plan))
     cohortCheck(int(days, 1, 3650) && text(source, 240), '请填写观察期和可追溯的对照口径。')
-    cohortCheck(growth || evolution || tasks, '请填写至少一种跨期数据。')
     if (growth !== null) {
       fields(growth, [...Object.keys(cohortGrowthFields), 'opportunities', 'tail'])
       for (const [k, label] of Object.entries(cohortGrowthFields)) {
@@ -22735,22 +22819,76 @@ function cohortGroups(r) {
   for (const b of r?.batches || []) {
     if (b.bias !== 'regular') continue
     const key = cohortKey(b)
-    if (!groups.has(key)) groups.set(key, { batch: b, rows: [], plan: plans.get(key) })
+    if (!groups.has(key))
+      groups.set(key, { batch: b, rows: [], plan: plans.get(key), subscription: r.kind === 'subscription' })
     groups.get(key).rows.push(b)
   }
   return [...groups.values()]
 }
 const cohortToday = () => Date.parse(new Date().toLocaleDateString('sv-SE'))
-const cohortPending = (b, plan, today) => plan && Date.parse(b.date) + plan.days * 86400000 > today
+
+// Count elapsed local calendar days, independent of the clock time and DST.
+// Count deliveries net of full refunds, regardless of the renewal outcome.
+function cohortObservation(rows, plan, today, audited = true) {
+  let tracked = 0,
+    repeated = 0,
+    eligible = 0,
+    early = false,
+    latest
+  for (const b of rows) {
+    if (plan && Date.parse(b.date) + plan.days * 86400000 > today) {
+      if (b.mature) early = true
+      continue
+    }
+    const measured = b.mature > 0 && b.repeat != null
+    // A pending or untracked trial at another price cannot erase a measured zero.
+    if (!audited && (!measured || (b.repeat > 0 && !b.independent))) continue
+    const retained = b.delivered - b.refunded
+    eligible += retained
+    if (measured) {
+      tracked += b.mature
+      repeated += b.repeat
+    }
+    if (!retained || (latest && b.date < latest.date)) continue
+    if (!latest || b.date > latest.date)
+      latest = { date: b.date, eligible: 0, tracked: 0, repeated: 0, missing: false }
+    latest.eligible += retained
+    if (measured) {
+      latest.tracked += b.mature
+      latest.repeated += b.repeat
+    } else latest.missing = true
+  }
+  return { tracked, repeated, eligible, early, latest }
+}
+
+function renewalCoverage({ eligible, tracked, latest }) {
+  if (tracked === eligible) return ''
+  const percent = (n) => {
+    const value = Number((100 * n).toFixed(2))
+    if (value === 100 && n < 1) return '>99.99%'
+    if (value === 0 && n > 0) return '<0.01%'
+    return value + '%'
+  }
+  const describe = (label, count, total) =>
+    label + '续费追踪覆盖率 ' + count + ' / ' + total + ' 人（' + percent(count / total) + '），' +
+    (total - count) + ' 人未追踪（' + percent((total - count) / total) + '）。'
+  const missing = latest.eligible - latest.tracked
+  return (
+    (missing ? describe(latest.date + ' 首购批次', latest.tracked, latest.eligible) : '') +
+    (eligible - tracked > missing ? describe('全部已到期交付未退客户', tracked, eligible) : '') +
+    '请补查未追踪客户的续费情况。'
+  )
+}
 
 // Keep distinct prices separate. An adverse outcome at another normal price
 // can block expansion, but its renewals cannot validate the audited group.
-function subscriptionRisk(r) {
-  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return ''
+function subscriptionReview(r) {
+  const result = { risk: '', pending: false, coverage: '' }
+  if (r?.kind !== 'subscription' || !r.actual || !r.batches?.length || r.saleRestriction) return result
   const groups = salesGroups(r)
   const audited = groups.find((g) => g.aligned && g.rows[0].sampleId)
-  if (!audited) return ''
-  if (!audited.repeatable) return '订阅批次需先核实独立客源、交付和凭据。'
+  if (!audited) return result
+  if (!audited.repeatable) return { ...result, risk: '订阅批次需先核实独立客源、交付和凭据。' }
   const today = cohortToday()
   const base = audited.rows[0]
   const plans = new Map((r.cohorts || []).map((x) => [cohortKey(x), x]))
@@ -22762,80 +22900,72 @@ function subscriptionRisk(r) {
       saleReferenceKey(first.channel) !== saleReferenceKey(base.channel)
     )
       continue
-    const issue = renewalIssue(rows, plans.get(cohortKey(first)), today, first.price === base.price)
-    if (issue) return first.price + ' 元组 · ' + issue
-  }
-  return ''
-}
-function renewalIssue(rows, plan, today, audited) {
-  let latest = '',
-    renewed = 0,
-    missing = false
-  for (const b of rows) {
-    if (cohortPending(b, plan, today)) {
-      if (b.mature) return '所填订阅到期人数与观察期冲突，请核实续费日期。'
+    const primary = first.price === base.price
+    const price = first.price + ' 元组 · '
+    const plan = plans.get(cohortKey(first))
+    if (!plan) {
+      if (primary || rows.some((b) => b.mature)) {
+        result.pending = true
+        result.risk = price + '订阅续费待核，请在试销台账的跨期复核中填写观察期和来源。'
+      }
       continue
     }
-    // A pending or untracked trial at another price cannot erase a measured zero.
-    if (!audited && (!b.mature || b.repeat == null || (b.repeat > 0 && !b.independent))) continue
-    // Without an explicit period, a confirmed zero denotes a pending cohort.
-    if ((!plan && b.mature === 0) || b.date < latest) continue
-    if (b.date > latest) {
-      latest = b.date
-      renewed = 0
-      missing = false
+    const observation = cohortObservation(rows, plan, today, primary)
+    const { latest, early } = observation
+    if (early)
+      return { ...result, pending: false, risk: price + '所填订阅到期人数与观察期冲突，请核实续费日期。' }
+    if (primary) result.coverage = renewalCoverage(observation)
+    if (!latest || latest.missing) {
+      if (primary) {
+        result.pending = true
+        result.risk =
+          price +
+          (latest
+            ? '订阅续费待核，请追踪最近到期批次的同客正常价续费。'
+            : '订阅续费待核，请等首批满 ' + plan.days + ' 天观察期后核对续费。')
+      }
+    } else if (!latest.repeated) {
+      return { ...result, pending: false, risk: price + latest.date + ' 首购批次到期后尚无同客正常价续费，先复核留存。' }
     }
-    if (!b.mature || b.repeat == null) missing = true
-    else renewed += b.repeat
   }
-  if (!latest && !audited) return ''
-  if (!latest || missing) return '订阅续费待核，请追踪最近到期批次的同客正常价续费。'
-  return renewed > 0 ? '' : latest + ' 首购批次到期后尚无同客正常价续费，先复核留存。'
+  return result
+}
+function subscriptionRisk(r) {
+  return subscriptionReview(r).risk
 }
 
-function assessCohort({ batch, rows, plan }, proofCounts) {
+function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   const lines = [],
     risks = []
   let projection = []
+  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  if (rows.some((b) => b.stockouts))
+    lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
+  if (subscription && !plan) {
+    lines.push('请补充订阅观察期和来源，核实到期日后再计算续费。')
+    return { scope, lines, risks, projection }
+  }
   const actual = saleTotals(rows)
   const settled =
     rows.every((b) => b.independent && b.paid === b.delivered) && !saleReferenceIssue(rows, proofCounts)
-  let tracked = 0,
-    repeated = 0,
-    retained = 0,
-    reach = 0
-  const today = cohortToday()
-  let early = false
-  for (const b of rows) {
-    reach += b.reach
-    retained += b.delivered - b.refunded
-    if (b.mature == null || b.repeat == null || b.mature === 0) continue
-    if (cohortPending(b, plan, today)) {
-      early = true
-      continue
-    }
-    tracked += b.mature
-    repeated += b.repeat
-  }
-  const scope = batch.channel + ' · 每单 ' + batch.price + ' 元' + (!batch.sampleId ? ' · 未绑定样品' : '')
+  const { retained } = actual
+  const reach = rows.reduce((sum, b) => sum + b.reach, 0)
+  const observation = cohortObservation(rows, plan, cohortToday())
+  const { tracked, repeated, eligible, early } = observation
+  const coverage = subscription && settled ? renewalCoverage(observation) : ''
   const repeat = tracked && settled ? repeated / tracked : null
-  if (rows.some((b) => b.stockouts))
-    lines.push('存在缺货或满额。按已实现的首购率试算，不能据此推断供给充足时的需求。')
-  lines.push(
-    !settled
-      ? '先确认独立客源、唯一凭据和全部交付，暂不合并复购人数。'
-      : repeat == null
+  if (!settled) lines.push('先确认独立客源、唯一凭据和全部交付，暂不合并复购人数。')
+  else if (subscription && !eligible)
+    lines.push(retained ? '尚有 ' + retained + ' 人未到期，首批仍在订阅观察期内。' : '尚无交付未退客户。')
+  else {
+    lines.push(
+      repeat == null
         ? '复购待核，补充到期人数及其中同客正常价复购人数。'
-        : '到期复购 ' +
-          repeated +
-          ' / ' +
-          tracked +
-          ' 人（' +
-          cohortNumber(repeat * 100) +
-          '%），另有 ' +
-          (retained - tracked) +
-          ' 人未到期或未追踪。',
-  )
+        : '到期复购 ' + repeated + ' / ' + tracked + ' 人（' + cohortNumber(repeat * 100) + '%）' +
+            (subscription ? '。' : '，另有 ' + (retained - tracked) + ' 人未到期或未追踪。'),
+    )
+    if (subscription && retained > eligible) lines.push('另有 ' + (retained - eligible) + ' 人未到期。')
+  }
   if (early) lines.push('未到所设观察期的批次已排除，核对登记日与观察窗。')
   if (!plan) return { scope, lines, risks, projection }
   lines.push('每期 ' + plan.days + ' 天 · ' + plan.source)
@@ -22920,7 +23050,7 @@ function assessCohort({ batch, rows, plan }, proofCounts) {
     )
     if (tasks.required && !sustained) risks.push('扩大依赖新增需求，尚缺持续新增的对照支持')
   }
-  return { scope, lines, risks, projection }
+  return { scope, lines, risks, projection, coverage }
 }
 function cohortsSummary(r, t) {
   if (!r || r.kind === 'internal') return ''
@@ -22936,6 +23066,7 @@ function cohortsSummary(r, t) {
         return [
           '跨期复核 · ' + v.scope,
           ...v.lines,
+          ...(v.coverage ? [v.coverage] : []),
           ...v.risks,
           ...(v.projection.length
             ? [
@@ -22987,6 +23118,7 @@ function cohortsPanel(r, t) {
           '</button></div>' +
           v.risks.map((x) => '<p class="rdError">' + safe(x) + '</p>').join('') +
           v.lines.map((x) => '<p>' + safe(x) + '</p>').join('') +
+          (v.coverage ? '<p><strong>' + safe(v.coverage) + '</strong></p>' : '') +
           cash +
           '</article>'
         )
@@ -23027,9 +23159,9 @@ function cohortForm(group) {
     rows?.map((row) => row.map((x) => (Array.isArray(x) ? x.join('/') : x)).join(', ')).join('\n')
   modal(
     '跨期复核 · ' + channel + ' · ' + price + ' 元',
-    `<form id="cohortForm" class="rdForm"><p class="rdNote">与本组正常价首单同步复算。每个模块勾选后保存，取消勾选会移除该模块。示例只说明格式，支持粘贴表格。</p>
-    <div class="fields">${num('days', '一期天数（首次复购窗口）', plan?.days)}
-    <label>可比口径与来源<input name="source" maxlength="240" placeholder="如 3 月同店早餐组，按小票去重" value="${safe(plan?.source)}"></label></div>
+    `<form id="cohortForm" class="rdForm"><p class="rdNote">可只填观察期和来源。按首购日加观察期天数核对到期日。下方模块选填，取消勾选会移除该模块。</p>
+    <div class="fields">${num('days', '观察期天数（首次复购或续费）', plan?.days)}
+    <label>可比口径与来源<input name="source" maxlength="240" placeholder="${group.subscription ? '如每 30 天续费，按订阅账单去重' : '如 3 月同店早餐组，按小票去重'}" value="${safe(plan?.source)}"></label></div>
     ${block(
       'growth',
       '多期增长与垫资',

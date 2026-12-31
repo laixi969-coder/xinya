@@ -425,6 +425,8 @@ const versionTail =
 function objectName(q) {
   let name = norm(q)
     .replace(/[！!？?。.，,、]+$/g, '')
+    // Keep an explicit edition as part of the column, before stripping incidental notes.
+    .replace(/专栏(?:\((图文|音频|视频)版?\)|(图文|音频|视频)版?)$/, '$1$2专栏')
     .replace(/\((app|小程序|软件|网站|课程|活动|服务|空间)\)$/, '$1')
     .replace(/\([^()]*\)$/, '')
     .replace(/(?:改版|设计|优化|升级|开发需求|体验优化|界面设计|设计需求)$/, '')
@@ -461,7 +463,8 @@ function appTask(q) {
 // Follow the medium of the work itself, even when it teaches another medium.
 function contentMedia(q) {
   const name = objectName(q)
-  if (/(?:电子书|纸质书|绘本|期刊|书籍|杂志|图文专栏)$/.test(name)) return ''
+  if (/(?:电子书|纸质书|绘本|期刊|书籍|杂志|图文(?:付费)?专栏)$/.test(name)) return ''
+  if (/视频(?:付费)?专栏$/.test(name)) return 'video'
   if (/播客|音频|有声|电台|听书/.test(name)) return 'audio'
   return /视频|影视|电影|剧集|短剧|纪录片|短片|专题片|录播|教学片/.test(name) ? 'video' : ''
 }

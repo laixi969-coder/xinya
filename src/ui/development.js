@@ -49,10 +49,18 @@ function developmentState(t, m, stages) {
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     const pilot = sample.done && m.delivery && pilotEvidence(latestSample(t), m.delivery)
     const needsVersion = r?.saleRestriction && (!r.batches.length || pilot?.missingStage)
+    const acceptance = [
+      'sample',
+      sample.title || '按当前任务书验收' + (m.delivery ? sample.nextStage : '样品'),
+      sample.detail,
+    ]
     const saleStep = [sales.target, sales.title, sales.detail]
     // Switching versions archives current orders. Resolve actual ledger problems first.
+    if (sales.blocked && (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证'))) return saleStep
+    // A route that cites the old version can only be retested against the new one.
+    if (m.delivery?.pilot && t.spec && !sample.done && t.samples?.length && checks.technology.stale)
+      return acceptance
     if (sales.blocked) {
-      if (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证')) return saleStep
       if (!needsVersion && !r?.trialPeriods?.restriction) return saleStep
       if (limit && limit[0] !== 'sales') return limit
       if (r.trialPeriods?.restriction) return saleStep
@@ -63,12 +71,7 @@ function developmentState(t, m, stages) {
     const mix = t.comparison && mixLimit(t)
     if (mix) return ['design', mix.title, mix.detail]
     if (!spec.done) return ['spec', '把承诺写成验收标准', spec.detail]
-    if (!sample.done)
-      return [
-        'sample',
-        m.delivery ? '按当前任务书验收' + m.delivery.stage : '按当前任务书验收样品',
-        sample.detail,
-      ]
+    if (!sample.done) return acceptance
     if (t.technology?.selected && !checks.technology.done)
       return ['technology', '先验证选定的技术路线', checks.technology.detail]
     if (pilot?.missingStage) return ['sample', '登记' + pilot.missingStage + '结果', pilot.detail]
@@ -85,7 +88,11 @@ function developmentState(t, m, stages) {
           ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
-    if (sales.done) return [j.sales.crossDay ? 'gates' : 'sales', j.resource, j.what + ' ' + j.halt]
+    if (sales.done) {
+      if (j.renewal.risk) return ['sales', j.resource, j.renewal.risk]
+      const reason = [j.what, j.halt, j.renewal.coverage].filter(Boolean).join(' ')
+      return [j.sales.crossDay ? 'gates' : 'sales', j.resource, reason]
+    }
     return saleStep
   }
   const [target, title, reason] = next()

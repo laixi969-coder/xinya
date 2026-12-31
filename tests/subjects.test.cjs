@@ -5,10 +5,10 @@ const vm = require('node:vm')
 const kit = require('../data/kit.json')
 const db = require('../data/cases.json')
 const full = db.items.slice(0, 96)
-const { identify, choose, design, opportunityRoutes, designObject, isRetailSpace } = vm.runInNewContext(
+const { identify, choose, design, opportunityRoutes, designObject, isRetailSpace, contentMedia } = vm.runInNewContext(
   ['engine', 'notes', 'combine', 'opportunity']
     .map((f) => fs.readFileSync('src/ui/' + f + '.js', 'utf8'))
-    .join('\n;') + '\n;({identify,choose,design,opportunityRoutes,designObject,isRetailSpace})',
+    .join('\n;') + '\n;({identify,choose,design,opportunityRoutes,designObject,isRetailSpace,contentMedia})',
   {
     kit,
     full,
@@ -56,6 +56,18 @@ test('所有品类档案、全部别名和带界面或版本说明的名称都�
       assert.equal(identify(q + tail).t, type, q + tail)
     }
   }
+})
+test('付费专栏按明确的发行媒介识别，保留主题和最终交付对象的区别', () => {
+  for (const [edition, medium] of [['图文', ''], ['音频', 'audio'], ['视频', 'video']]) {
+    for (const q of [edition + '付费专栏', '付费专栏（' + edition + '版）', '付费专栏·' + edition + '版']) {
+      assert.equal(identify(q).t, 'content', q)
+      assert.equal(contentMedia(q), medium, q)
+    }
+  }
+  assert.equal(contentMedia('播客入门专栏（视频版）'), 'video')
+  assert.equal(contentMedia('视频剪辑专栏·图文版'), '')
+  assert.equal(identify('付费专栏（音频版）App').t, 'app')
+  assert.equal(identify('付费专栏·视频版制作服务').t, 'service')
 })
 test('行业修饰词不覆盖最终的设计对象，曾有冲突的别名也保留识别', () => {
   const cases = {

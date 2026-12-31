@@ -79,6 +79,7 @@ test('真页面核账后退款使旧确认失效，重新核对后新增的异�
   await page.press('#idea', 'Enter')
   await click('#basis [data-r=fromPlan]')
   await click('#req [data-r=setup]')
+  await page.selectOption('#rKind', 'goods')
   await fill({ payer: '个人' })
   await submit()
   await nav('spec')

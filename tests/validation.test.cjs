@@ -7,7 +7,7 @@ const api = vm.runInNewContext(
   ['team', 'spec', 'sales', 'landscape', 'economics', 'commercial', 'validation', 'receipts', 'req-input']
     .map((s) => fs.readFileSync('src/ui/' + s + '.js', 'utf8'))
     .join('\n;\n') +
-    '\n;({trialRevision,trialScope,compareEconomics,readBatches,receiptDraft,receiptHeaders,assessBusinessScope,marketSignals,marketContext,validLine})',
+    '\n;({trialRevision,trialScope,compareEconomics,readBatches,scopedSales,receiptDraft,receiptHeaders,assessBusinessScope,marketSignals,marketContext,validLine})',
   { crypto: webcrypto, structuredClone, document: { addEventListener() {} } },
 )
 function plan(period = '一个营业日') {
@@ -59,6 +59,61 @@ test('全退仍占产能，部分退款改变净收入，用精确总额复核�
   assert.match(review({}).breakdown, /相对 A 的差额 ¥-18.00/)
   assert.match(review({ paid: 1, delivered: 1, price: 612, fixed: 90 }).hold, /仅一位/)
   assert.equal(t.commercial.routes[2].row.fixed, 90)
+})
+test('同一期特殊样本合计占用原产能，人数、授权份数与正常价证据分别核对', () => {
+  const t = plan()
+  const full = batch(t)
+  const offer = batch(t, {
+    bias: 'discount', paid: 2, delivered: 2, units: 20, price: 80, variable: 100, fixed: 0, scope: undefined,
+  })
+  const friend = { ...offer, bias: 'friend', units: 12, channel: '楼 宇' }
+  const review = (...batches) => api.trialRevision(t, { batches })
+  assert.equal(review(offer, friend).calc, undefined)
+  assert.match(review({ ...offer, units: 90 }, friend).hold, /102 杯.*原产能 100 杯/)
+  assert.equal(review(offer, full, friend).calc.results[2].net, 16200)
+  assert.match(review(full, { ...offer, units: 40 }, friend).hold, /120 杯.*原产能 100 杯/)
+  assert.match(review(friend, full, { ...offer, units: 21 }).hold, /原产能/)
+  assert.match(review(full, { ...offer, bias: 'other', refunded: 1 }).hold, /原产能/)
+  assert.match(review(full, { ...offer, units: undefined }).hold, /交付.*量/)
+  assert.match(review(full, { ...offer, refunded: 2, units: 0 }).hold, /退/)
+  assert.match(review(full, { ...offer, scope: { ...full.scope, unit: '箱' } }).hold, /单位/)
+  assert.equal(review(full, friend, { ...offer, units: 40, channel: '校区' }).calc.results[2].net, 16200)
+})
+test('同渠道同日的旧版促销不占本版产能', () => {
+  const t = plan()
+  t.spec = { id: 'spec1' }
+  const prior = {
+    spec: t.spec, id: 'pilot1', name: '试点一', date: '2025-02-01', stage: '内容试发行', checks: [{ result: 'pass' }],
+  }
+  const current = { ...prior, id: 'pilot2', name: '试点二' }
+  t.samples = [prior, current]
+  const regular = batch(t, { sampleId: current.id, sampleName: current.name })
+  const review = (sample) => {
+    const promo = batch(t, {
+      id: 'batch2', sampleId: sample.id, sampleName: sample.name, bias: 'discount', price: 8, proof: '凭据乙',
+    })
+    return api.trialRevision(t, api.scopedSales({ batches: [regular, promo] }, t, 'content'))
+  }
+  assert.equal(review(prior).calc.results[2].net, 16200)
+  assert.match(review(current).hold, /原产能/)
+})
+test('特殊样本按期末汇总，换月与足期分开，自定义周期不能对齐时复核', () => {
+  for (const [period, same, next] of [
+    ['一个营业日', '2025-02-11', '2025-02-12'],
+    ['一个月', '2025-02-01', '2025-03-01'],
+    ['一周', '2025-02-05', '2025-02-04'],
+    ['14天', '2025-02-24', '2025-02-25'],
+    ['一期发行', '2025-02-11', '2025-02-12'],
+  ]) {
+    const t = plan(period)
+    const full = batch(t)
+    const check = (date, scope = full.scope) => api.assessBusinessScope({
+      batches: [batch(t, { date, bias: 'discount', price: 8, scope: scope || undefined }), full],
+    }, t)
+    assert.match(check(same), /原产能/, period)
+    assert.equal(check(next), '', period)
+    if (period === '一期发行') assert.match(check(next, null), /周期|期末/)
+  }
 })
 test('同月、同周、跨渠道和改价不拼接，实测低于对照暂停扩大', () => {
   for (const period of ['一个月', '一周', '14天']) {
