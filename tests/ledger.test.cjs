@@ -192,3 +192,38 @@ test('同场补票占实账订单上限，不受付款日、渠道或票价影�
   assert.match(review('Ｂ\u200b').detail, /各渠道.*30000 单.*上限 25000 单/)
   assert.equal(review('午后另场').done, true)
 })
+
+test('空间试销旧账保留但不推测到访日期，预约、退款与到访分别校验', () => {
+  const slot = {
+    resource: '自习区', scheduledOn: '2025-02-10', attendedOn: '2025-02-10',
+    startTime: '09:00', endTime: '10:00', seats: 10000, units: 10000,
+  }
+  const venue = (rows) => ({ ...reconcile(rows), subject: 'venue' })
+  const legacy = venue([batch(1), batch(2)])
+  assert.match(api.salesStatus(legacy).detail, /补录空间/)
+  const a = batch(1, slot)
+  const b = batch(2, { ...slot, startTime: '10:00', endTime: '11:00' })
+  assert.equal(api.judge(venue([a, b])).sales.crossDay, false)
+  assert.equal(api.salesStatus(venue([a, { ...b, source: a.source }])).done, false)
+  const rescheduled = { ...b, attendedOn: '2025-02-11', date: a.date }
+  assert.equal(api.judge(venue([a, rescheduled])).sales.crossDay, true)
+  for (const change of [
+    { resource: ' \u200b' }, { scheduledOn: '2025-01-31' }, { scheduledOn: '2025-02-29' },
+    { startTime: '9:00' }, { startTime: '10:00' }, { endTime: '24:60' },
+    { attendedOn: '2025-01-01' }, { attendedOn: '' }, { seats: 9999 }, { cancelled: 1 },
+  ]) assert.throws(() => api.readBatches([{ ...a, ...change }]), /分区|预约|时段|到场/)
+})
+
+test('空间核账汇总实际到访窗口内同一分区各渠道的订单，按分区隔离，独立客源仍按原渠道核对', () => {
+  const a = { resource: 'A 区', scheduledOn: '2025-02-05', startTime: '09:00', endTime: '12:00', seats: 10000 }
+  const record = reconcile([batch(1, { ...a, attendedOn: '2025-02-10' }), batch(2, { ...a, attendedOn: '2025-02-12' })])
+  const review = (resource, attendedOn) => api.salesStatus({
+    ...record, subject: 'venue', cost: { ...record.cost, capacity: 25000 },
+    batches: api.readBatches([...record.batches, batch(3, {
+      ...a, channel: '社群补位', resource, attendedOn, price: 0.9, bias: 'discount', variable: 7500,
+    })]),
+  })
+  assert.match(review('Ａ\u200b区', '2025-02-11').detail, /各渠道.*30000 单.*上限 25000 单/)
+  assert.equal(review('B 区', '2025-02-11').done, true)
+  assert.equal(review('A 区', '2025-02-13').done, true)
+})

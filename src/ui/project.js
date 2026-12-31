@@ -196,7 +196,9 @@ function gateChecks(t, m, study) {
   const business = { ...sales }
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
-    const attendance = r.subject === 'event'
+    const attendance = r.subject === 'venue'
+      ? ' 单，实际到访 ' + salesGroup.rows.reduce((n, b) => n + (b.passUses ? venuePassBalance(b).used : b.seats || 0), 0) + ' 人次'
+      : r.subject === 'event'
       ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
       : ' 人'
     business.detail =
@@ -252,7 +254,7 @@ function gateChecks(t, m, study) {
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               salesGroup.deliveryDays +
-              (r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              (r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
               '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),

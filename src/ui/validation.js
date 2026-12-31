@@ -14,10 +14,19 @@ function saleScopeFields(b, t) {
   const c = t.commercial
   if (!c) return ''
   const checked = b?.scope && scopeMatches(c, b)
+  const confirmation = brief.t === 'venue'
+    ? '同一分区各批合计覆盖完整周期，本批已分摊费用且无重复'
+    : sessionPeriod(brief.t, c)
+      ? '同场各批合计覆盖完整场次，本批已分摊费用且无重复'
+      : '本批覆盖该客群的完整一期，费用含渠道和报损、无重复分摊，可按此口径复算'
+  const note = brief.t === 'venue'
+    ? '填写实际渠道和未退名额。团体按整单价入账。同一分区各渠道共用容量，同一周期内各批分摊费用，不重复计算。'
+    : '填实际渠道和未退总量。一单多件按整单价入账。' +
+      (brief.t === 'event' ? '场次编号按实填报，各场核对一次固定费用。' : '日期取期末，同一期请先合并，无法对齐时只记账。')
   return `<div class="trialScope">${scopeCaption(t)}
     ${c.portfolio ? '<label>同期老款实际单量（未测留空）<input type="number" min="0" max="1000000" name="oldOrders" value="' + safe(b?.oldOrders) + '"></label>' : ''}
-    <label class="saleCheck"><input type="checkbox" name="fullPeriod" ${checked ? 'checked' : ''}>${sessionPeriod(brief.t, c) ? '同场各批合计覆盖完整场次，本批已分摊费用且无重复' : '本批覆盖该客群的完整一期，费用含渠道和报损、无重复分摊，可按此口径复算'}</label>
-    <small>填实际渠道和未退总量。一单多件按整单价入账。${brief.t === 'event' ? '场次编号按实填报，各场核对一次固定费用。' : '日期取期末，同一期请先合并，无法对齐时只记账。'}</small></div>`
+    <label class="saleCheck"><input type="checkbox" name="fullPeriod" ${checked ? 'checked' : ''}>${confirmation}</label>
+    <small>${note}</small></div>`
 }
 function captureSaleScope(form, t) {
   const fields = form.elements
@@ -32,35 +41,88 @@ function scopeMatches(c, b) {
   return b.scope && Object.keys(expected).every((k) => b.scope[k] === expected[k])
 }
 function sessionPeriod(subject, c) {
+  if (subject === 'venue') {
+    const period = saleKey(c.period).replace(/\([^)]+\)$/, '')
+    return /^(?:一|1|每|按|单)?个?(?:预约|开放|营业|入场|到访)?(?:时段|场次|场)$/.test(period)
+  }
   return subject === 'event' && /^(?:一|1|单|每|按)?场(?:次|活动|赛事)?$/.test(c.period)
 }
-// A pending row can stay outside a comparable period only if its timing,
-// channel, price and actual deliveries allow that distinction.
-function assessBusinessScope(current, t, attendance = current.subject === 'event' && eventSessions(current.batches || [])) {
-  if (!t.commercial) return ''
-  const c = t.commercial,
-    r = selectedRoute(t)
-  if (!current.batches?.length) return ''
-  const event = current.subject === 'event'
-  const perSession = sessionPeriod(current.subject, c)
-  // Keep payment dates for reconciliation. Compare event periods by check-in
-  // and aggregate every channel before filtering for the selected offer.
-  if (event) {
-    const { sessions, issue } = attendance
-    if (issue) return issue
-    if (perSession) {
+
+// Occupancy is shared by every channel, including promotions and return
+// visits. Keep the original receipts separate for price and cost checks.
+function trialWindows(current, c) {
+  const { subject, batches = [] } = current
+  const venue = subject === 'venue'
+  if (venue || subject === 'event') {
+    const { sessions, issue } = deliverySessions(subject, batches)
+    if (issue) return { issue }
+    if (sessionPeriod(subject, c))
+      return { periods: [...sessions.values()], peaks: venue ? venuePeaks(sessions) : sessions.values() }
+    if (venue) {
+      // Daily offers still share one allowance across successive slots.
+      const days = new Map()
       for (const s of sessions.values()) {
-        if (s.seats > r.row.capacity)
-          return '场次「' + s.name + '」各渠道合计到场 ' + s.seats + ' 人次，超过原产能 ' +
-            r.row.capacity + ' 人次，先核实追加资源与成本。'
+        const key = JSON.stringify([saleReferenceKey(s.resource), s.date])
+        if (!days.has(key)) days.set(key, { date: s.date, resource: s.resource, seats: 0, rows: [] })
+        const day = days.get(key)
+        day.seats += s.seats
+        day.rows.push(...s.rows)
       }
+      return { periods: [...days.values()] }
     }
   }
-  const batches = event
-    ? current.batches.filter((b) => !eventSupplement(b)).map((b) => ({ ...b, date: b.attendedOn || b.date }))
-    : current.batches.slice()
-  batches.sort((a, b) => a.date.localeCompare(b.date))
-  const rows = batches.filter((b) => b.bias === 'regular')
+  return { periods: batches.map((b) => ({ rows: [b], date: b.attendedOn || b.date, name: b.session })) }
+}
+
+// A pending row can stay outside a comparable period only if its timing,
+// channel, price and actual deliveries allow that distinction.
+function assessBusinessScope(current, t, windows) {
+  if (!t.commercial || !current.batches?.length) return ''
+  const c = t.commercial,
+    r = selectedRoute(t)
+  const venue = current.subject === 'venue'
+  const { periods, issue, peaks } = windows || trialWindows(current, c)
+  if (issue) return issue
+  for (const s of peaks || []) {
+    if (s.seats > r.row.capacity)
+      return (venue ? '时段' : '场次') + '「' + s.name + '」各渠道合计到场 ' + s.seats +
+        ' 人次，超过原产能 ' + r.row.capacity + ' 人次，先核实追加资源与成本。'
+  }
+  const channel = saleReferenceKey(r.channel)
+  const byResource = new Map()
+  let regular = false, complete = false
+  for (const period of periods) {
+    const sales = period.rows.filter((b) => b.bias === 'regular' && !deliverySupplement(b))
+    for (const b of sales) {
+      if (saleReferenceKey(b.channel) !== channel)
+        return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
+      if ((b.scope && !scopeMatches(c, b)) || b.units == null)
+        return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
+      if (pendingOrders(b) || !b.units) return '未完成交付或没有保留销量，无法校准原路径。'
+      if (
+        BigInt(saleCents(b.price)) * BigInt(b.delivered - b.refunded) !==
+        BigInt(saleCents(r.row.price)) * BigInt(b.units)
+      )
+        return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
+      if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
+    }
+    regular ||= sales.length > 0
+    complete ||= sales.some((b) => b.scope)
+    if (peaks) continue
+    const key = saleReferenceKey(period.resource)
+    if (!byResource.has(key)) byResource.set(key, [])
+    byResource.get(key).push({ ...period, sales })
+  }
+  if (regular && !complete) return '请先确认至少一个完整周期和对应费用。'
+  return peaks ? '' : calendarScopeIssue(current.subject, c, r, byResource)
+}
+
+// Sort within each resource. Calendar capacity counts delivered units, while
+// the separate cost audit counts orders over its entire reconciliation window.
+function calendarScopeIssue(subject, c, r, byResource) {
+  const venue = subject === 'venue'
+  const onsite = venue || subject === 'event'
+  const channel = saleReferenceKey(r.channel)
   const month = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period)
   const week = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period)
   const day = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然|营业)?(?:天|日)$/.test(c.period)
@@ -68,74 +130,63 @@ function assessBusinessScope(current, t, attendance = current.subject === 'event
   const overlaps = (a, b) => month
     ? a.date.slice(0, 7) === b.date.slice(0, 7)
     : a.date === b.date || Date.parse(b.date) - Date.parse(a.date) < days * 86400000
-  const channel = saleReferenceKey(r.channel)
-  for (const [i, b] of rows.entries()) {
-    if (saleReferenceKey(b.channel) !== channel)
-      return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
-    if ((b.scope && !scopeMatches(c, b)) || b.units == null)
-      return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
-    if (pendingOrders(b) || !b.units) return '未完成交付或没有保留销量，无法校准原路径。'
-    if (
-      BigInt(saleCents(b.price)) * BigInt(b.delivered - b.refunded) !==
-      BigInt(saleCents(r.row.price)) * BigInt(b.units)
-    )
-      return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
-    if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
-    if (perSession) continue
-    const prev = rows[i - 1]
-    if (!prev || (!prev.scope && !b.scope)) continue
-    if (prev.date === b.date) return '同一期有多批试销，请先去重并合并，不重复扣除固定成本。'
-    if ((!prev.scope || !b.scope) && !month && !days)
-      return '自定义周期含未确认批次，无法排除重叠，请先核对完整周期。'
-    if (overlaps(prev, b)) return '试销期末存在重叠，请先按同一完整周期去重。'
+  let peak = { units: 0n }
+  for (const group of byResource.values()) {
+    group.sort((a, b) => a.date.localeCompare(b.date))
+    const ends = new Set(group.filter((p) => p.sales.some((b) => b.scope)).map((p) => p.date))
+    const quantities = []
+    let start = 0, total = 0n, prev
+    for (const period of group) {
+      if (period.sales.length) {
+        if (prev && (ends.has(prev.date) || ends.has(period.date))) {
+          if (prev.date === period.date) return '同一期有多批试销，请先去重并合并，不重复扣除固定成本。'
+          if ((!ends.has(prev.date) || !ends.has(period.date)) && !month && !days)
+            return '自定义周期含未确认批次，无法排除重叠，请先核对完整周期。'
+          if (overlaps(prev, period)) return '试销期末存在重叠，请先按同一完整周期去重。'
+        }
+        prev = period
+      }
+      let used = BigInt(period.seats || 0)
+      for (const b of period.rows) {
+        if (!b.delivered || (!onsite && saleReferenceKey(b.channel) !== channel)) continue
+        if (b.scope && (b.scope.unit !== r.unit || b.scope.period !== c.period))
+          return '同渠道交付单位或周期与原方案不符，请先核对产能。'
+        if (!month && !days && !b.scope && !ends.has(period.date))
+          return '自定义周期无法对齐，请核对同渠道各批次的期末和交付总量。'
+        if (venue) continue
+        const retained = b.delivered - b.refunded
+        if (!onsite && (b.units == null || !retained || (b.refunded && b.units % retained)))
+          return '请核对同渠道各批次的交付总量与退款前每单件数，不能从订单数推算产能。'
+        used += onsite ? BigInt(b.seats) : (BigInt(b.units) * BigInt(b.delivered)) / BigInt(retained)
+      }
+      while (start < quantities.length && !overlaps(group[start], period)) total -= quantities[start++]
+      quantities.push(used)
+      total += used
+      if (total > peak.units) peak = { units: total, date: period.date, resource: period.resource }
+    }
   }
-
-  // All prices share the period's delivery capacity in units. ledgerRisk
-  // separately checks the audited window's order count.
-  if (perSession) return rows.some((b) => b.scope) ? '' : '请先确认至少一个完整场次和对应费用。'
-  const deliveries = batches.filter((b) => b.delivered && (event || saleReferenceKey(b.channel) === channel))
-  const ends = new Set(rows.filter((b) => b.scope).map((b) => b.date))
-  const quantities = []
-  let start = 0,
-    total = 0n,
-    peak = { units: 0n }
-  for (const b of deliveries) {
-    if (b.scope && (b.scope.unit !== r.unit || b.scope.period !== c.period))
-      return '同渠道交付单位或周期与原方案不符，请先核对产能。'
-    if (!month && !days && !b.scope && !ends.has(b.date))
-      return '自定义周期无法对齐，请核对同渠道各批次的期末和交付总量。'
-    const retained = b.delivered - b.refunded
-    if (!event && (b.units == null || !retained || (b.refunded && b.units % retained)))
-      return '请核对同渠道各批次的交付总量与退款前每单件数，不能从订单数推算产能。'
-    while (start < quantities.length && !overlaps(deliveries[start], b)) total -= quantities[start++]
-    const used = event ? BigInt(b.seats) : (BigInt(b.units) * BigInt(b.delivered)) / BigInt(retained)
-    quantities.push(used)
-    total += used
-    if (total > peak.units) peak = { units: total, date: b.date }
+  if (peak.units > BigInt(r.row.capacity)) {
+    const unit = venue ? '人次' : r.unit
+    return `截至 ${peak.date}，${venue ? peak.resource + '各渠道' : '同期'}含促销、特殊样本和退款订单共交付 ${peak.units} ${unit}，超过原产能 ${r.row.capacity} ${unit}，先核实追加资源与成本。`
   }
-  if (peak.units > BigInt(r.row.capacity))
-    return `截至 ${peak.date}，同期含促销、特殊样本和退款订单共交付 ${peak.units} ${r.unit}，超过原产能 ${r.row.capacity} ${r.unit}，先核实追加资源与成本。`
-  return rows.length && !ends.size ? '请先确认至少一个完整周期和对应费用。' : ''
+  return ''
 }
 
 // A usable comparison can coexist with a restriction on expansion. Never
 // remove pending rows from the ledger used for costs, risk or reconciliation.
 function trialPeriods(current, t) {
   if (!t.commercial) return {}
-  const attendance = current.subject === 'event' && eventSessions(current.batches || [])
-  const issue = assessBusinessScope(current, t, attendance)
+  const windows = trialWindows(current, t.commercial)
+  const issue = assessBusinessScope(current, t, windows)
   if (issue) return { restriction: issue }
   let latest,
     count = 0,
     pending = 0
   // Several payment batches can evidence the same session. Recalculate
   // once from their exact receipts, never from a synthetic average price.
-  const periods = sessionPeriod(current.subject, t.commercial)
-    ? Array.from(attendance.sessions.values(), (s) => s.rows)
-    : (current.batches || []).map((b) => [b])
-  for (const period of periods) {
-    const rows = period.filter((b) => b.bias === 'regular')
-    const sales = rows.filter((b) => !eventSupplement(b))
+  for (const period of windows.periods) {
+    const rows = period.rows.filter((b) => b.bias === 'regular')
+    const sales = rows.filter((b) => !deliverySupplement(b))
     if (!sales.length) continue
     const missing = sales.filter((b) => !b.scope).length
     if (missing) {
@@ -143,12 +194,13 @@ function trialPeriods(current, t) {
       continue
     }
     const old = new Set(sales.map((b) => b.oldOrders).filter((n) => n != null))
-    if (old.size > 1) return { restriction: '同一场次填写了不同的同期老款单量，请先核实。' }
+    if (old.size > 1) return { restriction: '同一周期填写了不同的同期老款单量，请先核实。' }
     count++
-    const first = sales[0]
-    const date = first.attendedOn || first.date
-    if (!latest || latest.date < date) latest = {
-      rows, date, session: first.session, oldOrders: [...old][0],
+    const { date, endTime = '' } = period
+    if (!latest || latest.date + latest.endTime < date + endTime) latest = {
+      rows, date, endTime, oldOrders: [...old][0],
+      session: current.subject === 'venue' && endTime
+        ? period.resource + ' ' + period.startTime + '–' + endTime : period.name,
       units: sales.reduce((n, b) => n + b.units, 0),
       stockouts: rows.reduce((n, b) => n + (b.stockouts || 0), 0),
     }
@@ -372,12 +424,13 @@ function trialRevision(t, current) {
       : b.units > 1 && totals.retained === 1
         ? '本期仅一位付款人，先验证独立客源。'
         : '')
+  const period = b.session ? (current.subject === 'venue' ? ' 时段「' : ' 场次「') + b.session + '」，' : ' 期末，'
   const text = [
-    '试销修订 · ' + b.date + (b.session ? ' 场次「' + b.session + '」，' : ' 期末，') + count + ' 个正常价完整周期，以最近完整一期重算',
+    '试销修订 · ' + b.date + period + count + ' 个正常价完整周期，以最近完整一期重算',
     totals.retained +
       ' 单 / ' +
       b.units +
-      r.unit +
+      (current.subject === 'venue' && r.unit === '单' ? '人次' : r.unit) +
       '，结余 ' +
       saleMoney(x.net) +
       '，比原试算 ' +

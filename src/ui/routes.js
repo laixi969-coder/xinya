@@ -320,7 +320,7 @@ function commercialCases(b, main) {
     }
   }
   if (b.t === 'venue') return {
-    unit: '单', customer,
+    unit: '人次', customer,
     paths: [
       {
         title: '高峰直达线', offer: '不改场地，先让顾客独立完成「' + task + '」',

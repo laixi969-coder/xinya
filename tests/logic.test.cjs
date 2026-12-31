@@ -11,6 +11,7 @@ const body = [
   'opportunity',
   'spec',
   'sales',
+  'venue-pass',
   'cohorts',
   'landscape',
   'gates',
@@ -720,6 +721,13 @@ test('概念、外观、原型及试读试播可记账，但不能代替交付�
     [undefined, '界面原型', '应用试运行'],
   ]) {
     const r = { ...study, subject }
+    if (subject === 'venue') {
+      const restored = lib.readStudy({ ...reconciled, subject, batches: study.batches.map((b) => ({
+        ...b, resource: '阅览区', scheduledOn: b.date, attendedOn: b.date, seats: b.delivered,
+        startTime: '09:00', endTime: '12:00',
+      })) })
+      r.batches = restored.batches
+    }
     sample.stage = preview
     const scoped = lib.scopedSales(r, t)
     assert.equal(lib.salesGroups(scoped)[0].total.balance, 7000)

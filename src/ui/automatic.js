@@ -174,12 +174,14 @@ function nextExperiment(t, m, d) {
     business.metric = t.commercial.period + ' · 最近完整一期实交未退 ' + d.revision.units +
       selectedRoute(t).unit + '，同口径复测实际结余、退款与获客。'
   }
+  const control = t.base?.metric ? t.base : m
   const measure = [
     business?.metric,
     d.priceTest && '市场对照 · '+d.priceTest+'。单独验证价格变化后的真实销量。',
     business && t.commercial.portfolio && '同一周期跟踪老款、竞品、未购买及全产品线净增，记录竞争者是否跟进。',
-    m.goal && '原目标　' + m.goal,
-    m.metric,
+    control.goal && '原目标　' + control.goal,
+    control.metric,
+    m.metric && m.metric !== control.metric && '本版指标　' + m.metric,
     d.metric,
     '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
     t.comparison?.secondary,
@@ -204,7 +206,7 @@ function nextExperiment(t, m, d) {
   return {
     stage: c ? 7 : (hypothesis?.stage ?? 1),
     hypothesis: focus ? [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800) : '',
-    method: [d.salesWarning, d.priority, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
+    method: [d.salesWarning, d.priority, m.firstVisit && '首次到访者随机独立分组，每人只体验一种方案。', business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
       .slice(0, 800),

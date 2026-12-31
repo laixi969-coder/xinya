@@ -275,6 +275,8 @@ function previewSubtitle(p, fallback) {
 }
 // Reuse one set of zones for the perspective, plan and image brief.
 function spaceDesign(q, themed = false) {
+  if (isStudySpace(q))
+    return { kind: 'study', areas: ['静音区', '讨论区', '休息区'], service: '座位登记' }
   const place = { q, t: 'venue' }
   const retail = isRetailSpace(place)
   const fresh = freshRetail(place)
@@ -299,7 +301,7 @@ function spaceDesign(q, themed = false) {
       east: '挑选区',
     }
   }
-  const library = !retail && /图书|阅览|自习|书房/.test(q)
+  const library = !retail && /图书|阅览|书房/.test(q)
   const food = !retail && /咖啡|茶饮|餐厅|餐饮|食堂|烘焙|面馆|饭店|酒吧|奶茶/.test(q)
   const sport = !retail && /健身|运动|瑜伽|体育|球馆/.test(q)
   const catalog = [
@@ -586,6 +588,7 @@ function experienceSvg(
     food,
     sport,
     kind: stock,
+    service: reception,
     areas,
     west,
     east,
@@ -707,6 +710,7 @@ function experienceSvg(
     )
   }
   function room() {
+    const study = stock === 'study'
     const key = retail && !library
     const snack = stock === 'snack'
     const double = has(/慢逛|双动线|快慢|分流/, 9)
@@ -725,8 +729,8 @@ function experienceSvg(
           ? ['点单', '制作', '取餐', '座席']
           : sport
             ? ['热身', '训练', '拉伸', '补给']
-            : ['咨询', ...areas]
-    const noun = key
+            : [study ? '空座导引' : '咨询', ...areas]
+    const noun = reception || (key
       ? assist
         ? '自助结账'
         : '收银结账'
@@ -738,7 +742,7 @@ function experienceSvg(
           ? '点单取餐'
           : pickup
             ? '咨询登记'
-            : '服务台'
+            : '服务台')
     const xL = 75,
       xR = 1125,
       backL = 323,
@@ -848,7 +852,18 @@ function experienceSvg(
               path('M130 579L199 483L234 507L266 474V559L130 644Z', wallInk),
           ),
         )
-    const mid = shop
+    const mid = study
+      ? repeat(4, (i) => at(386 + 142 * i, 623,
+          shadow(0, 0, 70, 9) +
+          box(-58, -99, 116, 80, '#dfc29a', 4) +
+          box(-62, -74, 124, 77, warm, 4) +
+          box(-58, -67, 116, 60, '#f0d7b5', 3) +
+          box(-30, -50, 60, 46, leaf, 8) +
+          box(-25, -28, 50, 32, '#376b65', 5) +
+          box(-30, -119, 60, 28, wallInk, 4) +
+          field(0, -98, 'A0' + (i + 1), 18, 50, chalk, 700)
+        ))
+      : shop
       ? person(574, 629, 0.6, 1, '#ee9266', false, 'reach') +
         person(742, 612, 0.65, 0, '#e2eae2', true, 'walk')
       : food
@@ -989,7 +1004,7 @@ function experienceSvg(
         128,
         251,
         205,
-        key
+        study ? areas[0] + ' ↑' : key
           ? quick
             ? '快选通道 ↑'
             : scenes
@@ -1007,7 +1022,7 @@ function experienceSvg(
             477,
             249,
             246,
-            key
+            study ? areas[1] + ' ↑' : key
               ? double
                 ? '慢逛 · 主题区 ↑'
                 : taste
@@ -2114,12 +2129,12 @@ function floorSvg(p, { ink, fg, box, field, path, repeat, title, label }) {
   const { q = p.sub || label, plan = '', methods = [] } = p.context || {}
   const codes = methods.map((x) => x.id || x)
   const themes = codes.includes('06D') || /观影|场景分区|通勤随手吃/.test(plan)
-  const { retail: store, fresh, library, food: cafe, kind, areas: baseAreas } = spaceDesign(q, themes)
+  const { retail: store, fresh, library, food: cafe, kind, areas: baseAreas, service: reception } = spaceDesign(q, themes)
   const two = codes.includes('09D') || /慢逛|双动线|快慢|分流/.test(plan)
   const supply = codes.includes('15A') || /错峰补货/.test(plan)
   const pickup = codes.includes('10D') || /取货|自提/.test(plan)
   const signs = codes.includes('11E') || /货架导视|陈列岛导视|颜色编码/.test(plan)
-  const service = store ? (pickup ? '取货与收银' : '收银台') : library ? '借还台' : cafe ? '取餐台' : '服务台'
+  const service = reception || (store ? (pickup ? '取货与收银' : '收银台') : library ? '借还台' : cafe ? '取餐台' : '服务台')
   const movie = /观影/.test(plan) || (codes.length === 1 && codes[0] === '06D' && !/通勤/.test(plan))
   const areas =
     kind === 'snack' && themes
@@ -2154,7 +2169,7 @@ function floorSvg(p, { ink, fg, box, field, path, repeat, title, label }) {
     .join('')
   const front = store
     ? [two ? '快选区' : '入口导视', /试吃/.test(plan) ? '试吃区' : fresh ? '称重区' : '咨询台']
-    : ['入口导视', library ? '新书推荐' : '等候区']
+    : [kind === 'study' ? '空座导引' : '入口导视', library ? '新书推荐' : '等候区']
   const drawing = [
     box(0, 0, 1200, 960, '#f5f6f3'),
     box(0, 0, 1200, 120, ink),

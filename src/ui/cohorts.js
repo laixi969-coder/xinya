@@ -355,7 +355,10 @@ function cohortObservation(rows, plan, today, audited = true) {
     early = false,
     latest
   for (const b of rows) {
-    if (plan && Date.parse(b.date) + plan.days * 86400000 > today) {
+    // A prepayment may precede admission by weeks. Sort by the same day
+    // that starts the observation window, including when purchases arrive out of order.
+    const start = b.resource ? b.activatedOn || b.attendedOn : b.date
+    if (!start || (plan && Date.parse(start) + plan.days * 86400000 > today)) {
       if (b.mature) early = true
       continue
     }
@@ -368,9 +371,9 @@ function cohortObservation(rows, plan, today, audited = true) {
       tracked += b.mature
       repeated += b.repeat
     }
-    if (!retained || (latest && b.date < latest.date)) continue
-    if (!latest || b.date > latest.date)
-      latest = { date: b.date, eligible: 0, tracked: 0, repeated: 0, missing: false }
+    if (!retained || (latest && start < latest.date)) continue
+    if (!latest || start > latest.date)
+      latest = { date: start, label: start + (b.resource ? ' 激活批次' : ' 首购批次'), eligible: 0, tracked: 0, repeated: 0, missing: false }
     latest.eligible += retained
     if (measured) {
       latest.tracked += b.mature
@@ -393,7 +396,7 @@ function renewalCoverage({ eligible, tracked, latest }) {
     (total - count) + ' 人未追踪（' + percent((total - count) / total) + '）。'
   const missing = latest.eligible - latest.tracked
   return (
-    (missing ? describe(latest.date + ' 首购批次', latest.tracked, latest.eligible) : '') +
+    (missing ? describe(latest.label, latest.tracked, latest.eligible) : '') +
     (eligible - tracked > missing ? describe('全部已到期交付未退客户', tracked, eligible) : '') +
     '请补查未追踪客户的续费情况。'
   )
@@ -444,7 +447,7 @@ function subscriptionReview(r) {
             : '订阅续费待核，请等首批满 ' + plan.days + ' 天观察期后核对续费。')
       }
     } else if (!latest.repeated) {
-      return { ...result, pending: false, risk: price + latest.date + ' 首购批次到期后尚无同客正常价续费，先复核留存。' }
+      return { ...result, pending: false, risk: price + latest.label + '到期后尚无同客正常价续费，先复核留存。' }
     }
   }
   return result
@@ -466,7 +469,7 @@ function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   }
   const actual = saleTotals(rows)
   const settled =
-    rows.every((b) => eventSupplement(b) || (b.independent && !pendingOrders(b))) && !saleReferenceIssue(rows, proofCounts)
+    rows.every((b) => deliverySupplement(b) || (b.independent && !pendingOrders(b))) && !saleReferenceIssue(rows, proofCounts)
   const { retained } = actual
   const reach = rows.reduce((sum, b) => sum + b.reach, 0)
   const observation = cohortObservation(rows, plan, cohortToday())
@@ -485,7 +488,7 @@ function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
     )
     if (subscription && retained > eligible) lines.push('另有 ' + (retained - eligible) + ' 人未到期。')
   }
-  if (early) lines.push('未到所设观察期的批次已排除，核对登记日与观察窗。')
+  if (early) lines.push('未到所设观察期的批次已排除，核对' + (batch.resource ? '激活日' : '登记日') + '与观察窗。')
   if (!plan) return { scope, lines, risks, projection }
   lines.push('每期 ' + plan.days + ' 天 · ' + plan.source)
   const { growth, evolution, tasks } = plan
@@ -678,7 +681,7 @@ function cohortForm(group) {
     rows?.map((row) => row.map((x) => (Array.isArray(x) ? x.join('/') : x)).join(', ')).join('\n')
   modal(
     '跨期复核 · ' + channel + ' · ' + price + ' 元',
-    `<form id="cohortForm" class="rdForm"><p class="rdNote">可只填观察期和来源。按首购日加观察期天数核对到期日。下方模块选填，取消勾选会移除该模块。</p>
+    `<form id="cohortForm" class="rdForm"><p class="rdNote">可只填观察期和来源。按${batch.resource ? '激活日（留空按首次实际到访日）' : '首购日'}加观察期天数核对到期日。下方模块选填，取消勾选会移除该模块。</p>
     <div class="fields">${num('days', '观察期天数（首次复购或续费）', plan?.days)}
     <label>可比口径与来源<input name="source" maxlength="240" placeholder="${group.subscription ? '如每 30 天续费，按订阅账单去重' : '如 3 月同店早餐组，按小票去重'}" value="${safe(plan?.source)}"></label></div>
     ${block(

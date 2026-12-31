@@ -83,7 +83,9 @@ function expShow(v) {
 function experimentForm() {
   modal(
     '小试数据 · ' + model(brief, choice, temp).name,
-    '<p class="muted">同一时段、可比人群、同一选择标准。先确定统计的是预约、付费还是再次选择。每组每人只计一次。</p><div class="fields expinputs">' +
+    '<p class="muted">同一时段、可比人群、同一选择标准。先确定统计的是预约、付费还是再次选择。' +
+      (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。') +
+      '</p><div class="fields expinputs">' +
       expNames
         .map(
           (n, i) =>

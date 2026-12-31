@@ -86,7 +86,7 @@ function renderExplorer() {
         ['CD', 'BC'].includes([id[2], other[2]].sort().join('')),
     ),
   )
-  const original = changed && ids.length > 1 && !blocked && model(brief, choice, temp)
+  const original = changed && ids.length > 1 && !blocked && (temp.base?.metric ? temp.base : model(brief, choice, temp))
   const auto = original && draftDemand()
   const additions =
     original
@@ -276,8 +276,7 @@ async function applyMix() {
   if (ids[0] !== choice || !validSet(ids) || mixBlocked(check) || !draftChanged()) return
   // Save the exact control first, including any manual edits.
   if (!(await savePlan())) return
-  const { name, plan, goal, old, scene, trial, opp } = model(brief, choice, temp)
-  const base = temp.base || { name, plan, goal, old, scene, trial, opp, uid: active }
+  const base = singleControl(active)
   const layers = ids.slice(1)
   const moves = Object.fromEntries(layers.map((id) => [id, layerAction(brief, id, explorer.moves)]))
   const result = combineDesign(brief, ids, base, moves)
@@ -312,7 +311,7 @@ function savedControl() {
     if (z.temp.layers || z.choice !== choice || z.brief.q !== brief.q || z.brief.t !== brief.t) return false
     if (base.uid ? z.uid !== base.uid : !temp.originStudy || z.temp.review !== temp.originStudy) return false
     const m = model(z.brief, z.choice, z.temp)
-    return ['name', 'plan', 'goal', 'scene', 'old'].every((k) => m[k] === base[k])
+    return (!base.metric || base.metric === m.metric) && ['name', 'plan', 'goal', 'scene', 'old'].every((k) => m[k] === base[k])
   })
 }
 function returnToSingle() {
@@ -469,7 +468,7 @@ function compareForm() {
       ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
       ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}
       ${prev ? `<p>${safe(plan.method)}</p>` : ''}</div>
-    <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(model(brief, choice, temp).metric)}。若只测到中间行为，请另记最终结果。</p>
+    <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(temp.base.metric || model(brief, choice, temp).metric)}。若只测到中间行为，请另记最终结果。</p>
     <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
     <div class="fields">${[
       independent ? '每组参与人数' : '参与人数',

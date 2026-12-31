@@ -336,6 +336,8 @@ const physicalTypes = ['pet', 'wear', 'device', 'care', 'food', 'house', 'other'
 const subjectHints = ['solution', 'event', 'content', 'app', 'venue', 'service', ...physicalTypes]
   .filter((t) => t !== 'other')
   .map((t) => [t, new RegExp('(?:' + types[t][1] + ')$')])
+const venueEnding =
+  /(?:店铺|店|馆|厅|卖场|超市|商超|空间|门市|商场|广场|购物中心|购物城|商业街|街区|市集|集市|市场|食堂|酒店|民宿|医院|餐饮空间|博物院|剧院|书院|美术馆|电影院|影院|幼儿园|养老院|停车场|公园|乐园|园区|展区|展位|展台|公寓|拍照亭|大堂|摄影棚|演播厅|养老社区|度假村|展览馆|剧场|水族馆|商厦|工厂|服务台|展销中心|商业中心|教培中心|专柜|档口|摊位|校园|书房|客房|体育场|健身房|咖啡吧|酒吧|书屋|诊所|驿站|洗衣房|办公室|阅览室|自习室|休息室|工作室|会议室|候车室|实验室|教室|体验中心|服务中心|活动中心|社区中心|小卖部|菜场|商铺|快闪店|门店布局|店面设计|空间设计|卖场设计|门店动线|装修布局)$/
 const objectEndings = [
   [
     'solution',
@@ -388,10 +390,7 @@ const objectEndings = [
     /(?:app|小程序|平台|软件|系统|应用|应用程序|应用市场|应用商店|网页|网站|独立站|saas|客户端|移动端|安卓端|ios端|web端|数字工具|公众号|网店|线上商城|网上商城|在线商城|网游|手游|游戏|网约车平台|小组件|插件|手机银行|小程序商城|移动支付|智能体|crm|erp|oa系统|h5|chatgpt|小工具|协作工具|分析工具|ai工具|生成工具|拍照工具|效率工具|绘图工具|办公工具|ai生图|ai绘图|ai写作|内容生成器|照片生成器|在线工具|设计工具|用户端|管理后台|操作界面|用户界面|交互界面|商品详情页|商品列表页|小程序页面|数字产品)$/,
   ],
   ['app', /(?:手机|线上|在线|微信|扫码|自助)(?:点餐|点单|下单|报修|支付|签到|选座|领券)$/],
-  [
-    'venue',
-    /(?:店铺|店|馆|厅|卖场|超市|商超|空间|门市|商场|广场|购物中心|购物城|商业街|街区|市集|集市|市场|食堂|酒店|民宿|医院|餐饮空间|博物院|剧院|书院|美术馆|电影院|影院|幼儿园|养老院|停车场|公园|乐园|园区|展区|展位|展台|公寓|拍照亭|大堂|摄影棚|演播厅|养老社区|度假村|展览馆|剧场|水族馆|商厦|工厂|服务台|展销中心|商业中心|教培中心|专柜|档口|摊位|校园|书房|客房|体育场|健身房|咖啡吧|酒吧|书屋|诊所|驿站|洗衣房|办公室|阅览室|自习室|休息室|工作室|会议室|候车室|实验室|教室|体验中心|服务中心|活动中心|社区中心|小卖部|菜场|商铺|快闪店|门店布局|店面设计|空间设计|卖场设计|门店动线|装修布局)$/,
-  ],
+  ['venue', venueEnding],
 ]
 // Peel presentation qualifiers off the right-hand noun. Keep a new object
 // intact, e.g. an app's shopping cart, an app development service, a shop's till.
@@ -422,6 +421,10 @@ function digitalSubject(s) {
 // Strip only complete trailing qualifiers. A new carrier such as 旗舰店 stays.
 const versionTail =
   /(?:(?:v?\d+(?:\.\d+)+|v\d+|pro|max|plus|mini|lite|ultra)(?:版)?|(?:20\d\d年?|测试|试验|试用|体验|试销|试制|实验|样机|升级|便携|限量|经典|新|基础|专业|标准|旗舰|联名)(?:款|版|装)|新品|试用品|测试品)$/
+// Hours, admission passes and zones qualify a place only when the remaining
+// name is itself a place. An app, service or event has its own final noun.
+const venueQualifier =
+  /(?:\d{1,2}小时(?:营业)?|全天候|无人值守|预约制|(?:分时|团体|团体分时)预约|(?:早|午|晚|上午|下午|夜间|通宵|工作日|周末|假日|高峰|低峰)场|(?:静音|安静|自习|学习|讨论|休息|阅读|办公|训练|共享|独立)区|分区|入口|动线|(?:月|季|年|周|日|会员|小时|[\d一二三四五六七八九十百]*次)卡(?:套餐)?|包月版?|日票|体验券)$/
 function objectName(q) {
   let name = norm(q)
     .replace(/[！!？?。.，,、]+$/g, '')
@@ -431,11 +434,20 @@ function objectName(q) {
     .replace(/\([^()]*\)$/, '')
     .replace(/(?:改版|设计|优化|升级|开发需求|体验优化|界面设计|设计需求)$/, '')
   while (versionTail.test(name)) name = name.replace(versionTail, '')
+  let place = name
+  while (venueQualifier.test(place)) {
+    place = place.replace(venueQualifier, '')
+    if (venueEnding.test(place)) return place
+  }
   return name
+}
+function isStudySpace(q) {
+  return /(?:自习室|自习空间|学习空间)(?:[^的里内]{0,12}店)?$/.test(objectName(q))
 }
 function isRetailSpace(b) {
   return (
     b.t === 'venue' &&
+    !isStudySpace(b.q) &&
     !/(?:健身房|休息室|工作室|办公室|展台|展厅|展馆|博物馆|体验馆|图书馆|电影院|酒店|餐厅|咖啡馆|食堂|医院|学校|公园|乐园|停车场|运动场|大堂|会议室|摄影棚|教室|养老社区)$/.test(
       objectName(b.q),
     ) &&
@@ -723,7 +735,7 @@ function choose(b) {
   )
   return { focus, inferred, ids: ids.slice(0, 6) }
 }
-function design(b, id) {
+function design(b, id, measure) {
   const a = byid.get(id),
     p = profiles[b.i],
     featured = p && p[14] === id && !b.custom,
@@ -733,7 +745,7 @@ function design(b, id) {
   const k = second ? s[1] : focus >= 0 ? focus : intent(a),
     n = needs[k],
     v = types[b.t]
-  const experience = experienceDesign(b, id)
+  const experience = experienceDesign(b, id, measure)
   if (experience) {
     const result = { id, ...experience, n, featured, second, k }
     // Explicit briefs and curated scenarios own their design and success criteria.

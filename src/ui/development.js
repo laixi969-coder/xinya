@@ -181,14 +181,17 @@ function renderDevelopment(m) {
   }
   const parent = projects.find((z) => z.uid === temp.parentId)
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
-  const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && eventCapacityNotice(temp, current)
+  const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
+  const balance = current?.subject === 'venue' && ['sales', 'review', 'gates', 'supply'].includes(rdView) && venuePassNotice(current.batches)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
       <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${notice ? `<aside class="saleReminder">${safe(notice)}
-      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', '核对场次 →')}</aside>` : ''}
+      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
+    ${balance ? `<aside class="saleReminder">${safe(balance)}
+      ${rdView === 'sales' ? '' : rdButton('sales', '核对次卡 →')}</aside>` : ''}
     ${section[rdView]()}
     <div class="rdFoot">
       ${labButton('export', '导出完整方案 ↓', 'outlined')}

@@ -1155,7 +1155,14 @@ const digitalTracks = {
     },
   },
 }
+function firstVisit(b) {
+  if (b.t !== 'venue') return false
+  const visit = /首访|初访|新客|(?:第一次|首次|初次)(?:到访|来访|到店|进店|入场|入馆|入座|来店|进场|进门|到馆|来这里)/
+  return [b.vals?.[0], b.vals?.[1], b.vals?.[2], b.signal].some((v) => visit.test(v))
+}
 function experienceTrack(b) {
+  if (firstVisit(b))
+    return { ...experienceTracks.venue, group: '将首次到访者随机分成两组，让不同组分别体验' }
   if (b.t === 'app' && !b.match) return digitalTracks[appTask(b.q)] || experienceTracks.app
   if (b.t === 'content') {
     if (contentMedia(b.q)) return mediaTrack
@@ -1166,7 +1173,8 @@ function experienceTrack(b) {
 }
 function experienceTerms(b) {
   if (b.t !== 'venue') return experienceTrack(b)?.terms || null
-  if (!isRetailSpace(b)) return /图书馆|阅览室|借阅室/.test(b.q) ? libraryTerms : venueTerms
+  if (!isRetailSpace(b))
+    return !isStudySpace(b.q) && /图书馆|阅览室|借阅室/.test(b.q) ? libraryTerms : venueTerms
   const fresh = freshRetail(b)
   if (fresh)
     return {
@@ -1185,13 +1193,14 @@ function experienceTerms(b) {
     ? { ...retailTerms, 分区: '把零食货架按通勤随手吃、办公室分享、周末聚会分区，各区入口标出口味和价格带' }
     : retailTerms
 }
-function experienceDesign(b, id) {
+function experienceDesign(b, id, measure) {
   const track = experienceTrack(b)
   if (!track) return null
   const { r, c } = byid.get(id)
   const terms = experienceTerms(b)
   const cell = track.changes?.[id] || track.methods[r][c]
-  const [label, action, metric] = cell.replace(/\{([^}]+)\}/g, (_, key) => terms[key]).split('|')
+  const [label, action, suggested] = cell.replace(/\{([^}]+)\}/g, (_, key) => terms[key]).split('|')
+  const metric = measure || suggested
   const zone = track.rows[r]
   const channel = track.channel || (isRetailSpace(b) ? '门店' : '场所')
   const route = track.route || '从入口经目标区到' + terms.终
@@ -1409,7 +1418,7 @@ function combineDesign(b, ids, base, moves) {
 function mixTrial(base, b, ids) {
   const track = experienceTrack(b)
   const measures = track
-    ? unique([design(b, ids[0]).metric, ...ids.slice(1).map((id) => experienceDesign(b, id).metric)])
+    ? unique([base.metric || design(b, ids[0]).metric, ...ids.slice(1).map((id) => experienceDesign(b, id).metric)])
     : unique(ids.slice(1).map((id) => needs[intent(byid.get(id))].metric))
   return (
     (track?.setting || '') +

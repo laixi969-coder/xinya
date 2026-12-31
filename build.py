@@ -28,6 +28,7 @@ SCRIPTS = [
     "opportunity",
     "spec",
     "category",
+    "venue-pass",
     "sales",
     "landscape",
     "supply",

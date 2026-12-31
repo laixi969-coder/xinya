@@ -82,6 +82,8 @@ function readPlan(z) {
       (!Array.isArray(z.temp.layers) ||
         !validSet([z.choice, ...z.temp.layers]) ||
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
+    (z.temp.base?.metric !== undefined &&
+      (typeof z.temp.base.metric !== 'string' || !z.temp.base.metric.trim() || z.temp.base.metric.length > 4000)) ||
     (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
     (z.temp.gapEdited !== undefined && z.temp.gapEdited !== true) ||
     (z.temp.relationChoice !== undefined &&
@@ -355,7 +357,11 @@ function phase(i, label, body) {
   return '<section class="phase"><h3><span>0' + i + '</span>' + label + '</h3>' + body + '</section>'
 }
 function model(b, c, ed = {}) {
-  let d = design(b, c),
+  // A saved task sheet takes precedence over the control snapshot and the
+  // matrix suggestion. Keep authored proposals and test instructions intact.
+  const criterion = ed.spec?.items[0]
+  const measure = criterion?.metric || ed.base?.metric
+  let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
     [user, scene, job, pain, old, part, option, pair, channel, metric] = b.vals,
@@ -367,9 +373,10 @@ function model(b, c, ed = {}) {
     metric = s[10]
     channel = s[11]
   }
-  if (!b.custom && d.metric) metric = d.metric
+  if (measure) metric = measure
+  else if (!b.custom && d.metric) metric = d.metric
   let name = ed.name || d.title,
-    goal = ed.goal || job,
+    goal = ed.goal || criterion?.promise || job,
     plan = ed.plan || d.what,
     trial = ed.trial || d.trial,
     opp =
@@ -417,6 +424,7 @@ function model(b, c, ed = {}) {
   }
   return {
     t: b.t,
+    firstVisit: firstVisit(b),
     delivery: deliveryProfile(b),
     methods,
     d,
@@ -444,6 +452,11 @@ function model(b, c, ed = {}) {
     why,
     guide,
   }
+}
+function singleControl(uid) {
+  if (temp.base) return temp.base
+  const { name, plan, goal, old, scene, trial, opp, metric } = model(brief, choice, temp)
+  return { name, plan, goal, old, scene, trial, opp, metric, uid }
 }
 function drawPlan() {
   const b = brief,

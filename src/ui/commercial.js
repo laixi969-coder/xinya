@@ -214,8 +214,10 @@ function businessPanel(check) {
     <div id="bizResult" role="status"></div>
     <div id="bizPending" hidden>试算尚未存档。选定一路另存，或${mixButton('restoreBusiness','撤销试算修改')}。${temp.layers ? mixButton('reviewBusiness','返回已存方案复核') : ''}</div>
     <details class="bizEdit" ${c.open ? 'open' : ''}><summary>调整经营假设　<span>单价、销量、备量、产能与支出</span></summary>
-      <div class="bizPeriod"><label>共同周期　<input id="bizPeriod" maxlength="32" value="${safe(c.period)}"></label>
+      <div class="bizPeriod"><label>共同周期　<input id="bizPeriod" ${brief.t === 'venue' ? 'list="venuePeriods"' : ''} maxlength="32" value="${safe(c.period)}"></label>
         <span>计量单位　${safe(unit)}</span>${mixButton('restoreBusiness',temp.commercial ? '还原存档假设' : '恢复示例')}</div>
+      ${brief.t === 'venue' ? `<datalist id="venuePeriods"><option value="一个营业日"></option><option value="一个预约时段"></option></datalist>
+      <small>分时接待可选「一个预约时段」，按同一分区同时使用的席位核对。选「一个营业日」则合计全天到访人次。</small>` : ''}
       <div class="bizGrid"><span></span>${heading}
         ${Object.entries(businessFields).map(([k,label]) => `<span>${label}</span>` +
           c.routes.map((r,i) => `<input type="text" inputmode="${['volume','stock','capacity'].includes(k) ? 'numeric' : 'decimal'}" maxlength="16"
@@ -323,7 +325,6 @@ async function chooseBusiness(index) {
   const editor = temp
   const uid = () => crypto.randomUUID().replaceAll('-','')
   const control = active || uid()
-  const {name,plan,goal,old,scene,trial,opp} = model(brief,choice,temp)
   const draft = {
     name: (brief.q + ' · ' + r.title).slice(0,80), goal:c.goal,
     plan: [r.offer, ...r.steps.map(s => s.action), r.channel + ' → ' + r.delivery].join('\n'),
@@ -331,7 +332,7 @@ async function chooseBusiness(index) {
     trial: [check.stage === 'cost' || check.stage === 'repair' ? check.label : '',r.test,
       '整套方案与旧做法、原单一版分组比较，再在同一路径内逐项撤去。'].filter(Boolean).join('。'),
     screening:check.label, alternative:true, commercial, ...routeFactors(r),
-    base:temp.base || {name,plan,goal,old,scene,trial,opp,uid:control},
+    base:singleControl(control),
     ...priorReference(brief.q), ...projectBranch(temp,control),
   }
   const date = new Date().toLocaleDateString('zh-CN')
