@@ -11,6 +11,7 @@ const body = [
   'opportunity',
   'spec',
   'sales',
+  'cohorts',
   'landscape',
   'gates',
   'supply',
@@ -807,6 +808,65 @@ test('内部项目不能把已排除的材料计作第二期使用', () => {
   assert.equal(check()[6].done, true)
 })
 
+test('服务工单按履约、满额、核账和反证分别指向可处理的页面', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '服务试点'
+  const check = (patch, target, reason) => {
+    const gates = lib.gateChecks(t, { t: 'service' }, { ...study, ...patch })
+    for (const i of [4, 6, 7]) {
+      assert.equal(gates[i].done, false)
+      assert.equal(gates[i].target, target, 'G' + i + ' · ' + gates[i].detail)
+      assert.match(gates[i].detail, reason)
+    }
+  }
+  const changed = (patch) => ({ batches: [firstBatch, { ...secondBatch, ...patch }] })
+  check(changed({ paid: 6 }), 'sales', /付款未交付/)
+  const full = { stockouts: 25, paid: 0, delivered: 0, variable: 0, fixed: 0, spend: 0, repeat: 0 }
+  check(changed(full), 'supply', /满额/)
+  check(changed({ ...full, fixed: 20 }), 'supply', /满额.*支出/)
+  check(changed({ partial: 70 }), 'cost', /未获正结余/)
+  check({ period: '', actual: false }, 'sales', /带入测算/)
+  check({ actual: false }, 'cost', /确认实账/)
+  check({ payer: '  ' }, 'research', /付款方/)
+  const ev = [...study.ev, { ...cycle, kind: 'reject', id: 'E2' }]
+  check({ ev }, 'research', /弃用/)
+  check({ ev, cost: { ...study.cost, capacity: '1' } }, 'research', /弃用/)
+  check({ ev, batches: [{ ...firstBatch, sampleId: 'older' }] }, 'research', /拒绝|弃用/)
+})
+
+test('订阅缺付款方或账目来源时，G4 指向相应表单，G6 的续费提示仍去台账', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '应用试运行'
+  for (const [field, target] of [['payer', 'research'], ['book', 'cost']]) {
+    const gates = lib.gateChecks(t, { t: 'app' }, { ...study, kind: 'subscription', [field]: '' })
+    assert.equal(gates[4].target, target)
+    assert.match(gates[6].detail, /续费/)
+    assert.equal(gates[6].target, 'sales')
+    assert.equal(gates[7].target, 'sales')
+  }
+})
+
+test('新版未验收先整改，通过后先复核关键任务，再登记新版交易', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '服务试点'
+  const newer = { ...sample, id: 'new', name: '新版', checks: [{ result: 'fail' }], fix: '按单备件' }
+  t.samples.push(newer)
+  const review = () => lib.gateChecks(t, { t: 'service' }, study)[7]
+  assert.equal(review().target, 'sample')
+  assert.match(review().detail, /按单备件/)
+  t.team = { tasks: [{ stage: 3, critical: true, status: '待复核', title: '复核工单' }] }
+  assert.equal(review().target, 'sample')
+  t.samples.push({ ...sample, id: 'retest', name: '复测版' })
+  assert.equal(review().target, 'team')
+  assert.match(review().detail, /复核工单/)
+  t.team.tasks[0].status = '已通过'
+  assert.equal(review().target, 'sales')
+  assert.equal(review().done, false)
+})
+
 test('原型收款后先处理未结订单和真实亏损，处理完再去验收应用试运行', () => {
   const { t, sample, study } = pilotFixture()
   delete t.supply
@@ -1157,4 +1217,19 @@ test('已签 G7 的结论随交易更正、移除和需求反证暂停，签字�
     assert.doesNotMatch(lib.projectJudgement(updated, t).resource, /扩大/)
   }
   assert.deepEqual(t.gates.history, [decision])
+})
+
+test('跨版履约提醒分开统计旧版和未绑定批次，不重复计入本版或已交付后退款的订单', () => {
+  const spec = { id: 'spec1' }
+  const sample = { id: 'sample1', name: '首版', stage: '功能样', date: '2026-02-02', spec, checks: [{ result: 'pass' }] }
+  const current = { ...firstBatch, delivered: 2 }
+  const old = { ...firstBatch, id: 'sale3', sampleId: 'sample0', sampleName: '早期版', proof: '早期', delivered: 4, refunded: 1 }
+  const older = { ...old, id: 'sale4', proof: '早期追加', delivered: 3 }
+  const unbound = { ...secondBatch, sampleId: '', sampleName: '', delivered: 4 }
+  const report = (...batches) => lib.salesReport({ ...record, batches }, { spec, samples: [sample] })
+  const mixed = report(current, old, older, unbound)
+  assert.match(mixed, /旧版仍有 3 单已付款未交付/)
+  assert.match(mixed, /未绑定批次仍有 1 单已付款未交付/)
+  assert.doesNotMatch(report(unbound), /旧版仍有/)
+  assert.doesNotMatch(report(current, { ...old, delivered: 5 }), /仍有 .* 单已付款未交付/)
 })

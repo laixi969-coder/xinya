@@ -199,7 +199,7 @@ function receiptDraft(mode, text, t, study) {
     if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
     changes.push(
       '本版导入后结余 ' + saleMoney(totals.balance),
-      ledgerRisk(current) || current.saleRestriction || trialPeriods(current, t).restriction,
+      ledgerRisk(current)?.detail || current.saleRestriction || trialPeriods(current, t).restriction,
     )
     patch = { batches }
   } else {

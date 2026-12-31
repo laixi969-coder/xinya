@@ -226,18 +226,27 @@ function saleBinding(rows) {
 // batch, even special samples and campaigns with costs but no completed sales.
 function ledgerRisk(r, groups) {
   const rows = r?.batches || []
-  if (!rows.length) return ''
-  if (!saleTotals(rows).valid) return '试销合计超出精确到分的范围，请分期核对。'
-  if (rows.some((b) => b.paid > b.delivered)) return '尚有付款未交付的订单，先核对履约及退款。'
+  if (!rows.length) return null
+  if (!saleTotals(rows).valid) return { target: 'sales', detail: '试销合计超出精确到分的范围，请分期核对。' }
+  if (rows.some((b) => b.paid > b.delivered))
+    return { target: 'sales', detail: '尚有付款未交付的订单，先核对履约及退款。' }
   for (const b of rows) {
     const balance = saleTotals([b]).balance
-    if (!b.delivered && balance < 0) return '有批次零交付仍产生支出，先核对获客与备货损失。'
-    if (b.stockouts && !b.paid) return '本批缺货或满额且零成交，补足供给后再验证付款意愿。'
-    if (!b.paid && b.reach) return '有批次真实触达后没有购买，先核对拒绝原因、报价和客群。'
-    if (b.delivered && b.delivered === b.refunded) return '有交付后全部退款的批次，先核对退款与履约。'
+    if (b.stockouts && !b.paid)
+      return {
+        target: 'supply',
+        detail: '本批缺货或满额且零成交，补足供给后再验证付款意愿。' +
+          (balance < 0 ? '本批已产生支出，请一并核对损失。' : ''),
+      }
+    if (!b.delivered && balance < 0)
+      return { target: 'cost', detail: '有批次零交付仍产生支出，先核对获客与备货损失。' }
+    if (!b.paid && b.reach)
+      return { target: 'sales', detail: '有批次真实触达后没有购买，先核对拒绝原因、报价和客群。' }
+    if (b.delivered && b.delivered === b.refunded)
+      return { target: 'sales', detail: '有交付后全部退款的批次，先核对退款与履约。' }
     if (b.delivered && balance <= 0 && b.bias === 'regular')
-      return '本版有正常价交付批次未获正结余，先复核成本与周期'
-    if (balance < 0) return '特殊样本存在亏损，先核对试销预算与项目总支出。'
+      return { target: 'cost', detail: '本版有正常价交付批次未获正结余，先复核成本与周期' }
+    if (balance < 0) return { target: 'cost', detail: '特殊样本存在亏损，先核对试销预算与项目总支出。' }
   }
   // Changing the price doesn't create more capacity. Include promotional
   // and refunded deliveries that shared the audited window and channel.
@@ -255,10 +264,10 @@ function ledgerRisk(r, groups) {
       )
       const total = same.reduce((n, b) => n + b.delivered, 0)
       if (total > limit && total > match.total.orders)
-        return '同期同渠道含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。'
+        return { target: 'cost', detail: '同期同渠道含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。' }
     }
   }
-  return ''
+  return null
 }
 
 function salesGroups(r) {
@@ -396,7 +405,7 @@ function salesEvidence(r) {
   const groups = salesGroups(r)
   const matched = groups.find((g) => g.aligned)
   const ledgerIssue = ledgerRisk(r, groups)
-  const risk = ledgerIssue || r.saleRestriction || ''
+  const risk = ledgerIssue?.detail || r.saleRestriction || ''
   const confirmed = !!r.actual && (!rows.length || !!matched)
   const complete = !risk && !!matched?.rows[0].sampleId && matched.repeatable
   const summary =
@@ -432,6 +441,34 @@ function salesStatus(r, j = judge(r || { ev: [] })) {
     j.cost.low ||
     j.cost.over
   const done = j.items.every((x) => x.tag === '有支持')
+  // The workbench and G4/G6 link to the form that can resolve the same evidence gap.
+  function action() {
+    const { ledgerIssue, complete, confirmed } = j.sales
+    if (ledgerIssue) {
+      // A provisional version's bill must be checked before switching to the next version.
+      const target = r.saleRestriction && ledgerIssue.target === 'cost' ? 'sales' : ledgerIssue.target
+      const title = { sales: '先复核试销台账', supply: '先补足交付能力', cost: '先修补成本与交付' }[target]
+      return { target, title, detail: ledgerIssue.detail }
+    }
+    if (j.items[0].tag === '有反证')
+      return { target: 'research', title: '暂停当前需求假设', detail: j.items[0].why }
+    if (j.items[1].tag === '有反证')
+      return { target: 'research', title: '修补方案，复查弃用', detail: j.items[1].why }
+    if (blocked) return { target: r?.saleRestriction ? 'sales' : 'cost', title: j.resource, detail: j.why }
+    if (complete && !r.payer?.trim())
+      return {
+        target: 'research',
+        title: '补充付款与决策方',
+        detail: '在验证条件中填写实际付款方，区分使用者、采购人和验收人。',
+      }
+    if (complete && !done)
+      return {
+        target: 'cost',
+        title: '核对成本并确认实账',
+        detail: confirmed ? '在成本测算中核实同期可交付上限和账目来源。' : j.sales.summary,
+      }
+    return { target: 'sales', title: '继续小试，核对交付与成本', detail: j.items[2].why }
+  }
   return {
     label: done
       ? '已核对多批交付'
@@ -440,7 +477,7 @@ function salesStatus(r, j = judge(r || { ev: [] })) {
         : r?.batches?.length
           ? r.batches.length + ' 批待复核'
           : '待试销',
-    detail: blocked ? j.why : j.items[2].why,
+    ...action(),
     done,
     blocked,
   }
@@ -510,13 +547,31 @@ function ledgerSummary(r) {
       : '合计金额超限')
   )
 }
+// An archived batch can still need service, but it cannot support the current version.
+function saleFollowUp(r, current) {
+  let first = '', previous = 0, unbound = 0
+  for (const b of r?.batches || []) {
+    if (b.paid <= b.delivered || current.batches.includes(b)) continue
+    first ||= b.id
+    if (b.sampleId) previous += b.paid - b.delivered
+    else unbound += b.paid - b.delivered
+  }
+  if (!first) return
+  const pending = [
+    previous && `旧版仍有 ${previous} 单已付款未交付`,
+    unbound && `未绑定批次仍有 ${unbound} 单已付款未交付`,
+  ].filter(Boolean).join('，')
+  return { first, message: pending + '。请核对履约和退款，这些订单不计入本版。' }
+}
 function salesReport(r, t = salesPlan(r)) {
   if (!r?.batches?.length) return ''
   const current = scopedSales(r, t)
+  const followUp = saleFollowUp(r, current)
   return [
     '## 试销台账 · 本版',
     salesStatus(current).detail,
     ledgerSummary(current),
+    ...(followUp ? [followUp.message] : []),
     '首单一人一单。交付含交付后全退，复购单独追踪。金额单位为元，按用户所填凭据核对。',
     ...r.batches.map((b, i) =>
       [
@@ -540,9 +595,8 @@ function saleButton(action, text, id = '', cls = 'linkbtn') {
     '</button>'
   )
 }
-function salesPanel(r) {
+function salesPanel(r, current) {
   const rows = r?.batches || []
-  const current = scopedSales(r, temp)
   const sample = currentSaleSample(temp)
   const judgement = judge(current || { ev: [] })
   const status = salesStatus(current, judgement)
@@ -560,6 +614,7 @@ function salesPanel(r) {
             .map(
               (b, i) => `
       <div class="rdRow"><div class="saleLine"><strong>第 ${i + 1} 批 · ${safe(saleLabel(b))}${current.batches.includes(b) ? '' : ' · 历史参照'}</strong>
+      ${b.paid > b.delivered ? `<strong class="risk"> · ${b.paid - b.delivered} 单待交付</strong>` : ''}
       ${saleSummary(b)
         .map((s) => '<p class="rdNote">' + safe(s) + '</p>')
         .join('')}</div>
@@ -702,6 +757,13 @@ if (typeof document !== 'undefined')
     const r = linkName(temp)
     const row = r?.batches?.find((b) => b.id === batch)
     if (!row) return toast('找不到该批次，请刷新后重试。')
+    if (sale === 'followUp') {
+      if (rdView !== 'sales') switchDevelopment('sales', false)
+      const edit = $('rdPanel').querySelector(`[data-sale="edit"][data-batch="${row.id}"]`)
+      edit.focus({ preventScroll: true })
+      edit.closest('.rdRow').scrollIntoView({ block: 'center' })
+      return
+    }
     if (sale === 'edit') return saleForm(row)
     if (sale === 'remove') {
       button.textContent = '确认移除？'

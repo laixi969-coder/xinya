@@ -49,14 +49,14 @@ function developmentState(t, m, stages) {
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     const pilot = sample.done && m.delivery && pilotEvidence(latestSample(t), m.delivery)
     const needsVersion = r?.saleRestriction && (!r.batches.length || pilot?.missingStage)
+    const saleStep = [sales.target, sales.title, sales.detail]
     // Switching versions archives current orders. Resolve actual ledger problems first.
-    if (sales.blocked && r?.saleRestriction && j.sales.ledgerIssue)
-      return ['sales', '先复核试销台账', j.sales.ledgerIssue]
-    if (sales.blocked && (needsVersion || r?.trialPeriods?.restriction) && !j.items.some((x) => x.tag === '有反证')) {
+    if (sales.blocked) {
+      if (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证')) return saleStep
+      if (!needsVersion && !r?.trialPeriods?.restriction) return saleStep
       if (limit && limit[0] !== 'sales') return limit
-      if (r.trialPeriods?.restriction) return ['sales', j.resource, j.why]
+      if (r.trialPeriods?.restriction) return saleStep
     } else {
-      if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
       if (limit) return limit
       if (!research.done) return ['research', '先核实用户付出的代价', j.what]
     }
@@ -86,12 +86,10 @@ function developmentState(t, m, stages) {
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
     if (sales.done) return [j.sales.crossDay ? 'gates' : 'sales', j.resource, j.what + ' ' + j.halt]
-    if (j.sales.complete && !r.payer?.trim())
-      return ['research', '补充付款与决策方', '在验证条件中填写实际付款方，区分使用者、采购人和验收人。']
-    return ['sales', '继续小试，核对交付与成本', sales.detail]
+    return saleStep
   }
   const [target, title, reason] = next()
-  return { checks, target, title, reason }
+  return { checks, target, title, reason, current: r }
 }
 function developmentText(t, m) {
   const sections = developmentSections(m)
@@ -109,7 +107,7 @@ function rdButton(key, label, style = 'linkbtn') {
 }
 function renderDevelopment(m) {
   const r = linkName(temp)
-  const { checks, target, title, reason } = developmentState(temp, m)
+  const { checks, target, title, reason, current } = developmentState(temp, m)
   const nav = $('rdNav')
   const panel = $('rdPanel')
   const atPlan = rdView === 'design'
@@ -143,12 +141,12 @@ function renderDevelopment(m) {
     supply: () => supplyPanel(temp, m, r),
     spec: () => specPanel(temp, m, r),
     sample: () => samplePanel(temp, m, r),
-    sales: () => salesPanel(r),
+    sales: () => salesPanel(r, current),
     category: () => {
-      const origins = buyerOrigins(scopedSales(r, temp)?.batches || [])
+      const origins = buyerOrigins(current?.batches || [])
       return (
         categoryPanel(temp, m, r) +
-        (r?.batches?.length || r?.cohorts ? `<div class="rdSection"><b>复购与新增消费复核</b><p>${safe(cohortsSummary(scopedSales(r,temp),temp))}</p>${rdButton('sales','核对各期对照 →')}</div>` : '') +
+        (r?.batches?.length || r?.cohorts ? `<div class="rdSection"><b>复购与新增消费复核</b><p>${safe(cohortsSummary(current,temp))}</p>${rdButton('sales','核对各期对照 →')}</div>` : '') +
         (origins
           ? `<div class="rdSection"><b>试销时顾客原来的选择</b><p>${safe(origins)}</p>
           <p class="rdNote">按当前版本各批首单汇总，包含特殊样本，可能跨批重复。用来找访谈对象，不能单独证明品类增量。</p>
@@ -175,9 +173,12 @@ function renderDevelopment(m) {
         <button type="button" data-art="enter" class="linkbtn">${studioTitle(brief)} ↗</button></div>`,
   }
   const parent = projects.find((z) => z.uid === temp.parentId)
+  const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
       <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
+    ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
+      ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${section[rdView]()}
     <div class="rdFoot">
       ${labButton('export', '导出完整方案 ↓', 'outlined')}

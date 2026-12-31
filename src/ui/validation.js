@@ -299,7 +299,7 @@ function trialRevision(t, current) {
   const ranking = line || calc
   const below = !ranking.leaders.includes(i) || ranking.leaders.length !== 1
   const hold =
-    ledgerRisk(current) ||
+    ledgerRisk(current)?.detail ||
     restriction ||
     lineHold(line) ||
     (line && b.oldOrders == null ? '缺少同期老款实销，请核实产品线增量。' : '') ||

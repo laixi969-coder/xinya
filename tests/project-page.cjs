@@ -73,6 +73,10 @@ module.exports = async function projectPage(t, width, project, cell, topic) {
     await click('[data-sale=confirmCost]')
     await p.waitForSelector('#modal', { state: 'hidden' })
     await click('#rdPanel [data-rd=cost]')
+    await confirmCost(orders, capacity, book)
+  }
+
+  async function confirmCost(orders, capacity, book) {
     assert.equal(Number(await p.inputValue('#rNumbers [name=orders]')), orders)
     const actual = '#rNumbers [name=actual]'
     assert.equal(await p.isChecked(actual), false)
@@ -83,19 +87,38 @@ module.exports = async function projectPage(t, width, project, cell, topic) {
     assert.ok(await p.isChecked(actual))
   }
 
+  async function checkArrival(selector, target, from) {
+    await click(selector)
+    let arrived
+    if (await p.isVisible('#rNumbers')) arrived = 'cost'
+    else if (await p.isVisible('#rContent [data-r=add]')) arrived = 'research'
+    else if (await p.isVisible('#req')) arrived = await p.innerText('#rNav .on')
+    else arrived = await p.getAttribute('#rdNav [aria-pressed=true]:visible', 'data-rd')
+    assert.equal(arrived, target, from + ' → ' + target)
+  }
+
+  async function checkGates(target, status, stages = [4, 6, 7]) {
+    for (const i of stages) {
+      await nav('gates')
+      assert.match(await gate(i), status, 'G' + i)
+      await checkArrival('.gatePath button:has-text("G' + i + '")', target, 'G' + i)
+    }
+  }
+
   // Test the target's "查看评审依据" first, so the last click always lands on the intended page.
   async function follow(target, title) {
     const keys = await p.locator('#rdNav [data-rd]').evaluateAll((nodes) => nodes.map((node) => node.dataset.rd))
-    assert.ok(keys.includes(target))
+    const external = ['cost', 'research'].includes(target)
+    assert.ok(external || keys.includes(target))
     assert.ok(new Set(keys).size >= 12)
-    for (const key of [target, ...keys.filter((k) => k !== target)]) {
+    const sources = external ? keys : [target, ...keys.filter((k) => k !== target)]
+    for (const key of sources) {
       await nav(key)
       const footer = key === 'design' ? '#planFoot .rdNext' : '#rdPanel .rdNext'
-      assert.match(await p.innerText(footer + ' b'), title, key + ' → ' + target)
+      const heading = await p.innerText(footer + ' b')
       const expected = key === target ? 'review' : target
-      await click(footer + ' button')
-      assert.equal(await p.isVisible('#req'), false, key + ' → ' + expected)
-      assert.equal(await p.getAttribute('#rdNav [aria-pressed=true]:visible', 'data-rd'), expected, key)
+      await checkArrival(footer + ' button', expected, key)
+      assert.match(heading, title, key + ' → ' + target)
     }
   }
 
@@ -122,5 +145,5 @@ module.exports = async function projectPage(t, width, project, cell, topic) {
   assert.equal(await p.innerText('#plan .planSteps'), topic.change)
   assert.ok((await p.innerText('#plan')).includes(topic.test))
   await click('#plan [data-lab=save]')
-  return { p, click, nav, panel, gate, fill, submit, sign, projectList, importRows, reconcile, follow, reopenCompleted }
+  return { p, click, nav, panel, gate, fill, submit, sign, projectList, importRows, reconcile, confirmCost, follow, checkGates, reopenCompleted }
 }

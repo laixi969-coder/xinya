@@ -80,7 +80,7 @@ function routeSummary(c) {
 // Observations remain scoped to the current version. A sale is not necessarily
 // one modeled unit, so do not subtract these totals from a hypothetical period.
 function lossWarning(study) {
-  return ledgerRisk(study) || study?.saleRestriction || ''
+  return ledgerRisk(study)?.detail || study?.saleRestriction || ''
 }
 function commercialEvidence(t) {
   const own = linkName(t)

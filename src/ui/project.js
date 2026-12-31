@@ -30,7 +30,7 @@ function recommendationHold(t, r) {
   if (r.pyramid && pyramidStale(r)) return pyramidReview
   if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
   const current = scopedSales(r, t)
-  return ledgerRisk(current) || current.saleRestriction ||
+  return ledgerRisk(current)?.detail || current.saleRestriction ||
     (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
 }
 // Both G5 and the investment recommendation use the same accepted sample and supply evidence.
@@ -174,10 +174,10 @@ function gateChecks(t, m, study) {
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const salesTarget = technical && pilot.missingStage && !j.sales.ledgerIssue ? 'sample' : 'sales'
+  const salesTarget = technical && pilot.missingStage && !j.sales.ledgerIssue ? 'sample' : sales.target
   const salesGroup = j.sales.group
   const usage = j.items[1].plus.filter((e) => e.kind === 'use')
-  const business = row(salesTarget, sales)
+  const business = { ...sales, target: salesTarget }
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
     business.detail =
@@ -214,7 +214,7 @@ function gateChecks(t, m, study) {
     commercial.detail += ' 原试算（待复核）　' + routeSummary(t.commercial) + '。' +
       (revision.text || routeExperiment(t.commercial).threshold)
   }
-  const renewal = r?.kind === 'subscription' && subscriptionRisk(r)
+  const renewal = !sales.blocked && r?.kind === 'subscription' && subscriptionRisk(r)
   const launch = j.noncommercial
     ? test(
         'research',
@@ -225,7 +225,7 @@ function gateChecks(t, m, study) {
         commercial.blocked,
       )
     : test(
-        salesTarget,
+        renewal ? 'sales' : salesTarget,
         sales.done && j.sales.crossDay && !renewal,
         r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
         renewal ? '待核实同客续费' : '待跨期验证',
@@ -279,7 +279,7 @@ function gateChecks(t, m, study) {
     if (!todo.length) return
     const current = rows[stage]
     rows[stage] = {
-      target: 'team',
+      target: stage === 3 && acceptance.blocked ? 'sample' : 'team',
       done: false,
       blocked: true,
       label: todo.length + ' 项关键任务未结',
@@ -289,10 +289,12 @@ function gateChecks(t, m, study) {
   for (let i = 0; i < rows.length; i++) checkTasks(i)
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
-  const hold = recommendationHold(t, study)
+  // G4 already describes a blocked ledger. Do not promote the same warning above
+  // an earlier failed pilot or an outstanding review for the current version.
+  const hold = !sales.blocked && recommendationHold(t, study)
   // Surface the actual blocker before a routine missing step, including on the dashboard.
   const requirements = [
-    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : salesTarget, blocked: true, detail: hold },
+    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
     ...rows,
     trial?.blocked && row('gates', trial),
     comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },

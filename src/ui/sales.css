@@ -15,6 +15,14 @@
   margin: 4px 0 0;
   font-variant-numeric: tabular-nums;
 }
+.saleReminder {
+  margin-bottom: 16px;
+  padding: 9px 14px;
+  background: #fff6ed;
+  color: #823b17;
+  border-radius: 8px;
+  font-size: 14px;
+}
 #saleForm .saleCheck {
   display: flex;
   align-items: center;
