@@ -8134,7 +8134,14 @@ function experienceBrief(q, t) {
       '重复说明次数、等待时长与按约完成率',
     ]
 }
-function identify(q, override = '') {
+// Treat deployment plus joint acceptance as an integration, even if the title ends in “App”.
+function enterpriseDelivery(q, context = '') {
+  const name = (q || '').normalize('NFKC')
+  return /企业解决方案|系统集成|(?:智能|自动化)(?:仓储|物流|制造|分拣)(?:系统|解决方案)(?:$|[（(+])/.test(name) ||
+    (/部署|实施|集成|联调/.test(context) && /联签|联合签收|联合验收|终验|分期验收/.test(context) &&
+      /接口|系统|终端|软件|ERP|WMS|MES/i.test(name + context))
+}
+function identify(q, override = '', context = '') {
   const raw = objectName(q)
   const s = caseBrands.has(raw) ? '' : digitalSubject(raw.replace(/(app)(?:单独|单独版|独立版)$/, '$1'))
   const connected = isConnectedDevice(q, override)
@@ -8160,6 +8167,7 @@ function identify(q, override = '') {
   const moreSpecific = rule && suffix && suffix[0].length > s.match(rule[1])[0].length
   const explicit =
     override ||
+    (enterpriseDelivery(q, context) && 'solution') ||
     (connected && 'device') ||
     caseSubjects.get(norm(q)) ||
     caseSubjects.get(s) ||
@@ -8187,7 +8195,7 @@ function identify(q, override = '') {
       pet: '备好宠物下一次要用的物品',
       house: '方便取用并放回原处',
     }[t] || '独立完成第一次使用'
-  const vals = connected ? deviceBrief(q) : p
+  const vals = t === 'device' && connected ? deviceBrief(q) : p
     ? p.slice(2, 12)
     : experienceBrief(q, t) || [
         '首次尝试' + q + '的人',
@@ -8545,6 +8553,7 @@ const expNames = [
 ]
 function experimentStats(v, countUnit) {
   if (!v || v.every((x) => x === '')) return { text: '', ok: true }
+  const site = countUnit === 'site'
   const device = countUnit === 'device'
   let [oldN, oldY, newN, newY, price, cost, fixed] = v.map(Number),
     error = (text) => ({ text, ok: false })
@@ -8563,7 +8572,7 @@ function experimentStats(v, countUnit) {
   let s = ''
   if (v.slice(0, 4).some((x) => x !== '')) {
     if (v.slice(0, 4).includes('') || !oldN || !newN || oldY > oldN || newY > newN)
-      return error(device ? '请填齐两组设备数，参与设备数要大于零，达标设备数不能超过参与设备数。' :
+      return error(site ? '请填齐两组站点数，达标站点不能多于受测站点。' : device ? '请填齐两组设备数，参与设备数要大于零，达标设备数不能超过参与设备数。' :
         '请填齐两组人数，参与人数要大于零，实际选择人数不能超过参与人数。')
     let a = (oldY / oldN) * 100,
       b = (newY / newN) * 100,
@@ -8575,7 +8584,7 @@ function experimentStats(v, countUnit) {
             ? '相差不足 0.01 个百分点'
             : (d > 0 ? '高出 ' : '低于 ') + Math.abs(d).toFixed(2) + ' 个百分点'
     s =
-      (device ? '首次配对独立分组，按达标设备数 / 参与设备数统计。' : '') + '旧版 ' +
+      (site ? '两组按验收达标站点数 / 受测站点数统计。' : device ? '首次配对独立分组，按达标设备数 / 参与设备数统计。' : '') + '旧版 ' +
       oldY +
       '/' +
       oldN +
@@ -8590,7 +8599,7 @@ function experimentStats(v, countUnit) {
       '%），新版与旧版相比' +
       delta +
       '。' +
-      (device ? '复测请另用未配对设备和首次使用者。' :
+      (site ? '另选可比站点复测，逐项保留验收凭证。' : device ? '复测请另用未配对设备和首次使用者。' :
         d > 0 ? '换一批目标用户再测，追踪下次主动选择。' : '先问未选择者为什么放弃，再决定改哪一步。') +
       ' 仅描述本次样本，无法确认因果。'
   }
@@ -8621,17 +8630,19 @@ function expShow(v, unit) {
 }
 function experimentForm() {
   const current = model(brief, choice, temp)
-  const device = temp.experiment?.slice(0, 4).some(x => x !== '') ? temp.experimentUnit === 'device' : current.firstPair
-  const names = device ? ['旧版参与设备数', '旧版达标设备数', '新版参与设备数', '新版达标设备数', ...expNames.slice(4)] : expNames
-  const guide = device ? firstPairProtocol + '按「' + safe(current.metric) + '」判断达标。' + safe(current.deviceTarget) :
+  const recorded = temp.experiment?.slice(0, 4).some(x => x !== '')
+  const device = recorded ? temp.experimentUnit === 'device' : current.firstPair
+  const site = recorded ? temp.experimentUnit === 'site' : !!current.acceptance
+  const names = site ? ['旧版受测站点数', '旧版达标站点数', '新版受测站点数', '新版达标站点数', ...expNames.slice(4)] : device ? ['旧版参与设备数', '旧版达标设备数', '新版参与设备数', '新版达标设备数', ...expNames.slice(4)] : expNames
+  const guide = site ? '按相同条件分组核对站点，逐项验证　' + safe(current.acceptance) : device ? firstPairProtocol + '按「' + safe(current.metric) + '」判断达标。' + safe(current.deviceTarget) :
     (current.delivery?.trading
       ? '按「' + safe(current.metric) + '」跟踪同一侧的选择，另查双方交接凭据。每单实收只填平台收入，代收货款不计入。'
       : '先确定统计的是预约、付费还是再次选择。') +
     (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。')
   modal(
     '小试数据 · ' + current.name,
-    '<p class="muted">同一时段、可比人群、同一标准。' + guide +
-      '</p><div class="fields expinputs" data-unit="' + (device ? 'device' : '') + '">' +
+    '<p class="muted">' + (site ? '' : '同一时段、可比人群、同一标准。') + guide +
+      '</p><div class="fields expinputs" data-unit="' + (site ? 'site' : device ? 'device' : '') + '">' +
       names
         .map(
           (n, i) =>
@@ -8654,7 +8665,7 @@ function experimentForm() {
   )
   const update = () => {
     const r = readExperiment()
-    $('numbers').textContent = r.text || (device ? '录入两组设备数或单笔成本。' : '录入两组选择人数或单笔成本，结果会在这里显示。')
+    $('numbers').textContent = r.text || (site ? '录入两组站点数或单笔成本。' : device ? '录入两组设备数或单笔成本。' : '录入两组选择人数或单笔成本，结果会在这里显示。')
     document.querySelector('[data-lab=applydata]').disabled = !r.ok
   }
   document.querySelector('.expinputs').oninput = update
@@ -8810,7 +8821,7 @@ function pairComparison(data, layers, alternative = false) {
       ? '有 A 时 B 的增量较小。先排查达标率上限和重复满足，再查实际替代或冲突。'
       : '本次两个增量相同，仍需复测差距，不能认定两项彼此独立。'
   const lines = [
-    `四组对照 · ${names}。其余条件固定，每种 ${n} ${data.unit === 'device' ? '台' : '人'}。`,
+    `四组对照 · ${names}。其余条件固定，每种 ${n} ${data.unit === 'site' ? '个站点' : data.unit === 'device' ? '台' : '人'}。`,
     `基线 ${base}，只加 A ${a}，只加 B ${b}，两项都加 ${both}。`,
     `无 A 时加 B ${pointChange(b-base,n)}，有 A 时加 B ${pointChange(both-a,n)}。交互差 ${pointChange(interaction,n)}。`,
     `${direction}${data.independent ? '独立组需核对客群差异' : '同组轮换需核对顺序和个人变化'}，仅描述样本，不能确定前置、互补、替代或因果。`,
@@ -8827,7 +8838,7 @@ function contribution(t) {
   })
   const best = bestControl(data, labels)
   const delta = full - best.value
-  const unit = data.unit === 'device' ? '台' : '人'
+  const unit = data.unit === 'site' ? '个站点' : data.unit === 'device' ? '台' : '人'
   const line = `完整版 ${full}/${n}，最佳已测对照「${best.label}」${best.value}/${n}，${delta === 0 ? '持平' : (delta > 0 ? '多 ' : '少 ') + Math.abs(delta) + ' ' + unit + '达标'}。`
   const pair = pairComparison(data, labels, t.alternative)
   const rows = [line]
@@ -8877,7 +8888,7 @@ function contribution(t) {
 function compareResult(data, layerCount) {
   if (
     !data ||
-    (data.unit !== undefined && (data.unit !== 'device' || !data.independent)) ||
+    (data.unit !== undefined && (!['device', 'site'].includes(data.unit) || !data.independent)) ||
     (data.independent !== undefined && typeof data.independent !== 'boolean') ||
     !Array.isArray(data.counts) ||
     data.counts.length !== 4 ||
@@ -8900,7 +8911,7 @@ function compareResult(data, layerCount) {
   return (
     (data.independent ? '独立分组，每组 ' : '同组 ') +
     total +
-    (data.unit === 'device' ? ' 台，达标设备数分别为旧做法 ' : ' 人，达标人数分别为旧做法 ') +
+    (data.unit === 'site' ? ' 个站点，验收达标站点分别为旧做法 ' : data.unit === 'device' ? ' 台，达标设备数分别为旧做法 ' : ' 人，达标人数分别为旧做法 ') +
     old +
     '、单一版 ' +
     single +
@@ -12093,6 +12104,20 @@ function deviceCriteria(m, trial) {
     },
   ]
 }
+// Keep the author's numbers and units verbatim. A draft is never a passing result.
+function solutionCriteria(m) {
+  const statements = m.acceptance.split(/[。；;\n]|[，,](?=[^，,。]{0,24}(?:联签|联合签收|联合验收))/)
+    .map(x => x.trim()).filter(Boolean)
+  return (statements.length && statements.length <= 40 ? statements : [m.acceptance]).map(target => {
+    const joint = /联签|联合签收|联合验收/.test(target)
+    return {
+      promise: m.goal,
+      metric: joint ? '约定部门联合签收结果' : target,
+      target,
+      method: joint ? '核实签收部门、交付范围和验收单。' : '按站点记录版本、样本总量、异常数和实测时间，附原始凭证。',
+    }
+  })
+}
 function specDraft(m, r, t = {}) {
   const j = r && judge({ ...r, batches: [] })
   const d = autoDemand(t, r)
@@ -12118,7 +12143,7 @@ function specDraft(m, r, t = {}) {
       hypotheses.length && (d.fromPrior ? '前版参考 · 需重新验证' : '需求假设 · 保存时记录，验收前请复核'),
       ...hypotheses.map(s => [s.x.inferred && '从证据推测', s.title, s.status, s.refs, s.x.metric, s.x.guard].filter(Boolean).join(' · ')),
     ].filter(Boolean).join('\n').slice(0,4000),
-    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : [{
+    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : m.acceptance ? solutionCriteria(m) : [{
       promise: r?.task || m.goal,
       metric: d.metric && !m.delivery?.trading ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
       target: '',
@@ -12195,6 +12220,7 @@ function validSpecData(t) {
         names.has(s.name.trim()) ||
         !sampleStages.includes(s.stage) ||
         !field(s.change) ||
+        (s.integration !== undefined && (!field(s.integration) || s.integration.length > 240)) ||
         (s.supplier !== undefined && !field(s.supplier, false)) ||
         !field(s.date) ||
         !/^\d{4}-\d\d-\d\d$/.test(s.date) ||
@@ -12356,6 +12382,7 @@ function specText(t, m) {
           s.spec.revision +
           ' · ' +
           sampleResults[sampleVerdict(s)],
+        s.integration && '集成范围　' + s.integration,
         s.deviceVersion && '实测组合　' + deviceScopeText(s),
         s.rollback && rollbackText(t, s.rollback),
         '本版变化　' + s.change,
@@ -12420,6 +12447,9 @@ function rollbackText(t, rollback) {
 }
 function sampleLock(t, r, s) {
   if (r?.batches?.some(b => b.sampleId === s.id)) return '试销'
+  if (s.integration && sampleVerdict(s) === 'pass' &&
+      (t.technology?.checks.some(c => c.integrationId === s.id) || t.supply?.quotes.some(q => q.integrationId === s.id)))
+    return '集成验证'
   if (t.deviceUpdates?.some(x => x.sampleId === s.id)) return '存量升级'
   if (t.samples?.some(x => x.rollback?.sampleId === s.id)) return '回滚记录'
   return ''
@@ -12447,6 +12477,7 @@ function samplePanel(t, m, r) {
           linked = sampleLock(t, r, s)
         return `<div class="rdSection specRead"><div class="rdRow"><b>${safe(s.name)} · ${sampleResults[sampleVerdict(s)]}</b>
         <div class="rdNote">${safe(s.stage)}　${s.date}　${s === latest ? '当前版本' : '历史参照'} · ${current ? '' : '历史'}规格 V${s.spec.revision}</div></div>
+        ${s.integration ? '<p>集成范围　' + safe(s.integration) + '</p>' : ''}
         ${s.deviceVersion ? '<p>' + safe(deviceScopeText(s)) + '</p>' : ''}
         ${s.rollback ? '<p>' + safe(rollbackText(t, s.rollback)) + '</p>' : ''}
         <p>${safe(s.change)}</p>
@@ -12506,14 +12537,15 @@ function technicalSheet(s, route, saved) {
       .filter(Boolean)
       .join('　'),
   )
+  const preserve = saved || s.items[0].target || s.items[0].kind === 'integration'
   const item = {
-    promise: saved || s.items[0].kind === 'integration' ? route.name : s.items[0].promise,
+    promise: preserve ? route.name : s.items[0].promise,
     metric: route.metric,
     target: route.target,
     method: route.method,
   }
   const same = s.items.some((x) => ['metric', 'target', 'method'].every((k) => x[k] === item[k]))
-  const items = saved || s.items[0].kind === 'integration' ? (same ? s.items : [...s.items, item]) : [item]
+  const items = preserve ? (same ? s.items : [...s.items, item]) : [item]
   if (items.length > 40 || design.length > 4000 || constraints.length > 4000) return null
   return { ...s, design, constraints, items }
 }
@@ -12645,6 +12677,7 @@ function editSampleForm(prev, rollback) {
       )}</select></label>
       <label>登记日期<input type="date" required name="date" max="${dayR()}" value="${prev?.date || dayR()}"></label>
       ${specInput('source', '测试来源 / 报告编号', prev?.source, '登记结果时必填')}</div>
+    ${prev?.integration || linkName(temp)?.enterprise ? `<label>软件、接口与终端版本范围<input required maxlength="240" name="integration" placeholder="列出系统、接口和设备版本，变更时另登记试点" value="${safe(prev?.integration)}" ${prev?.integration ? 'readonly' : ''}></label>` : ''}
     ${spec.deviceVersion ? '<p class="rdNote">核实本批实际测试的版本组合。变更版本请另登记新样品。</p>' +
       deviceVersionInputs(prev || prior || latest || spec) : ''}
     ${prior ? '<p class="rdNote">回滚至「' + safe(prior.name) + '」组合。按本次实测填写，不沿用原样品的验收结果和交易。</p>' +
@@ -12682,6 +12715,7 @@ function editSampleForm(prev, rollback) {
     const sample = {
       id: prev?.id || crypto.randomUUID(),
       spec,
+      ...(data.has('integration') && { integration: v('integration') }),
       ...(spec.deviceVersion && deviceVersionFrom(data)),
       ...(prior && { rollback: { sampleId: prior.id, reason: v('rollbackReason'), scope: v('rollbackScope') } }),
       name: v('name'),
@@ -13527,6 +13561,355 @@ function deviceFields(rule, b) {
 }
 
 ;
+// One line is one customer's contracted scope, with its own handovers and cash schedule.
+// Trial costs and service revenue belong to the project, never to the implementation cohort.
+const deliveryModes = { whole: '整体交付', pilot: '单点试行', module: '模块化交付', partner: '伙伴代交付' }
+const contractKinds = { ...deliveryModes, service: '运维服务' }
+const contractStages = { trial: '试用验收', module: '模块验收', initial: '初验', final: '终验' }
+const renewalStates = { unknown: '未追踪', lost: '未续费', renewed: '已续费' }
+const enterpriseFields = {
+  scope: '交付范围与计价单位', budgetOwner: '预算负责人', buyer: '采购决策方', approver: '验收责任方', terms: '分期与结算规则',
+}
+function enterpriseDefaults(index) {
+  return { mode: ['pilot', 'module', 'partner'][index] || 'whole', rate: '',
+    ...Object.fromEntries(Object.keys(enterpriseFields).map(k => [k, ''])) }
+}
+function contractMoney(x) {
+  return typeof x === 'number' && x >= 0 && x <= 999999999 && saleCents(x) / 100 === x
+}
+function readEnterprise(raw) {
+  if (!raw || typeof raw.mode !== 'string' || !Object.hasOwn(deliveryModes, raw.mode) ||
+      (raw.rate !== '' && !(contractMoney(raw.rate) && raw.rate > 0)))
+    throw Error('请核对交付模式和每站点报价。')
+  const config = { mode: raw.mode, rate: raw.rate }
+  for (const k of Object.keys(enterpriseFields)) {
+    if (typeof raw[k] !== 'string' || raw[k].length > 200) throw Error('请核对' + enterpriseFields[k] + '。')
+    config[k] = raw[k].trim()
+  }
+  return config
+}
+function enterpriseRule(r) {
+  if (!r?.enterprise || r.kind !== 'business') return ''
+  const { mode, rate, ...facts } = readEnterprise(r.enterprise)
+  const roles = [r.user, r.payer, r.price, ...Object.values(facts)]
+  if (!rate || roles.some(s => typeof s !== 'string' || !s.trim() || s.length > 1800)) return ''
+  return JSON.stringify([mode, rate, ...roles.map(x => x.trim())])
+}
+function readContractRule(rule) {
+  let list
+  try { list = typeof rule === 'string' && rule.length < 40000 && JSON.parse(rule) } catch {}
+  if (!Array.isArray(list)) throw Error('合同计价依据无效。')
+  const [mode, rate, user, payer, price, ...values] = list
+  const enterprise = { mode, rate, ...Object.fromEntries(Object.keys(enterpriseFields).map((k, i) => [k, values[i]])) }
+  if (enterpriseRule({ kind: 'business', user, payer, price, enterprise }) !== rule)
+    throw Error('请核对原合同角色、交付与结算条件。')
+  return { ...enterprise, user, payer, price }
+}
+function enterpriseTerms(r) {
+  const e = r.enterprise
+  return [deliveryModes[e.mode], '每站点报价 ' + (e.rate ? saleMoney(saleCents(e.rate)) : '待确认'),
+    ...Object.entries(enterpriseFields).map(([k, name]) => name + ' ' + (e[k] || '待确认'))].join(' · ')
+}
+function contractCash(c, today = new Date().toLocaleDateString('sv-SE')) {
+  let amount = 0, received = 0, refund = 0, overdue = 0
+  for (const p of c.payments) {
+    amount += saleCents(p.amount)
+    received += saleCents(p.received)
+    refund += saleCents(p.refund)
+    if (p.due < today) overdue += saleCents(p.amount) - saleCents(p.received)
+  }
+  return { amount, received, refund, net: received - refund, open: amount - received, overdue }
+}
+function contractSites(c) {
+  const sites = new Map()
+  for (const v of c.stages) {
+    const key = saleReferenceKey(v.site)
+    const prior = sites.get(key)
+    if (!prior || (v.date && (!prior.date || prior.date <= v.date))) sites.set(key, v)
+  }
+  return [...sites.values()]
+}
+function contractCompletion(b) {
+  return contractSites(b.contract).map(v => v.date).sort().at(-1) || b.date
+}
+function completedSite(v, kind) {
+  return !!v.date && (v.stage === 'final' || (kind === 'pilot' && v.stage === 'trial') ||
+    (kind === 'module' && v.stage === 'module'))
+}
+// Derive the legacy funnel and totals once at the boundary. Do not trust duplicated
+// payment, delivery or repeat counters from a backup or CSV.
+function contractCounts(c) {
+  const cash = contractCash(c)
+  const sites = contractSites(c)
+  const delivered = Number(sites.every(v => completedSite(v, c.kind)))
+  const refunded = Number(delivered && cash.received > 0 && !cash.net)
+  return {
+    reach: 1, paid: Number(cash.received > 0), delivered, refunded,
+    units: delivered && !refunded ? sites.length : 0, price: cash.amount / 100,
+    partial: delivered && !refunded ? cash.refund / 100 : 0, repeat: null,
+  }
+}
+function readContract(raw, date, today) {
+  const text = (x, optional = false) => typeof x === 'string' && x.length <= 160 &&
+    x === x.trim() && (optional || !!saleReferenceKey(x))
+  const array = a => Array.isArray(a) && a.length > 0 && a.length <= 100
+  if (!raw || typeof raw.kind !== 'string' || !Object.hasOwn(contractKinds, raw.kind) || !text(raw.number) || !text(raw.module) ||
+      !text(raw.negotiated, true) || !array(raw.stages) || !array(raw.payments))
+    throw Error('请核对合同编号、模块、验收和收款计划。')
+  const { number, module, kind, rule, negotiated } = raw
+  readContractRule(rule)
+  const seen = new Map()
+  const stages = raw.stages.map(v => {
+    if (!v || !text(v.site) || !text(v.team) || typeof v.stage !== 'string' || !Object.hasOwn(contractStages, v.stage) ||
+        !(v.date === '' || (saleDate(v.date, today) && v.date >= date && text(v.signer) && text(v.proof))) ||
+        !(v.live === '' || (saleDate(v.live, today) && v.live >= date)) ||
+        (!v.date && (v.proof !== '' || v.signer !== '')))
+      throw Error('请核对站点、实施组、上线日及验收日期。已验收须有签收方与凭证，未验收请留空。')
+    const key = saleReferenceKey(v.site)
+    const old = seen.get(key)
+    if (old && (!old.date || (v.date && old.date > v.date) ||
+        Object.keys(contractStages).indexOf(old.stage) >= Object.keys(contractStages).indexOf(v.stage) ||
+        saleReferenceKey(old.team) !== saleReferenceKey(v.team)))
+      throw Error('同一站点按实际顺序登记各阶段，实施组须一致，终验后不可重复登记。')
+    const stage = { site: v.site, team: v.team, stage: v.stage, live: v.live || old?.live || '',
+      date: v.date, signer: v.signer, proof: v.proof }
+    seen.set(key, stage)
+    return stage
+  })
+  const payments = raw.payments.map(p => {
+    if (!p || !text(p.label) || !saleDate(p.due, '9999-12-31') || p.due < date ||
+        ![p.amount, p.received, p.refund].every(contractMoney) || !p.amount ||
+        p.received > p.amount || p.refund > p.received ||
+        !(p.received ? saleDate(p.on, today) && p.on >= date : p.on === ''))
+      throw Error('核对各期应收、到期日和实际到账日。实收不能超过应收，退款不能超过实收。')
+    return { label: p.label, amount: p.amount, due: p.due, received: p.received, on: p.on, refund: p.refund }
+  })
+  const c = { number, module, kind, rule, negotiated, stages, payments }
+  if (kind === 'service') {
+    const { expires, renewal, evidence } = raw
+    if (!saleDate(expires, '9999-12-31') || expires < date || typeof renewal !== 'string' || !Object.hasOwn(renewalStates, renewal) ||
+        !text(evidence, renewal === 'unknown') || (renewal === 'lost' && expires > today))
+      throw Error('请核对运维到期日和续费结果。已追踪须有同客凭据，未到期不能判为流失。')
+    Object.assign(c, { expires, renewal, evidence })
+  }
+  return c
+}
+
+function contractMatches(b, e) {
+  return b.contract.kind === e.mode &&
+    (saleCents(b.price) === saleCents(e.rate) * contractSites(b.contract).length || !!b.contract.negotiated)
+}
+function contractRenewal(rows = [], today = new Date().toLocaleDateString('sv-SE')) {
+  const service = rows.filter(b => b.contract?.kind === 'service' && b.delivered > b.refunded)
+  if (!service.length) return {}
+  const due = service.filter(b => b.contract.expires <= today)
+  const tracked = due.filter(b => b.contract.renewal !== 'unknown')
+  const renewed = tracked.filter(b => b.contract.renewal === 'renewed')
+  const coverage = '运维续费覆盖率 · 到期 ' + due.length + ' 份，已追踪 ' + tracked.length +
+    ' / ' + due.length + '，已续费 ' + renewed.length + ' 份。'
+  if (!due.length) return { coverage: coverage + '尚未到期，续费待验证。' }
+  const pending = tracked.length < due.length
+  const risk = pending ? '到期运维尚未追踪完毕。' : !renewed.length ? '到期运维零续费，先复核运维方案。' : ''
+  return { coverage, pending, risk: risk && risk + coverage }
+}
+function implementationPeak(rows, active = rows) {
+  const current = new Set(active)
+  const groups = new Map()
+  for (const row of rows) {
+    const c = row.contract
+    if (!c || c.kind === 'service') continue
+    for (const v of contractSites(c)) {
+      const date = v.live || v.date
+      if (!date) continue
+      const month = date.slice(0, 7)
+      const key = JSON.stringify([saleReferenceKey(v.team), month])
+      const group = groups.get(key) || { team: v.team, month, count: 0 }
+      if (current.has(row)) group.active = true
+      group.count++
+      groups.set(key, group)
+    }
+  }
+  return [...groups.values()].filter(g => g.active).sort((a, b) => b.count - a.count)[0]
+}
+function enterpriseRisk(r) {
+  const rows = r.batches
+  const peak = implementationPeak(r.sharedContracts || rows, rows)
+  const cap = r.cost?.capacity
+  if (peak && cap !== '' && cap != null && peak.count > Number(cap))
+    return { target: 'cost', detail: '跨渠道共享实施容量 · ' + peak.team + ' 在 ' + peak.month + ' 合计实施 ' +
+      peak.count + ' 个站点，超过每组月上限 ' + cap + ' 个。请先核对增援与费用。' }
+  for (const b of rows) {
+    const cash = contractCash(b.contract)
+    const prefix = '合同 ' + b.contract.number + ' · '
+    if (cash.overdue) return { target: 'sales', detail: prefix + '逾期未收 ' + saleMoney(cash.overdue) + '，先复核回款。' }
+    if (!b.delivered) return { target: 'sales', detail: prefix + '分阶段验收未完成，请补齐约定站点验收。' }
+    if (!cash.received) return { target: 'sales', detail: prefix + '已验收未收款，请跟踪应收与回款。' }
+  }
+  if (!rows.some(b => contractMatches(b, r.enterprise)))
+    return { target: 'sales', detail: '尚无符合本次交付范围和报价的合同。试用、其他模块及运维收入不能替代目标交付。' }
+}
+
+
+function contractSummary(b) {
+  const c = b.contract
+  const cash = contractCash(c)
+  const rule = readContractRule(c.rule)
+  const total = saleTotals([b])
+  return [
+    b.date + ' · ' + b.source + ' · ' + c.number + ' · ' + c.module + ' · ' + b.channel + ' · 凭据 ' + b.proof,
+    '签约时　' + deliveryModes[rule.mode] + ' · ' + rule.scope + ' · 每站点 ' + saleMoney(saleCents(rule.rate)) +
+      ' · ' + rule.payer + ' · ' + rule.price + ' · ' + rule.terms,
+    c.negotiated && '议价复核　' + c.negotiated,
+    ...c.stages.map(v => [v.site, v.team, v.live && '上线 ' + v.live, contractStages[v.stage], v.date || '待验收', v.signer, v.proof].filter(Boolean).join(' · ')),
+    ...c.payments.map(p => [p.label, p.due + ' 应收 ' + saleMoney(saleCents(p.amount)),
+      p.received && p.on + ' 到账 ' + saleMoney(saleCents(p.received)), p.refund && '退款 ' + saleMoney(saleCents(p.refund))].filter(Boolean).join(' · ')),
+    '尚未收回 ' + saleMoney(cash.open) + ' · 逾期 ' + saleMoney(cash.overdue) + ' · 已验收净实收 ' +
+      saleMoney(total.revenue) + ' · 变动成本 ' + saleMoney(total.variable) + ' · 获客 ' + saleMoney(total.spend) +
+      ' · 固定 ' + saleMoney(total.fixed) + ' · 结余 ' + saleMoney(total.balance),
+    c.expires && '运维到期 ' + c.expires + ' · ' + renewalStates[c.renewal] + ' ' + c.evidence,
+  ].filter(Boolean)
+}
+function enterpriseSummary(rows) {
+  const delivery = rows.filter(b => b.contract.kind !== 'service')
+  const service = rows.filter(b => b.contract.kind === 'service')
+  const customers = new Set(delivery.map(b => saleReferenceKey(b.source)))
+  const contracts = new Set(delivery.map(b => JSON.stringify([b.source, b.contract.number].map(saleReferenceKey))))
+  const sites = new Set()
+  for (const b of delivery) for (const v of contractSites(b.contract))
+    if (completedSite(v, b.contract.kind)) sites.add(JSON.stringify([b.source, v.site].map(saleReferenceKey)))
+  return customers.size + ' 家企业 · ' + contracts.size + ' 份实施合同 · ' + sites.size + ' 个已验收站点 · 实施净实收 ' +
+    saleMoney(saleTotals(delivery).revenue) + ' · 运维净实收 ' + saleMoney(saleTotals(service).revenue)
+}
+function contractNotices(t, r, current) {
+  const messages = []
+  const rows = r.batches?.filter(b => b.contract) || []
+  for (const b of rows) {
+    const c = contractCash(b.contract)
+    const history = !current.batches.includes(b)
+    if (!c.open && !c.refund && b.delivered) continue
+    messages.push([history ? '历史合同' : '回款核对', b.contract.number, '应收 ' + saleMoney(c.amount),
+      '到账 ' + saleMoney(c.received), '退款 ' + saleMoney(c.refund), '待收 ' + saleMoney(c.open),
+      c.overdue && '逾期 ' + saleMoney(c.overdue), !b.delivered && '待验收'].filter(Boolean).join(' · '))
+  }
+  const funding = t.supply?.scenarios.find(v => v.id === t.supply.selected)
+  const peak = implementationPeak(rows, current.batches || [])
+  const cap = r.cost?.capacity
+  if (funding) {
+    const reserved = supplyCalc(funding.quote, funding).good
+    if ((cap != null && cap !== '' && Number(cap) !== reserved) || (peak && peak.count > reserved))
+      messages.push('实施容量偏差 · 预留可用 ' + reserved + ' 个站点，核账每组月上限 ' + (cap || '待核') +
+        (peak ? '，跨渠道峰值 ' + peak.count + ' 个。请核对增援与费用。' : '。'))
+    const budget = projectBudgetIssue(r, funding)
+    if (budget) messages.push(budget)
+  }
+  const review = contractRenewal(current.batches)
+  if (review.coverage) messages.push(review.risk || review.coverage)
+  const prior = contractRenewal(rows.filter(b => !current.batches.includes(b)))
+  if (prior.risk) messages.push('历史合同 · ' + prior.risk)
+  return messages
+}
+// A free-text budget can describe multiple periods. Compare only an unambiguous amount.
+function projectBudgetIssue(r, funding) {
+  const text = (r.budget || '').normalize('NFKC').replace(/[,，\s]/g, '')
+  const found = [...text.matchAll(/(\d+(?:\.\d+)?)(万)?(?:元|人民币|$)/g)]
+  if (found.length !== 1 || (text.match(/\d+(?:\.\d+)?/g) || []).length !== 1) return ''
+  const limit = saleCents(Number(found[0][1]) * (found[0][2] ? 10000 : 1))
+  return saleCents(funding.budget) > limit ? '预算与资金方案偏差 · 项目上限 ' + saleMoney(limit) +
+    '，情境可用现金 ' + saleMoney(saleCents(funding.budget)) + '。请调低情境金额或确认追加预算。' : ''
+}
+
+function enterpriseSaleForm(b, r) {
+  const c = b?.contract
+  const rule = c?.rule || enterpriseRule(r)
+  if (!rule) return toast('请先确认企业合同条件。')
+  const terms = readContractRule(rule)
+  const sample = b?.sampleId ? { id: b.sampleId, name: b.sampleName } : currentSaleSample(temp)
+  if (!sample) return toast('请先验收交付版本，再登记合同。')
+  const input = (k, label, value, type = 'text', required = true) =>
+    '<label>' + label + '<input name="' + k + '" type="' + type + '" value="' + safe(value) + '" ' +
+    (required ? 'required ' : '') + (type === 'number' ? 'min="0" max="999999999" step="0.01"' :
+      type === 'date' ? '' : 'maxlength="' + (['source', 'proof'].includes(k) ? 120 : 160) + '"') + '></label>'
+  const select = (k, label, list, value) =>
+    '<label>' + label + '<select name="' + k + '">' + option(Object.entries(list), value) + '</select></label>'
+  const stage = (v = {}) => '<div class="fields" data-contract="stage">' +
+    input('site', '站点 / 仓库', v.site) + input('team', '实施组', v.team) +
+    select('stage', '交付节点', contractStages, v.stage || 'final') +
+    input('live', '实际上线日（选填）', v.live, 'date', false) +
+    input('accepted', '验收日期', v.date, 'date', false) + input('signer', '实际签收方', v.signer, 'text', false) +
+    input('receipt', '验收凭证', v.proof, 'text', false) + '<button type="button" class="linkbtn" data-drop>移除此节点</button></div>'
+  const payment = (p = {}) => '<div class="fields" data-contract="payment">' +
+    input('label', '款项（如质保金）', p.label || '验收款') + input('amount', '应收（元）', p.amount, 'number') +
+    input('due', '到期日', p.due, 'date') + input('received', '累计实收（元）', p.received ?? 0, 'number') +
+    input('on', '实际到账日', p.on, 'date', false) + input('refund', '已退金额（元）', p.refund ?? 0, 'number') +
+    '<button type="button" class="linkbtn" data-drop>移除此款项</button></div>'
+  modal(b ? '核对合同与回款' : '登记企业合同',
+    '<form id="saleForm" class="rdForm"><p class="rdNote">' + safe(sample.name + ' · ' + deliveryModes[terms.mode] +
+      ' · ' + terms.scope + ' · 每站点 ' + saleMoney(saleCents(terms.rate)) + ' · ' + terms.terms) +
+    '。一条记录对应一份合同的一个交付范围。运维单列，企业标识保持一致。历史账单保留原约定。</p><div class="fields">' +
+    input('date', '签约日期', b?.date || dayR(), 'date') + input('source', '客户企业标识', b?.source) +
+    input('number', '合同编号', c?.number) + input('module', '交付模块 / 服务期', c?.module) +
+    select('income', '本笔收入类型', contractKinds, c?.kind || terms.mode) +
+    input('channel', '渠道', b?.channel || selectedRoute(temp)?.channel) + input('proof', '独立订单凭据', b?.proof) +
+    select('bias', '样本条件', saleConditions, b?.bias || 'regular') +
+    input('negotiated', '同范围议价复核依据（选填）', c?.negotiated, 'text', false) +
+    '</div><label class="saleCheck"><input type="checkbox" name="independent" ' + (b?.independent ? 'checked' : '') +
+    '>独立采购客户，已核实合同范围与实际报价</label><div id="serviceFields" class="fields">' +
+    input('expires', '本期运维到期日', c?.expires, 'date', false) +
+    select('renewal', '同客续费', renewalStates, c?.renewal) +
+    input('evidence', '跟踪凭据', c?.evidence, 'text', false) +
+    '</div><h4>按站点登记上线和验收</h4><small>待验收时留空日期、签收方和凭证。分期验收请按顺序添加节点。共用团队请填写同一实施组。</small>' +
+    '<div id="contractStages">' + (c ? c.stages.map(stage).join('') : stage()) +
+    '</div><button type="button" id="addStage" class="outlined">＋ 站点或验收节点</button>' +
+    '<h4>按期核对回款</h4><small>每期单列。拆分收款请拆分相应应收，未收填 0。未验收的预收款不计入收入。</small>' +
+    '<div id="contractPayments">' + (c ? c.payments.map(payment).join('') : payment({ amount: terms.rate })) +
+    '</div><button type="button" id="addPayment" class="outlined">＋ 分期款项</button><div class="fields">' +
+    ['variable','spend','fixed'].map(k => input(k, saleAmounts[k] + '（元）', b?.[k], 'number')).join('') +
+    '</div>' + saleScopeFields(b, temp) + '<div class="rdError" role="alert"></div><div class="rdActions">' +
+    '<button type="submit" class="primary">保存合同</button>' + saleButton('close', '取消') + '</div></form>')
+  const form = $('saleForm')
+  const f = form.elements
+  const updateRemove = () => {
+    for (const button of form.querySelectorAll('[data-drop]'))
+      button.hidden = button.parentElement.parentElement.children.length === 1
+  }
+  updateRemove()
+  f.income.onchange = () => { $('serviceFields').hidden = f.income.value !== 'service' }
+  f.income.onchange()
+  if (c) f.income.disabled = true
+  $('addStage').onclick = () => $('contractStages').insertAdjacentHTML('beforeend', stage())
+  $('addPayment').onclick = () => $('contractPayments').insertAdjacentHTML('beforeend', payment())
+  form.onclick = e => {
+    const row = e.target.closest('[data-drop]')?.parentElement
+    if (row && row.parentElement.children.length > 1) row.remove()
+    if (row || e.target.id === 'addStage' || e.target.id === 'addPayment') updateRemove()
+  }
+  form.onsubmit = e => {
+    e.preventDefault()
+    const collect = type => [...form.querySelectorAll('[data-contract=' + type + ']')].map(row =>
+      Object.fromEntries([...row.querySelectorAll('input,select')].map(x =>
+        [x.name, x.type === 'number' ? x.valueAsNumber : x.value.trim()])))
+    const data = Object.fromEntries(new FormData(form))
+    const line = {
+      id: b?.id || crypto.randomUUID(), sampleId: sample.id, sampleName: sample.name,
+      date: data.date, source: data.source, channel: data.channel, proof: data.proof,
+      independent: f.independent.checked, bias: data.bias, variable: Number(data.variable),
+      spend: Number(data.spend), fixed: Number(data.fixed), ...captureSaleScope(form, temp),
+      contract: {
+        rule, kind: f.income.value, number: data.number.trim(), module: data.module.trim(),
+        negotiated: data.negotiated.trim(), expires: data.expires, evidence: data.evidence.trim(), renewal: data.renewal,
+        stages: collect('stage').map(v => ({ ...v, date: v.accepted, proof: v.receipt })), payments: collect('payment'),
+      },
+    }
+    try {
+      if (sample.date && data.date < sample.date) throw Error('签约早于本版试点，请核实版本。')
+      const rows = r.batches || []
+      const batches = readBatches(b ? rows.map(v => v.id === b.id ? line : v) : [...rows, line])
+      return saveSales({ batches }, '已保存企业合同')
+    } catch (err) { form.querySelector('.rdError').textContent = err.message }
+  }
+}
+
+;
 // A hardware purchase and an optional membership share a contract, but
 // never a renewal denominator. Keep the exact terms with each receipt.
 function isDeviceStudy(r) {
@@ -13607,12 +13990,16 @@ function readPlatformRule(key) {
   return { ...platform, payer, price }
 }
 function scopeBilling(r, batches) {
+  if (r?.enterprise) {
+    const rule = enterpriseRule(r)
+    return batches.filter(b => rule && b.contract?.rule === rule)
+  }
   if (isDeviceStudy(r)) {
     const terms = deviceRule(r)
     return batches.filter(b => terms && b.device?.rule === terms)
   }
   const rule = platformRule(r)
-  return batches.filter(b => r?.kind === 'platform' ? b.trade?.rule === rule : !b.trade && !b.device)
+  return batches.filter(b => r?.kind === 'platform' ? b.trade?.rule === rule : !b.trade && !b.device && !b.contract)
 }
 function platformWindowRows(current, group) {
   return current.batches.filter(b => b.sampleId === group.rows[0].sampleId &&
@@ -13707,6 +14094,7 @@ function saleDate(value, today) {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value && value <= today
 }
 function pendingOrders(b) {
+  if (b.contract) return Number(!b.delivered && contractCash(b.contract).net > 0)
   return b.paid - b.delivered - (b.cancelled || 0)
 }
 
@@ -13761,6 +14149,7 @@ function readAttendance(row, item, today) {
 function readBatches(rows = []) {
   if (!Array.isArray(rows) || rows.length > 1000) throw Error('每个方案最多记录 1000 个批次。')
   if (!rows.length) return []
+  const contracts = new Set()
   const ids = new Set(),
     proofs = new Set(),
     names = new Map()
@@ -13788,7 +14177,16 @@ function readBatches(rows = []) {
         throw Error('请填写' + label + '，限 ' + max + ' 字。')
       row[k] = item[k].trim()
     }
-    const proof = saleKey(row.proof)
+    if (item.contract !== undefined) {
+      if (item.device || item.trade || item.session) throw Error('合同不能同时登记其他交付类型。')
+      const c = row.contract = readContract(item.contract, date, today)
+      const k = JSON.stringify([row.source, c.number, c.module].map(saleReferenceKey))
+      if (contracts.has(k)) throw Error('同一企业、合同和模块只能登记一次。分期请在原记录添加款项。')
+      contracts.add(k)
+      item = { ...row, variable: item.variable, spend: item.spend, fixed: item.fixed,
+        scope: item.scope, oldOrders: item.oldOrders, ...contractCounts(c) }
+    }
+    const proof = row.contract ? saleReferenceKey(row.proof) : saleKey(row.proof)
     if (proofs.has(proof)) throw Error('凭据索引重复。同一账单的不同批次请注明各自的订单范围。')
     proofs.add(proof)
     for (const [k, label] of Object.entries(saleCounts)) {
@@ -13800,7 +14198,7 @@ function readBatches(rows = []) {
     if (
       !row.reach ||
       row.reach < row.paid ||
-      row.paid < row.delivered ||
+      (!row.contract && row.paid < row.delivered) ||
       row.delivered < row.refunded ||
       row.repeat > row.delivered - row.refunded
     )
@@ -13862,9 +14260,11 @@ function readBatches(rows = []) {
 }
 
 function salePriceKey(b) {
+  if (b.contract) return b.contract.rule
   return b.trade?.model === 'commission' ? b.trade.rule : b.price
 }
 function saleRevenue(b) {
+  if (b.contract) return b.delivered ? contractCash(b.contract).net : 0
   const net = saleCents(b.price) * (b.delivered - b.refunded) - saleCents(b.partial ?? 0)
   return b.trade?.model === 'commission' ? commissionCents(net, b.trade.rate) : net
 }
@@ -14012,6 +14412,10 @@ function ledgerRisk(r, groups) {
   const rows = r?.batches || []
   if (!rows.length) return null
   if (!saleTotals(rows).valid) return { target: 'sales', detail: '试销合计超出精确到分的范围，请分期核对。' }
+  if (r.enterprise) {
+    const issue = enterpriseRisk(r)
+    if (issue) return issue
+  }
   if (rows.some((b) => pendingOrders(b)))
     return { target: 'sales', detail: '尚有付款未交付的订单，先核对履约及退款。' }
   if (r.kind === 'platform') {
@@ -14061,7 +14465,7 @@ function ledgerRisk(r, groups) {
   // The cost audit counts orders. For a venue use the actual visit window
   // across shared resources, for an event only the attended sessions.
   const limit = Number(r.cost?.capacity)
-  if (r.cost?.capacity !== '' && Number.isFinite(limit)) {
+  if (!r.enterprise && r.cost?.capacity !== '' && Number.isFinite(limit)) {
     const match = (groups || salesGroups(r)).find((g) => g.aligned)
     if (match) {
       const { sampleId, channel } = match.rows[0]
@@ -14097,21 +14501,23 @@ function salesGroups(r) {
   const proofCounts = r?.proofCounts || saleProofCounts(batches)
   for (const b of scopeBilling(r, batches)) {
     // Membership contributes to project revenue, never to production or hardware evidence.
-    if (b.bias !== 'regular' || b.device?.kind === 'membership') continue
+    if (b.bias !== 'regular' || b.device?.kind === 'membership' || (r.enterprise && !contractMatches(b, r.enterprise))) continue
     const k = JSON.stringify([b.sampleId, saleReferenceKey(b.channel), salePriceKey(b)])
     if (!groups.has(k)) groups.set(k, [])
     groups.get(k).push(b)
   }
   const entries = Array.from(groups.values(), (rows) => {
-    const dates = rows.map((b) => b.date).sort(),
+    const dates = rows.map((b) => b.contract ? contractCompletion(b) : b.date).sort(),
       start = dates[0],
       end = dates.at(-1)
     const period = start === end ? start : start + ' 至 ' + end
     const delivered = rows.filter((b) => b.independent && b.delivered > b.refunded)
     const independent = saleReferenceIssue(delivered, proofCounts)
       ? 0
+      : r.enterprise ? new Set(delivered.map(b => saleReferenceKey(b.source))).size
       : new Set(delivered.map((b) => (b.trade?.handoverOn || b.attendedOn || b.date) + '/' + saleReferenceKey(b.source))).size
     const total = saleTotals(rows)
+    if (r.enterprise) total.buyers = new Set(rows.filter(b => b.paid).map(b => saleReferenceKey(b.source))).size
     const { orders, revenue, buyers, variable, spend, fixed } = total
     const ready =
       total.valid &&
@@ -14152,6 +14558,12 @@ function salesGroups(r) {
     const deliveries = visits || r.kind === 'platform' || r.device ? rows.filter((b) => !deliverySupplement(b)) : rows
     const datesInUse = new Set()
     for (const b of delivered) {
+      if (b.contract) {
+        // One completion per independent customer. Initial acceptance and instalments are not new deployments.
+        const last = contractCompletion(b)
+        if (last) datesInUse.add(last)
+        continue
+      }
       const date = b.device ? b.device.syncedOn : r.kind === 'platform' ? b.trade?.handoverOn : visits ? b.attendedOn : b.date
       if (date) datesInUse.add(date)
       for (const visit of b.redemptions || []) datesInUse.add(visit.attendedOn)
@@ -14211,6 +14623,8 @@ function scopedSales(r, t, type) {
       actual: false,
       saleRestriction: !versionRows.length
         ? '尚无当前验收样品的有效批次。历史试销和原测算仅供参照，请按当前版本重新核账。'
+        : r.enterprise && versionRows.some(b => !b.contract)
+          ? '旧批次缺少合同范围和分站点验收，暂不计入。请核实原始凭据并逐笔补录。'
         : isDeviceStudy(r) && versionRows.some(b => !b.device)
           ? '旧批次未确认设备收费规则。请按原始凭据逐批编辑，核实收入类型、激活与首次同步后重新核账。'
         : r.kind === 'platform' && versionRows.some(b => !b.trade)
@@ -14235,6 +14649,7 @@ function scopedSales(r, t, type) {
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
   // A proof must be unique across the original ledger, including archived samples.
   const scope = { ...r, subject, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
+  if (r.enterprise) scope.sharedContracts = r.batches.filter(b => b.contract)
   if (t.commercial && !saleRestriction) scope.trialPeriods = trialPeriods(scope, t)
   scope.saleRestriction = saleRestriction || scope.trialPeriods?.restriction || ''
   return scope
@@ -14242,7 +14657,7 @@ function scopedSales(r, t, type) {
 
 function salesEvidence(r) {
   const rows = r.batches || []
-  const paid = rows.some((b) => b.device?.kind !== 'membership' && b.delivered > b.refunded)
+  const paid = rows.some((b) => b.paid && b.device?.kind !== 'membership' && b.delivered > b.refunded)
   const sold = rows.some((b) => pendingOrders(b))
   const groups = salesGroups(r)
   const matched = groups.find((g) => g.aligned)
@@ -14260,7 +14675,7 @@ function salesEvidence(r) {
           ? '只有特殊样本，需补正常价交付。'
           : !groups.some((g) => g.independent >= 2)
             ? saleReferenceIssue(rows, r.proofCounts) ||
-              (r.platform?.model === 'commission'
+              (r.enterprise ? '同一合同范围和渠道至少需要两家独立采购企业，分仓和分期收款不增加企业数。' : r.platform?.model === 'commission'
                 ? '同一样品、同一渠道、同一佣金规则至少需要两批独立客源的正常价交接。同日同客源按一批核对。'
                 : '同一样品、同一渠道、同一价格至少需要两批独立客源的正常价交付。同日同客源按一批核对。')
             : !groups.some((g) => g.repeatable)
@@ -14277,6 +14692,10 @@ function salesEvidence(r) {
 
 function salesStatus(r, j = judge(r || { ev: [] }), trading = false, connected = false) {
   if (j.noncommercial) return { label: '按使用目标评估', detail: j.items[2].why, done: false, blocked: false }
+  if (r?.enterprise && !enterpriseRule(r)) return {
+    label: '合同条件待确认', target: 'research', title: '确认企业合同条件', done: false, blocked: false,
+    detail: '请在验证条件中确认使用者、采购、预算、签收和付款责任，以及交付范围、报价与结算规则。',
+  }
   if ((r ? isDeviceStudy(r) : connected) && !deviceRule(r)) return {
     label: '设备收费待确认', target: 'research', title: '确认设备收费规则', done: false, blocked: false,
     detail: '请在验证条件中确认付款方、硬件价格和会员收费条件，再登记设备与会员交易。',
@@ -14337,7 +14756,7 @@ function salesStatus(r, j = judge(r || { ev: [] }), trading = false, connected =
 }
 
 function saleLabel(b) {
-  return [b.sampleName || '未绑定样品', b.trade && tradeLabel(b.trade.rule), b.device && deviceKinds[b.device.kind],
+  return [b.sampleName || '未绑定样品', b.contract && contractKinds[b.contract.kind], b.trade && tradeLabel(b.trade.rule), b.device && deviceKinds[b.device.kind],
     b.trade?.model !== 'commission' && saleMoney(saleCents(b.price))].filter(Boolean).join(' · ')
 }
 function buyerOrigins(rows) {
@@ -14352,6 +14771,7 @@ function buyerOrigins(rows) {
   return parts.length ? [...parts, '未核实 ' + unknown + ' 人'].join(' · ') : ''
 }
 function saleSummary(b, r) {
+  if (b.contract) return contractSummary(b)
   if (isDeviceStudy(r) && !b.device)
     return [b.date + ' · ' + b.source + ' · ' + b.channel, '未核实设备收费和履约 · 凭据 ' + b.proof]
   if (r?.kind === 'platform' && !b.trade)
@@ -14425,7 +14845,7 @@ function ledgerSummary(r) {
     (amount.valid
       ? '净收入 ' + saleMoney(amount.revenue) + ' · 累计结余 ' + saleMoney(amount.balance)
       : '合计金额超限') +
-    (r.device ? ' · ' + deviceRevenueSummary(r) : '')
+    (r.device ? ' · ' + deviceRevenueSummary(r) : r.enterprise ? ' · ' + enterpriseSummary(r.batches) : '')
   )
 }
 // An archived batch can still need service, but it cannot support the current version.
@@ -14471,7 +14891,8 @@ function salesReport(r, t = salesPlan(r)) {
     followUp?.message,
     deliveryCapacityNotice(t, current),
     current.subject === 'venue' && venuePassNotice(current.batches),
-    current.subject === 'venue'
+    ...(current.enterprise ? contractNotices(t || {}, r, current) : []),
+    current.enterprise ? '按客户、合同与验收站点分别汇总。只有已验收净实收进入收入，运维独立核对续费。' : current.subject === 'venue'
       ? '付款、交付、全退按订单统计，容量按分区与实际到访时段汇总各渠道及次卡核销。到访后全退仍占席。'
       : current.subject === 'event'
         ? '付款、交付、全退按订单统计，团票按实际到场人次占用席位。到场后全退仍计入席位。'
@@ -14514,17 +14935,18 @@ function salesPanel(r, current) {
   const confirmed = judgement.sales.confirmed
   const groups = salesGroups(current)
   const rule = platformRule(r)
-  const missing = (platform && !rule) || (connected && !deviceRule(r))
+  const missing = (r?.enterprise && !enterpriseRule(r)) || (platform && !rule) || (connected && !deviceRule(r))
   return `<div class="rdHead"><div><h3>试销台账</h3><p>${safe(status.detail)}</p></div>
-    ${missing ? rdButton('research', status.title + ' →') : saleButton('add', '＋ 记录试销', '', 'primary')}</div>
-    ${missing ? '' : salesExtras(r, temp, current)}
+    ${missing ? rdButton('research', status.title + ' →') : r?.enterprise && !sample
+      ? rdButton('sample', '先验收试点 →') : saleButton('add', r?.enterprise ? '＋ 登记合同' : '＋ 记录试销', '', 'primary')}</div>
+    ${missing || (r?.enterprise && !sample) ? '' : salesExtras(r, temp, current)}
     ${current?.batches?.length ? '<p class="saleTotal">' + safe(ledgerSummary(current)) + '</p>' : ''}
     ${temp.spec ? '<p class="rdNote">' + (sample ? '仅采用当前验收通过的样品「' + safe(sample.name) + '」自登记日起的批次。' : '本版尚无通过验收的最新样品，已录批次仅供参照。') + '</p>' : ''}
     ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '</p>' : ''}
     ${connected && !missing ? '<p class="rdNote">' + safe(deviceHint(deviceRule(r))) + '</p>' : ''}
     ${connected && rows.some(b => !b.device) ? '<p class="rdNote">旧批次待核实设备收费规则与履约，请核对原始凭据后逐条编辑补录。</p>' : ''}
     ${platform && rows.some(b => !b.trade) ? '<p class="rdNote">旧批次未确认平台收费规则，暂不计入本版。请按原始凭据核实金额与履约后逐批编辑补录。</p>' : ''}
-    <p class="rdNote">首单按样品、渠道和${r?.platform?.model === 'commission' ? '佣金规则' : '正常成交价'}分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>
+    ${r?.enterprise ? '<p class="rdNote">同一交付范围和渠道按独立客户核账。实施容量按每组每自然月的站点数跨渠道合计。试用与运维单列。</p>' : `<p class="rdNote">首单按样品、渠道和${r?.platform?.model === 'commission' ? '佣金规则' : '正常成交价'}分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>`}
     ${
       rows.length
         ? `<div class="rdList">${rows
@@ -14545,7 +14967,7 @@ function salesPanel(r, current) {
         (
           g,
         ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · ${safe(g.rows[0].channel)} · 正常价</strong>
-      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${platform || current.device || ['venue', 'event'].includes(current.subject) ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
+      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${platform || current.device || current.enterprise || ['venue', 'event'].includes(current.subject) ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
       <p class="rdNote">${g.aligned ? '已与测算数值匹配。' : !g.cost ? '请核对交付单量与金额。' : ''}
         ${confirmed && g.aligned ? '当前核账组，已保留实账。' : '带入后需核实产能、付款方及实账。'}</p></div>
       ${g.cost && (!g.aligned || (!confirmed && !r.saleBinding)) ? saleButton('cost', confirmed ? '切换核账组' : '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
@@ -14558,6 +14980,7 @@ function salesPanel(r, current) {
 function saleForm(b) {
   const sample = currentSaleSample(temp)
   const study = linkName(temp)
+  if (study?.enterprise || b?.contract) return enterpriseSaleForm(b, study)
   const rule = b?.trade?.rule || platformRule(study)
   const device = b?.device?.rule || deviceRule(study)
   if (connectedLedger(study) && !device) return toast('请先在验证条件中确认设备收费规则。')
@@ -15452,6 +15875,7 @@ function validSupplyQuote(q) {
   return (
     supplyId(q?.id) &&
     (q.capacity === undefined || typeof q.capacity === 'boolean') &&
+    (q.integrationId === undefined || supplyId(q.integrationId)) &&
     (q.specId === '' || supplyId(q.specId)) &&
     supplyString(q.name, 100) &&
     supplyString(q.reference, 240) &&
@@ -15580,6 +16004,7 @@ function supplyCurrent(t, scenario) {
   const current = t.supply.quotes.find((x) => x.id === q.id)
   return (
     !!current &&
+    current.integrationId === q.integrationId &&
     !!current.capacity === !!q.capacity &&
     ['name', 'reference', 'qualityNote', 'qc', ...Object.keys(supplyQuoteFields)].every(
       (k) => q[k] === current[k],
@@ -15596,6 +16021,13 @@ function supplyStatus(t, r) {
       '待试算',
       supplyCapacity(data) ? '选择本版报价并保存容量预留与交付情境。' : '选择本版报价并保存首批投产情境。',
     )
+  }
+  if (r?.enterprise) {
+    const version = latestSample(t)
+    if (version && s.quote.integrationId !== version.id)
+      return { ...wait('报价待复核', '试点版本已变化，请在当前版本核实报价和履约依据，保存后重做资金试算。'), stale: true }
+    const issue = projectBudgetIssue(r, s)
+    if (issue) return { ...wait('资金待复核', issue), blocked: true }
   }
   if (!supplyCurrent(t, s))
     return { ...wait('待复核', '规格或报价已更新。旧情境只供参照，请用当前报价重新试算。'), stale: true }
@@ -15900,6 +16332,8 @@ function supplyQuoteForm(data, old, copy) {
       )
       .join('')}</select></label>
     <label>${capacity ? '履约标准、试点情况与依据' : '抽检方法、检测认证事项与依据'}<textarea name="qualityNote" rows="2" required maxlength="400" placeholder="${capacity ? '服务标准、验收记录或待补项目' : '抽检标准、报告编号或待补项目'}">${safe(copy ? '' : old?.qualityNote)}</textarea></label>
+    ${linkName(temp)?.enterprise && latestSample(temp) ? '<p class="rdNote">本报价将按试点「' + safe(latestSample(temp).name) +
+      '」核实。保存后需重新试算。</p>' : ''}
     ${prior ? '<p class="rdNote">修改后，使用旧报价保存的情境需重新复核。</p>' : ''}
     ${supplyFooter('保存报价')}</form>`,
   )
@@ -15911,6 +16345,7 @@ function supplyQuoteForm(data, old, copy) {
       id: prior?.id || crypto.randomUUID(),
       ...(capacity ? { capacity: true } : {}),
       specId: temp.spec?.id || '',
+      ...(linkName(temp)?.enterprise && latestSample(temp) && { integrationId: latestSample(temp).id }),
       name: v.name.trim(),
       reference: v.reference.trim(),
       qc: v.qc,
@@ -16132,6 +16567,9 @@ function gatesStatus(t, r, checks) {
   // Signed decisions stay in history. Changed evidence can invalidate their use today.
   if (approved) {
     const current = (checks || gateChecks(t, {t:r?.subject}, r))[7]
+    const signed = t.gates.history.at(-1)
+    if (r?.enterprise && current.done && (signed.integrationId !== latestSample(t)?.id || signed.contractRule !== enterpriseRule(r)))
+      return { label:'原评审待复核', detail:'集成版本或合同条件已变化，请按本版证据重新签署 G7。', done:false, blocked:false, stale:true }
     if (!current.done) return {label:'原评审待复核', detail:current.detail, done:false, blocked:false, stale:true}
   }
   const done = approved
@@ -16191,6 +16629,10 @@ function validGates(g) {
     if (
       !c ||
       !stage(c.stage) ||
+      (c.integrationId !== undefined && !text(c.integrationId, 64)) ||
+      (c.reviews !== undefined && (!Array.isArray(c.reviews) || c.stage !== 7 || c.result?.outcome !== '达标' ||
+        !c.reviews.every(x => x && text(x.integrationId, 64) && text(x.version, 240) &&
+          text(x.reviewer, 100) && text(x.evidence) && gateDate(x.date)))) ||
       !gateDate(c.date) ||
       !text(c.owner, 100) ||
       !gateDate(c.deadline) ||
@@ -16223,6 +16665,8 @@ function validGates(g) {
     if (
       !d ||
       !stage(d.to) ||
+      (d.integrationId !== undefined && !text(d.integrationId, 64)) ||
+      (d.contractRule !== undefined && !text(d.contractRule, 40000)) ||
       d.stage !== current ||
       !gateDate(d.date) ||
       !text(d.reason) ||
@@ -16297,6 +16741,7 @@ function gateCardLines(c, index) {
     '指标　' + c.metric,
     '通过条件　' + c.threshold,
     ...(a ? [a.date + ' 实测　' + a.actual, '依据　' + a.evidence] : []),
+    ...(c.reviews || []).map(x => x.date + ' 换版复核　' + x.version + ' · ' + x.reviewer + ' · ' + x.evidence),
     ...(review ? [review.date + ' 复核人　' + review.reviewer, '结案理由　' + review.reason] : []),
   ]
 }
@@ -16346,6 +16791,8 @@ function gatesPanel(t, m, r) {
     .map((c, i) => {
       const lines = gateCardLines(c, i)
       let action = ''
+      if (!paused && r?.enterprise && needsTrialReview(t, c))
+        action = gateButton('verifyVersion', '复核新版实验', 'outlined', i)
       if (!paused && !c.result) action = gateButton('result', '记录结果', 'outlined', i)
       if (!paused && unresolvedTrial(c)) {
         action = availableRetests(cards, i).length
@@ -16469,6 +16916,8 @@ function gateDecisionForm(op, g, s, m, r) {
         decision = review ? v.decision : title
       const to = op === 'back' ? Number(v.to) : decision === '继续投入' ? Math.min(stage + 1, 7) : stage
       const entry = {
+        ...(stage === 7 && r?.enterprise && enterpriseRule(r) && latestSample(temp) &&
+          { integrationId: latestSample(temp).id, contractRule: enterpriseRule(r) }),
         stage,
         to,
         decision,
@@ -16542,7 +16991,8 @@ function gateResultForm(g, i) {
     '保存结果',
     (v) => {
       const cards = g.cards.slice()
-      cards[i] = { ...card, result: { ...v, date: dayR() } }
+      const sample = card.stage === 7 && linkName(temp)?.enterprise && currentSaleSample(temp)
+      cards[i] = { ...card, ...(sample && { integrationId: sample.id }), result: { ...v, date: dayR() } }
       return { ...g, cards }
     },
   )
@@ -16612,6 +17062,23 @@ if (typeof document !== 'undefined')
     const paused = gatePaused(s.decision)
     if (op === 'project') return gateProjectForm(g)
     if (paused && op !== 'resume') return toast('请先恢复项目再制定实验')
+    if (op === 'verifyVersion') {
+      const i = Number(b.dataset.index)
+      const card = g.cards[i]
+      const sample = currentSaleSample(temp)
+      if (!r?.enterprise || !sample || !needsTrialReview(temp, card)) return
+      return gateForm('复核新版实验',
+        '<p class="rdNote">' + safe(sample.name + ' · ' + (sample.integration || sample.change)) + '</p>' +
+        '<p>' + safe(card.hypothesis + ' · ' + card.threshold) + '</p>' +
+        gateArea('reviewer', '复核人', '负责复核新版的人员', '', 100) +
+        gateArea('evidence', '新版实测与复核凭证', '核实新版符合原条件。未达标请另建实验记录风险。'),
+        '确认本版达标', v => {
+          const cards = g.cards.slice()
+          const review = { ...v, integrationId: sample.id, version: sample.name, date: dayR() }
+          cards[i] = { ...card, reviews: [...(card.reviews || []), review] }
+          return { ...g, cards }
+        })
+    }
     if (op === 'result') return gateResultForm(g, Number(b.dataset.index))
     if (op === 'retest') return gateRetestForm(g, Number(b.dataset.index))
     if (op === 'resolve') return gateResolveForm(g, Number(b.dataset.index))
@@ -16978,6 +17445,7 @@ function validTechnology(data) {
       !['pass', 'fail'].includes(c.result) ||
       !text(c.actual) ||
       !text(c.proof) ||
+      (c.integrationId !== undefined && (!techKey(c.integrationId) || c.general || c.deviceVersion || !c.specId)) ||
       (c.deviceVersion !== undefined && (!validDeviceVersion(c.deviceVersion) || !validPhoneOS(c.phoneOS))) ||
       (c.phoneOS !== undefined && !c.deviceVersion) ||
       (c.general !== undefined && (!text(c.general, 240) || c.sampleId || c.deviceVersion)) ||
@@ -17055,6 +17523,8 @@ function techSampleMatches(t, c) {
 // order of real retests, but replaying a proof cannot overturn a failure.
 function techEvidence(t, a, checks = t.technology.checks) {
   const device = t.spec?.deviceVersion && (latestSample(t) || t.spec)
+  const version = t.spec && latestSample(t)
+  const contract = version?.stage === '方案试行'
   let latest
   // A shared principle and the tested combination can fail independently.
   // Each needs a passing retest in its own scope.
@@ -17066,7 +17536,10 @@ function techEvidence(t, a, checks = t.technology.checks) {
     const proof = c.proof.normalize('NFKC').replace(/\s/g, '').toLowerCase()
     const reused = (c.sampleId && samples.has(c.sampleId)) || (device && proofs.has(proof))
     if (c.sampleId) samples.add(c.sampleId)
+    if (contract && c.result === 'pass' && proofs.has(proof)) continue
     proofs.add(proof)
+    if (c.integrationId && c.integrationId !== version?.id) continue
+    if (contract && !c.sampleId && c.integrationId !== version.id) continue
     if (device && !c.general && (!sameDeviceVersion(c.deviceVersion, device.deviceVersion) || c.phoneOS !== device.phoneOS)) continue
     const scope = !!c.general
     const prior = byScope.get(scope)
@@ -17152,7 +17625,7 @@ function techProposal(t, m, r, start, card, asset) {
           : m.plan),
     boundary: card?.boundary || m.pain,
     metric,
-    target: item && item.metric === metric ? item.target : '',
+    target: item && item.metric === metric ? item.target : m.acceptance && metric === m.metric ? solutionCriteria(m)[0].target : '',
     method: card?.method || item?.method || start?.test || m.trial,
     resource: seed || begins,
     cost: '',
@@ -17245,7 +17718,7 @@ function techCheckLine(t, c) {
   return [
     c.date,
     c.name + ' V' + c.revision,
-    (c.sampleId ? '样品 ' + c.sampleName : '独立试验') +
+    (c.sampleId ? '样品 ' + c.sampleName : c.integrationId ? '独立试验 · 限原集成版本' : '独立试验') +
       (c.deviceVersion ? ' · ' + deviceScopeText(c) : c.general ? ' · 通用依据　' + c.general : ''),
     c.result === 'pass' ? '通过' : '未通过',
     active ? '最近一次' : '历史参照',
@@ -17454,6 +17927,7 @@ function techReferences(t, a) {
 function techVerification(t, a) {
   const sources = techReferences(t, a)
   const device = t.spec?.deviceVersion && (latestSample(t) || t.spec)
+  const version = t.spec && latestSample(t)
   const before = techEvidence(t, a)
   const failed = before.current?.result === 'fail'
   const applicable = Object.fromEntries(
@@ -17464,6 +17938,8 @@ function techVerification(t, a) {
     `<form id="techCheck" class="rdForm">
     <div><h4>${safe(a.name)} · V${a.revision}</h4><p>${safe(a.metric)}　${safe(a.target)}</p><p class="rdNote">${safe(a.method)}</p></div>
     ${techSelect('basis', '验证方式', { manual: '独立试验记录', ...applicable }, 'manual')}
+    ${version?.integration ? '<p class="rdNote">仅适用当前试点　' + safe(version.name + ' · ' + version.integration) +
+      '。独立试验也须按新版复核。</p>' : ''}
     ${device ? `<p class="rdNote">适用组合　${safe(deviceScopeText(device))}</p>
     <label class="techConfirm"><input type="checkbox" name="universal"> 独立试验验证通用原理，可在同规格下跨组合沿用</label>
     <label hidden>跨组合适用依据<input name="general" maxlength="240" disabled placeholder="说明为何不受固件、App 和手机系统变化影响"></label>` : ''}
@@ -17516,6 +17992,7 @@ function techVerification(t, a) {
       ...(device && (f.universal.checked
         ? { general: f.general.value.trim() }
         : { deviceVersion: device.deviceVersion, phoneOS: device.phoneOS })),
+      ...(version?.stage === '方案试行' && { integrationId: version.id }),
       ...(ref || {
         sampleId: '',
         actual: f.actual.value.trim(),
@@ -17530,6 +18007,8 @@ function techVerification(t, a) {
     const checks = [...t.technology.checks, record]
     const { current, byScope } = techEvidence(t, a, checks)
     const scope = !!record.general
+    if (record.integrationId && record.result === 'pass' && byScope.get(scope) !== record)
+      return (form.querySelector('.rdError').textContent = '请按当前集成版本提供独立的新凭证，旧版依据不能重复使用。')
     if (record.result === 'pass' && current?.result === 'fail' &&
         (before.byScope.get(scope)?.result !== 'fail' || byScope.get(scope) !== record))
       return (form.querySelector('.rdError').textContent = '当前技术验证仍未通过。请核对适用范围，录入失败后的新测试与凭据。')
@@ -19438,7 +19917,7 @@ async function commitRD(patch, message) {
 // A project hold or a known cash constraint limits recommended spending.
 // Neither changes what was observed about demand, acceptance or actual transactions.
 function recommendationHold(t, r) {
-  if (!r || r.kind === 'internal') return ''
+  if (!r || r.kind === 'internal' || (r.enterprise && !enterpriseRule(r))) return ''
   if (r.pyramid && pyramidStale(r)) return pyramidReview
   if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
   const current = scopedSales(r, t)
@@ -19477,7 +19956,7 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   const protection = recommendationHold(t, r)
   if (protection) return [r?.pyramid && pyramidStale(r) ? 'research' : 'sales', '先复核经营依据', protection]
-  const trial = trialLimit(t)
+  const trial = trialLimit(t, undefined, r)
   if (trial?.blocked) return ['gates', '先复核实验结果', trial.detail]
   // In the workbench a missing step only takes priority once prerequisites are met.
   if (!includePending) return null
@@ -19486,6 +19965,11 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
   if (trial) return ['gates', '先复核实验结果', trial.detail]
+  if (r?.enterprise && t.gates?.history.at(-1)?.stage === 7) {
+    const state = gatesStatus(t, r)
+    if (state.stale && gateChecks(t, { t: r.subject }, r)[7].done)
+      return ['gates', '重新签署扩张决策', state.detail]
+  }
   const sample = t.spec && currentSaleSample(t)
   if (physicalStages.includes(sample?.stage)) {
     const pilot = pilotEvidence(sample, null, supply || supplyStatus(t, r))
@@ -19494,11 +19978,19 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   }
   return null
 }
-function trialLimit(t, stage) {
+function needsTrialReview(t, card) {
+  if (card?.stage !== 7 || card.result?.outcome !== '达标' || !t.spec) return false
+  const sample = currentSaleSample(t)
+  return !!sample && card.integrationId !== sample.id &&
+    !card.reviews?.some(x => x.integrationId === sample.id)
+}
+function trialLimit(t, stage, r) {
   const cards = (t.gates?.cards || []).filter(c => stage === undefined || c.stage === stage)
   const failed = cards.find(unresolvedTrial)
   if (failed)
     return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请在原实验卡按相同条件复测，达标后复核结案。' }
+  if (r?.enterprise && cards.some(c => needsTrialReview(t, c)))
+    return { blocked: true, detail: '扩张实验仅在旧版达标，请在阶段决策中复核新版实验和适用凭证。' }
   const open = cards.filter((c) => !c.result).length
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
@@ -19616,7 +20108,7 @@ function gateChecks(t, m, study) {
       : r.subject === 'event'
       ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
       : r.device ? ' 单硬件，合计 ' + salesGroup.rows.reduce((n, b) => n + deviceUnits(b), 0) + ' 台'
-      : r.kind === 'platform' ? ' 单' : ' 人'
+      : r.enterprise ? ' 单 · ' + enterpriseSummary(salesGroup.rows) : r.kind === 'platform' ? ' 单' : ' 人'
     business.detail =
       salesGroup.period +
       ' · ' +
@@ -19670,7 +20162,7 @@ function gateChecks(t, m, study) {
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               salesGroup.deliveryDays +
-              (r.device ? ' 个首次同步日' : r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              (r.enterprise ? ' 个合同验收日' : r.device ? ' 个首次同步日' : r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
               (r.device ? '。核对激活和同步覆盖率，硬件加购不计会员续费。' : '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。')
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),
@@ -19731,14 +20223,14 @@ function gateChecks(t, m, study) {
   }
   for (let i = 0; i < rows.length; i++) {
     checkTasks(i)
-    const issue = trialLimit(t, i)
+    const issue = trialLimit(t, i, study)
     if (issue && !rows[i].blocked) {
       rows[i] = test('gates', false, '', issue.blocked ? '实验待复核' : '实验待记录',
         issue.detail + ' ' + rows[i].detail, issue.blocked)
     }
   }
   const comparison = mixLimit(t)
-  const trial = trialLimit(t)
+  const trial = trialLimit(t, undefined, study)
   // G4 already describes a blocked ledger. Do not promote the same warning above
   // an earlier failed pilot or an outstanding review for the current version.
   const hold = !sales.blocked && recommendationHold(t, study)
@@ -19986,6 +20478,7 @@ function developmentState(t, m, stages) {
   function next() {
     const limit = investmentLimit(t, study, { includePending: sales.done })
     if (limit && gatePaused(limit[1])) return limit
+    if (r?.enterprise && !enterpriseRule(r) && study.batches?.length) return [sales.target, sales.title, sales.detail]
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (spec.blocked) return ['spec', spec.label, spec.detail]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
@@ -20023,7 +20516,7 @@ function developmentState(t, m, stages) {
       if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
       return [review.target, review.label, review.detail]
     }
-    if ((r?.kind === 'platform' && !platformRule(r)) || (isDeviceStudy(r) && !deviceRule(r))) return saleStep
+    if ((r?.enterprise && !enterpriseRule(r)) || (r?.kind === 'platform' && !platformRule(r)) || (isDeviceStudy(r) && !deviceRule(r))) return saleStep
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -20124,6 +20617,7 @@ function renderDevelopment(m) {
         <button type="button" data-art="enter" class="linkbtn">${studioTitle(brief)} ↗</button></div>`,
   }
   const parent = projects.find((z) => z.uid === temp.parentId)
+  const notices = r?.enterprise && ['sales', 'review', 'gates', 'supply'].includes(rdView) ? contractNotices(temp, r, current) : []
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
   const coverage = ['sales', 'review', 'gates'].includes(rdView) &&
@@ -20132,6 +20626,8 @@ function renderDevelopment(m) {
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
       <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
+    ${notices.map(text => `<aside class="saleReminder">${safe(text)}
+      ${rdView === 'sales' ? '' : rdButton(text.startsWith('预算') ? 'supply' : 'sales', '核对记录 →')}</aside>`).join('')}
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${notice ? `<aside class="saleReminder">${safe(notice)}
@@ -20199,7 +20695,9 @@ function saleScopeFields(b, t) {
     : sessionPeriod(brief.t, c)
       ? '同场各批合计覆盖完整场次，本批已分摊费用且无重复'
       : '本批覆盖该客群的完整一期，费用含渠道和报损、无重复分摊，可按此口径复算'
-  const note = selectedRoute(t).billing
+  const note = brief.t === 'solution' && linkName(t)?.enterprise
+    ? '按本笔约定范围和验收站点核实单价，分期款合并，运维单列。以本笔最后一个站点验收日核对周期。'
+    : selectedRoute(t).billing
     ? '按平台收费订单计量。商品成交价用于计算佣金，复算采用退款后平台实收。每个完整周期核实渠道和费用。'
     : brief.t === 'venue'
     ? '填写实际渠道和未退名额。团体按整单价入账。同一分区各渠道共用容量，同一周期内各批分摊费用，不重复计算。'
@@ -20235,9 +20733,12 @@ function sessionPeriod(subject, c) {
 function trialWindows(current, c) {
   const { subject } = current
   // Keep recurring service fees outside per-device price, volume and capacity.
-  const batches = current.device ? (current.batches || []).filter(b => b.device?.kind === 'hardware') : current.batches || []
+  const batches = current.enterprise ? (current.batches || []).filter(b => contractMatches(b, current.enterprise)) :
+    current.device ? (current.batches || []).filter(b => b.device?.kind === 'hardware') : current.batches || []
   const venue = subject === 'venue'
   const route = c.routes[c.index]
+  if (current.enterprise && enterpriseDefaults(c.index).mode !== current.enterprise.mode)
+    return { issue: '合同范围与所选商业路径不一致，请先复核交付模式。' }
   if (route.deviceMode && batches.length && route.deviceMode !== current.device?.mode)
     return { issue: '当前硬件与会员收费方式与商业路径不符，请按对应路径复核。' }
   if (route.billing && batches.length) {
@@ -20271,7 +20772,7 @@ function trialWindows(current, c) {
       return { periods: [...days.values()] }
     }
   }
-  return { periods: batches.map((b) => ({ rows: [b], date: b.attendedOn || b.date, name: b.session })) }
+  return { periods: batches.map((b) => ({ rows: [b], date: b.contract ? contractCompletion(b) : b.attendedOn || b.date, name: b.session })) }
 }
 
 // A pending row can stay outside a comparable period only if its timing,
@@ -20828,8 +21329,8 @@ function zoom(x) {
   modal(x.brand + ' · ' + x.product, '<div class="zoom">' + photo(x) + sourcePic(x) + flow(x) + '</div>')
 }
 const labKey = 'category-room/ideas-v1',
-  emptyBrief = (q, manual = '') => ({
-    ...identify(q, manual),
+  emptyBrief = (q, manual = '', context = '') => ({
+    ...identify(q, manual, context),
     manual,
     focus: -1,
     signal: '',
@@ -20875,7 +21376,7 @@ function readPlan(z) {
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
     (z.temp.base?.metric !== undefined &&
       (typeof z.temp.base.metric !== 'string' || !z.temp.base.metric.trim() || z.temp.base.metric.length > 4000)) ||
-    ['deviceTarget', 'user', 'pain'].some(k => z.temp.base?.[k] !== undefined &&
+    ['acceptance', 'deviceTarget', 'user', 'pain'].some(k => z.temp.base?.[k] !== undefined &&
       (typeof z.temp.base[k] !== 'string' || z.temp.base[k].length > 4000)) ||
     (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
     (z.temp.gapEdited !== undefined && z.temp.gapEdited !== true) ||
@@ -20916,7 +21417,7 @@ function readPlan(z) {
     (b.signal != null && typeof b.signal !== 'string') ||
     (z.temp.experiment && (!Array.isArray(z.temp.experiment) || z.temp.experiment.length !== 7)) ||
     (z.temp.experimentUnit !== undefined &&
-      (z.temp.experimentUnit !== 'device' || !z.temp.experiment?.[0] || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
+      (!['site','device'].includes(z.temp.experimentUnit) || !z.temp.experiment?.[0] || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
   )
     throw Error()
   return z
@@ -21126,7 +21627,7 @@ function renderLab() {
   const b = brief,
     rs = choose(b),
     ids = rs.ids.includes(choice) ? rs.ids : [choice, ...rs.ids.slice(0, 5)]
-  const corrected = active && !b.manual && !b.start && identify(b.q)
+  const corrected = active && !b.manual && !b.start && identify(b.q, '', [temp.plan, temp.trial].join(' '))
   const mismatch = corrected && corrected.t !== b.t
   $('labResult').innerHTML =
     `${b.uncertain && !b.manual ? '<div class="kindCorrection">仅凭名称还无法确定类型。先按综合方案推演，可在上方「类型」中指定交付形式。</div>' : ''}${mismatch ? '<div class="kindCorrection">原方案按「' + types[b.t][0] + '」保存。' + labButton('reclassify', '按「' + corrected.label + '」重新推演，保留原稿 →', 'linkbtn') + '</div>' : ''}<div id="basis" class="rline"></div><section id="req" hidden aria-label="当前方案的推演依据"></section>
@@ -21165,8 +21666,9 @@ function model(b, c, ed = {}) {
   const original = profiles[b.i]
   if (device && !b.custom && original && b.vals.every((v, i) => v === original[i + 2]))
     b = { ...b, vals: deviceBrief(b.q) }
-  const study = device && ed.review && linkName(ed)
-  if (study || (device && ed.base)) {
+  const solution = b.t === 'solution'
+  const study = (device || solution) && ed.review && linkName(ed)
+  if (study || ((device || solution) && ed.base)) {
     const vals = b.vals.slice()
     vals[0] = study?.user || ed.spec?.user || ed.base?.user || vals[0]
     vals[1] = study?.scene || ed.base?.scene || ed.spec?.scene || vals[1]
@@ -21180,7 +21682,9 @@ function model(b, c, ed = {}) {
   // target field still requires a separate decision before acceptance.
   const tradingTest = delivery?.trading && !b.custom && !ed.layers && ed.trial &&
     /交接|交付|验收|面交|匹配|撮合|成交|争议|纠纷/.test(ed.trial)
-  const measure = criterion?.metric || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
+  const acceptance = solution ? ed.spec?.items.map(i => i.target).join('。') || ed.base?.acceptance ||
+    (!ed.layers && /验收|联签|签收|达标|不超过|分钟内|至少|不低于|≤|≥/.test(ed.trial || '') ? ed.trial : '') : ''
+  const measure = criterion?.metric || (acceptance && acceptance.slice(0, 240)) || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
   let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
@@ -21249,6 +21753,7 @@ function model(b, c, ed = {}) {
     device,
     firstPair,
     deviceTarget,
+    acceptance,
     firstVisit: firstVisit(b),
     delivery,
     methods,
@@ -21258,7 +21763,7 @@ function model(b, c, ed = {}) {
     user,
     scene,
     job,
-    pain: ed.gap || pain,
+    pain: study?.pain || ed.gap || pain,
     old,
     part,
     option,
@@ -21280,8 +21785,8 @@ function model(b, c, ed = {}) {
 }
 function singleControl(uid) {
   if (temp.base) return temp.base
-  const { name, plan, goal, old, scene, trial, opp, metric, device, deviceTarget, user, pain } = model(brief, choice, temp)
-  return { name, plan, goal, old, scene, trial, opp, metric, uid, ...(device && { deviceTarget, user, pain }) }
+  const { name, plan, goal, old, scene, trial, opp, metric, device, deviceTarget, user, pain, acceptance, t } = model(brief, choice, temp)
+  return { name, plan, goal, old, scene, trial, opp, metric, uid, ...(device && { deviceTarget, user, pain }), ...(t === 'solution' && { acceptance: acceptance.slice(0, 4000), user, pain }) }
 }
 function drawPlan() {
   const b = brief,
@@ -21659,7 +22164,7 @@ document.addEventListener('click', async (e) => {
       trial = draft.test?.trim()
     if (q || signal || plan || trial) {
       // A written topic starts its own study, even if another product shares its name.
-      brief = emptyBrief(q || brief.q)
+      brief = emptyBrief(q || brief.q, '', [plan, trial].join(' '))
       brief.signal = signal || ''
       brief.source = signal ? '我的选题 · ' + id : ''
       demo = !q
@@ -22132,7 +22637,7 @@ function costValue(key, raw) {
     throw Error('订单、产能和人数必须为整数。')
   return n
 }
-function economics(f = {}, ledger) {
+function economics(f = {}, ledger, perTeam = false) {
   let invalid = false
   const number = (k) => {
     try {
@@ -22186,12 +22691,12 @@ function economics(f = {}, ledger) {
     ? '请检查金额与人数的格式。'
     : overflow
       ? '合计超过可精确到分的范围，请分段核算。'
-      : cap !== null && qty !== null && qty > cap
+      : !perTeam && cap !== null && qty !== null && qty > cap
         ? '实交单量高于填写的产能，先统一周期和单位。'
         : ''
   if (issue) out.unshift(['口径待核对', issue])
   const loss = margin !== null && margin <= 0,
-    over = breakEven !== null && cap !== null && cap < breakEven,
+    over = !perTeam && breakEven !== null && cap !== null && cap < breakEven,
     low = surplus !== null && surplus < 0,
     conflict = !!issue
   return {
@@ -22204,7 +22709,7 @@ function economics(f = {}, ledger) {
     over,
     low,
     conflict,
-    covered: surplus > 0 && spend !== null && qty > 0 && cap !== null && cap >= qty && !conflict,
+    covered: surplus > 0 && spend !== null && qty > 0 && cap !== null && (perTeam ? cap > 0 : cap >= qty) && !conflict,
   }
 }
 const instructionInText = text => /忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(text)
@@ -22230,8 +22735,8 @@ function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
     device = isDeviceStudy(r),
-    renewal = (isSubscription(r) || r.device?.mode === 'bundle') && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
-    cost = economics(r.cost, sales.group?.total),
+    renewal = r.enterprise ? contractRenewal(r.batches || []) : (isSubscription(r) || r.device?.mode === 'bundle') && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
+    cost = economics(r.cost, sales.group?.total, !!r.enterprise),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
     prior = match('old'),
@@ -22427,10 +22932,10 @@ function judge(r) {
     goOn = '选定方式后，按对应条件复核商业依据。'
     halt = '未确认前暂缓扩大。'
   } else if (strong && renewal.risk) {
-    resource = '核对订阅续费'
+    resource = r.enterprise ? '核对运维续费' : '核对订阅续费'
     why = renewal.risk
-    what = '在试销台账确认观察期和来源，再按首购批次核对到期与续费人数。'
-    measure = '最近到期批次中，同客正常价续费人数和追踪覆盖率。'
+    what = r.enterprise ? '在企业合同中逐项补充到期运维的追踪结果和同客凭据。' : '在试销台账确认观察期和来源，再按首购批次核对到期与续费人数。'
+    measure = r.enterprise ? '到期运维合同、已追踪合同和同客续签数。' : '最近到期批次中，同客正常价续费人数和追踪覆盖率。'
     goOn = '确认到期续费后再复核持续性。'
     halt = '到期依据不明或未见续费时暂停扩大。'
   } else if (strong && !sales.crossDay) {
@@ -22440,6 +22945,10 @@ function judge(r) {
       why = '目前只核实了一个首次同步日，发货和签收日期不能证明用户跨日完成首次同步。'
       what = '在试销台账另核一批独立设备的激活、配对和首次同步日期。'
       measure = '不同首次同步日、激活与首次同步覆盖率、售后和退款。'
+    } else if (r.enterprise) {
+      why = '当前独立合同只有一个实际验收日。分期收款不增加交付次数。'
+      what = '按各站点签收凭证核对另一批独立采购的验收日。'
+      measure = '已验收站点、独立企业和实际完成验收日。'
     } else if (platform) {
       why = '本次核账只覆盖一个实际交接日。不同日期收费不能证明分日履约。'
       measure = '同一收费规则下的实际交接日期、撮合、争议和平台净收入。'
@@ -24538,6 +25047,7 @@ function cohortGroups(r) {
   const groups = new Map()
   const plans = new Map((r?.cohorts || []).map((x) => [cohortKey(x), x]))
   for (const b of scopeBilling(r, r?.batches || [])) {
+    if (b.contract) continue
     if (b.bias !== 'regular' || (b.device && deliverySupplement(b))) continue
     const key = cohortKey(b)
     if (!groups.has(key))
@@ -24853,7 +25363,7 @@ function cohortsRisk(r, t) {
   return ''
 }
 function cohortsPanel(r, t) {
-  if (r?.kind === 'internal') return ''
+  if (r?.enterprise || r?.kind === 'internal') return ''
   const groups = cohortGroups(r)
   const renewal = subscriptionRisk(r)
   if (!groups.length)
@@ -25072,6 +25582,7 @@ const eventReceiptHeader = receiptHeaders.sales + ',场次编号,实际到场日
 const slotReceiptHeader = receiptHeaders.sales + ',场地与分区,预约日,开始时间,结束时间,实际到访日,到访前全退,实际到访人次'
 const venueReceiptHeader = slotReceiptHeader + ',激活日,每卡次数,后续核销,失效次数'
 const platformReceiptHeader = receiptHeaders.sales + ',交付前全退,有效供给,有效求购,成功撮合,实际交接,实际交接日,未结争议'
+const enterpriseHeader = '签约日期,凭据,企业,渠道,样本,独立,合同编号,模块,收入类型,验收节点,分期款项,变动成本,获客,固定费,完整一期,议价复核,运维到期日,续费状态,追踪凭据'
 const deviceReceiptHeader = receiptHeaders.sales + ',收入类型,交付前全退,已激活,已配对,首次同步,首次同步日'
 function receiptRows(text, mode, subject) {
   if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
@@ -25083,7 +25594,7 @@ function receiptRows(text, mode, subject) {
   const header = lines.shift()
   const templates = subject === 'connected' ? [deviceReceiptHeader] : subject === 'platform' ? [platformReceiptHeader] :
     subject === 'venue' ? [slotReceiptHeader, venueReceiptHeader] : subject === 'event' ? [eventReceiptHeader] : []
-  if (header !== receiptHeaders[mode] && !templates.includes(header)) throw Error('列名或顺序不符，请下载模板。')
+  if (subject === 'enterprise' ? header !== enterpriseHeader : header !== receiptHeaders[mode] && !templates.includes(header)) throw Error('列名或顺序不符，请下载模板。')
   if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
   const size = header.split(',').length
   return lines.map((line, i) => {
@@ -25127,7 +25638,9 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
   const connected = sales && isDeviceStudy(study)
   const device = connected && deviceRule(study)
   if (connected && !device) throw Error('请先在验证条件中确认设备收费规则。')
-  const type = connected ? 'connected' : platform ? 'platform' : sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
+  const enterprise = sales && study?.enterprise
+  if (enterprise && (!enterpriseRule(study) || !sample)) throw Error('请先确认合同条件和试点验收版本。')
+  const type = enterprise ? 'enterprise' : connected ? 'connected' : platform ? 'platform' : sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
   for (const [i, cells] of receiptRows(text, mode, type).entries()) {
     try {
       const bool = (s) => {
@@ -25140,7 +25653,34 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
         return Number(s)
       }
       let item
-      if (sales) {
+      if (enterprise) {
+        const [date, proof, source, channel, label, unique, number, module, income, stages, payments,
+          variable, spend, fixed, period, negotiated, expires, renewal, evidence] = cells
+        if (date < sample.date) throw Error('签约早于试点验收。')
+        const decode = (list, value) => Object.keys(list).find(k => list[k] === value)
+        const parse = (s, size, fn) => s.split(/[;；]/).map(part => {
+          const fields = part.split('|').map(x => x.trim())
+          if (fields.length !== size) throw Error('请核实验收节点或分期款项列。')
+          return fn(...fields)
+        })
+        item = {
+          date, proof, source, channel, sampleId: sample.id, sampleName: sample.name,
+          variable: n(variable), spend: n(spend), fixed: n(fixed),
+          bias: decode(saleConditions, label), independent: bool(unique),
+          contract: {
+            rule: enterpriseRule(study), number, module, kind: decode(contractKinds, income), negotiated,
+            stages: parse(stages, 7, (site, team, name, live, date, signer, proof) =>
+              ({ site, team, stage: decode(contractStages, name), live, date, signer, proof })),
+            payments: parse(payments, 6, (label, amount, due, received, on, refund) =>
+              ({ label, amount: n(amount), due, received: n(received), on, refund: n(refund) })),
+            expires, renewal: decode(renewalStates, renewal || '未追踪'), evidence,
+          },
+        }
+        if (bool(period)) {
+          if (!t.commercial) throw Error('完整一期需要已选择的商业方案。')
+          item.scope = trialScope(t.commercial)
+        }
+      } else if (sales) {
         const [
           date,
           proof,
@@ -25269,6 +25809,11 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
             saleReferenceKey(old.channel) !== saleReferenceKey(item.channel))
         )
           throw Error('相同凭据的样品、渠道或日期冲突。')
+        if (old && (enterprise || old.contract) && (!old.contract || !item.contract ||
+            old.contract.rule !== item.contract.rule || old.contract.kind !== item.contract.kind ||
+            old.contract.number !== item.contract.number || old.contract.module !== item.contract.module ||
+            saleReferenceKey(old.source) !== saleReferenceKey(item.source)))
+          throw Error('原凭据的付款条件、客户、合同或模块不符。跨范围请使用新凭据。')
         if (old?.resource && item.resource === undefined)
           throw Error('请使用空间模板更正，保留分区、时段、到访与卡种信息。')
         if (old?.session && !old.resource && item.session === undefined)
@@ -25360,9 +25905,13 @@ function receiptForm(mode) {
   const connected = sales && connectedLedger(r)
   const device = connected && deviceRule(r)
   if (connected && !device) return toast('请先在验证条件中确认设备收费规则。')
-  const header = connected ? deviceReceiptHeader : platform ? platformReceiptHeader : venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
+  const enterprise = sales && r?.enterprise
+  if (enterprise && (!enterpriseRule(r) || !currentSaleSample(t))) return toast('请先确认合同条件和试点验收版本。')
+  const header = enterprise ? enterpriseHeader : connected ? deviceReceiptHeader : platform ? platformReceiptHeader : venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
   const sample = sales && currentSaleSample(t)
-  const hint = sales
+  const hint = enterprise
+    ? '当前试点 · ' + sample.name + '。一行一笔合同范围，更正按凭据完整替换。独立和完整一期填是或否。收入类型填整体交付、单点试行、模块化交付、伙伴代交付或运维服务。'
+    : sales
     ? '当前样品 · ' +
       (sample?.name || '未绑定，仅作参考') +
       '。同价独立首购批次一行，用不含隐私的唯一凭据，输入完整最新状态。只填成功退款总额，不重复计全退。件数、部分退款、到期、复购、同期老款单量、缺货未付人数和原选择未追踪留空，更正时空白保留原值，清零请填 0。独立、完整一期填是或否。样本填' +
@@ -25373,6 +25922,7 @@ function receiptForm(mode) {
     sales ? '导入试销与退款' : '导入市场报价',
     `<form class="rdForm" id="receiptForm">
     <p class="rdNote">${safe(hint)}</p>
+    ${enterprise ? '<p class="rdNote">验收节点用 站点|实施组|阶段|上线日|验收日|签收方|凭证。阶段填试用验收、模块验收、初验或终验。分期款项用 款项|应收|到期日|实收|到账日|退款。多项以分号分隔。未收和未退填 0，日期用 YYYY-MM-DD。运维单独一行，续费填未追踪、未续费或已续费。</p>' : ''}
     ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '日期填付款或登记日，实际交接日用 YYYY-MM-DD。更正时空白保留原值，清零请填 0。</p>' : ''}
     ${device ? '<p class="rdNote">' + safe(deviceHint(device)) + '。收入类型填硬件或会员。更正时追踪项留空保留原值，清零请填 0。</p>' : ''}
     ${venue ? '<p class="rdNote">日期填付款日（未付填登记日），共用席位须用相同场地与分区。预约日、实际到访日用 YYYY-MM-DD，起止时间用 HH:mm。交付与全退按单，未退件数填首访未退席位或卡数。到访前全退只填已退订单，实际人次含到访后全退。未到访留空实际日和人次。</p><p class="rdNote">月卡留空激活日按首次到访起算。次卡每张首访核销一次，后续核销填 日期|开始|结束|人次，多笔用分号分开。末四列选填，空白保留旧值，填 - 清除对应字段。</p>' : ''}
@@ -25527,6 +26077,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     : ''
   const metric = x ? x.metric + (x.guard ? '，同时检查' + x.guard : '') : ''
   const layers = t.layers || []
+  const unit = own?.enterprise || t.base?.acceptance ? '站点' : '人'
   const names = layers.map((id) => id + (t.moves?.[id] ? ' ' + t.moves[id].slice(0, 26) : ''))
   const old =
     !states.length &&
@@ -25553,11 +26104,11 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
         own.alt.slice(0, 45) +
         '」的哪些任务？'
       : layers.length === 1
-        ? '在单一版上增加「' + names[0] + '」，能让更多人达标吗？'
+        ? '在单一版上增加「' + names[0] + '」，能让更多' + unit + '达标吗？'
         : layers.length === 2
-          ? '「' + names[0] + '」和「' + names[1] + '」一起做，比只留一项多多少人达标？'
+          ? '「' + names[0] + '」和「' + names[1] + '」一起做，比只留一项多多少' + unit + '达标？'
           : layers.length
-            ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标人数？'
+            ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标' + unit + '数？'
             : ''
   return {
     source, priority, revision, horizon,
@@ -25606,6 +26157,11 @@ function nextExperiment(t, m, d) {
   const goal = m.deviceTarget || (trading && t.spec?.items[0].target)
   const pairing = m.device && (m.firstPair ? firstPairProtocol : '按相同设备版本核对重连结果，同一设备可重复测试。')
   if (!t.layers) {
+    if (m.acceptance && !t.relationChoice) return {
+      stage: 3, hypothesis: m.goal.slice(0, 800), metric: m.metric.slice(0, 800),
+      method: ('各站点按同一口径记录联调、异常和签收凭证。对照旧做法　' + m.old).slice(0, 800),
+      threshold: m.acceptance.slice(0, 800),
+    }
     if (m.device && !t.relationChoice)
       return {
         stage: 3,
@@ -25657,7 +26213,7 @@ function nextExperiment(t, m, d) {
     control.metric,
     m.metric && m.metric !== control.metric && '本版指标　' + m.metric,
     d.metric,
-    m.firstPair ? '按组记录达标设备数 / 参与设备数，另核算新增投入。' : '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
+    m.acceptance ? '记录达标站点数 / 受测站点数。逐项验收　' + m.acceptance : m.firstPair ? '按组记录达标设备数 / 参与设备数，另核算新增投入。' : '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
     t.comparison?.secondary,
   ]
   const compare =
@@ -25930,6 +26486,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
       ' / ' +
       (r.date || dayR()),
     ...(r.kind === 'platform' ? ['平台交易　' + platformTerms(r)] : []),
+    ...(r.enterprise ? ['企业交付　' + enterpriseTerms(r)] : []),
     ...(isDeviceStudy(r) ? ['设备与应用　' + deviceTerms(r)] : []),
     ...Object.keys(reqFields)
       .slice(2)
@@ -26276,7 +26833,17 @@ function readStudy(raw) {
     r.kind = 'rare'
     delete r.platform
   }
+  if (raw.enterprise !== undefined) {
+    if (r.subject !== 'solution' || r.kind !== 'business') throw Error('企业合同与验证类型不符。')
+    r.enterprise = readEnterprise(raw.enterprise)
+  } else if (r.subject === 'solution' && r.kind !== 'internal' &&
+      (r.kind === 'business' || enterpriseDelivery(r.q, r.plan + r.trial))) {
+    r.kind = 'business'
+    delete r.platform
+    r.enterprise = enterpriseDefaults()
+  }
   r.actual = raw.actual === true
+  if (r.enterprise && (!enterpriseRule(r) || !raw.saleBinding)) r.actual = false
   r.example = raw.example === true
   r.original = raw.original === true
   r.method = byid.has(raw.method) ? raw.method : ''
@@ -26411,7 +26978,10 @@ function setupR() {
   const device = isConnectedDevice(s.q, s.subject)
   const commission = marketplace && (selectedRoute(temp)?.billing === 'commission' || /收佣|佣金|抽佣/.test(s.q))
   const preset = s.platform || { model: commission ? 'commission' : 'undecided', role: 'seller' }
-  const kinds = Object.entries(reqPurposes).filter(([k]) => device
+  const solution = s.subject === 'solution'
+  const enterprise = solution && (s.enterprise || enterpriseDefaults(temp.commercial?.index))
+  const integrated = solution && (s.enterprise || enterpriseDelivery(s.q, s.plan + s.trial))
+  const kinds = Object.entries(reqPurposes).filter(([k]) => integrated ? ['business', 'internal'].includes(k) : device
     ? ['rare', 'goods', 'business', 'internal'].includes(k)
     : !marketplace || ['platform', 'internal'].includes(k))
   modal(
@@ -26423,7 +26993,7 @@ function setupR() {
       selectR(
         'rKind',
         Object.fromEntries(kinds.map(([k, a]) => [k, a[0]])),
-        s.kind,
+        integrated && s.kind !== 'internal' ? 'business' : s.kind,
         '交付与收费方式',
       ) +
       '</label>' +
@@ -26452,7 +27022,12 @@ function setupR() {
           value="${safe(s.device?.membership || '')}"></label></div>
         <p class="rdNote">购机与开通会员分批登记。核账用硬件交付，续费只看同客到期会员。更改付款方、价格或收费方式后，原账保留供复核。</p>
       </div>` : '') +
-      ri('price', s.price, device ? '硬件每台价格与交付条件' : marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
+      (solution ? `<div id="enterpriseTerms" style="grid-column:1/-1"><div class="fields">
+        <label>合同交付模式<select name="deliveryMode">${option(Object.entries(deliveryModes), enterprise.mode)}</select></label>
+        <label>每站点报价（元）<input name="rate" type="number" min="0.01" max="999999999" step="0.01" value="${safe(enterprise.rate)}"></label>
+        ${Object.entries(enterpriseFields).map(([k, label]) => ri(k, enterprise[k], '', 0, label)).join('')}</div>
+        <small>确认使用者、采购与签收责任后再登记合同。变更角色、范围、价格或账期须重新核账，原凭证保留。</small></div>` : '') +
+      ri('price', s.price, solution ? '报价说明、币种与包含的服务' : device ? '硬件每台价格与交付条件' : marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
       ri('payer', s.payer, '区分使用者、受益者和决策者') +
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
@@ -26466,6 +27041,7 @@ function setupR() {
   const f = $('setupR')
   const { platformModel, platformRole, platformRate, platformShared } = f.elements
   function showTerms() {
+    if (solution) $('enterpriseTerms').hidden = $('rKind').value !== 'business'
     if (device) {
       const { deviceMode, membership } = f.elements
       $('deviceTerms').hidden = $('rKind').value === 'internal'
@@ -26492,6 +27068,12 @@ function setupR() {
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
+    if (solution && changes.kind === 'business') {
+      changes.enterprise = readEnterprise({
+        mode: f.elements.deliveryMode.value, rate: f.elements.rate.value ? f.elements.rate.valueAsNumber : '',
+        ...Object.fromEntries(Object.keys(enterpriseFields).map(k => [k, f.elements[k].value.trim()])),
+      })
+    }
     if (device && changes.kind !== 'internal') {
       const mode = f.elements.deviceMode.value
       changes.device = { mode, membership: mode === 'bundle' ? f.elements.membership.value.trim() : '' }
@@ -27195,13 +27777,15 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: isConnectedDevice(brief.q, brief.t) ? 'rare'
+      kind: brief.t === 'solution' && enterpriseDelivery(brief.q, [m.plan, m.trial, temp.base?.plan, temp.base?.acceptance].join(' ')) ? 'business'
+        : isConnectedDevice(brief.q, brief.t) ? 'rare'
         : isTradingPlatform(brief.q, brief.t) ? 'platform'
         : /订阅|包月|包年|按月付费|按年付费/.test(brief.q) ? 'subscription'
         : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t) ? 'goods' : 'undecided',
       trial: m.trial,
       original: true,
     }
+  if (r.kind === 'business') r.enterprise = enterpriseDefaults(temp.commercial?.index)
   if (isDeviceStudy(r)) {
     const mode = selectedRoute(temp)?.deviceMode || (/会员|订阅|包月|包年/.test(brief.q) ? 'bundle' : 'hardware')
     r.device = { mode, membership: '' }
@@ -27319,7 +27903,9 @@ function revisedStudy(r, changes) {
   // the user's cost inputs so the difference can be reviewed before replacing.
   if (next.kind !== 'platform') delete next.platform
   if (next.kind === 'internal') delete next.device
-  const policyChanged = deviceRule(r) !== deviceRule(next) ||
+  if (next.kind !== 'business') delete next.enterprise
+  const policyChanged = ((r.enterprise || next.enterprise) && enterpriseRule(r) !== enterpriseRule(next)) ||
+    deviceRule(r) !== deviceRule(next) ||
     ((r.kind === 'platform' || next.kind === 'platform') &&
       (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared))
   if (policyChanged || (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches))) {
@@ -27572,6 +28158,8 @@ function rReport() {
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
     (r.kind === 'platform' ? section('平台交易', '<p>' + safe(platformTerms(r)) + '</p><p>' +
       safe(platformCoverage(scopedSales(r, temp).batches)) + '</p>' + rbutton('setup', '核对平台收费规则 →', 'linkbtn')) : '') +
+    (r.enterprise ? section('企业交付', '<p>' + safe(enterpriseTerms(r)) + '</p>' +
+      rbutton('setup', '核对合同条件 →', 'linkbtn')) : '') +
     (isDeviceStudy(r) ? section('设备与应用', '<p>' + safe(deviceTerms(r)) + '</p><p>' +
       safe(deviceCoverage(scopedSales(r, temp).batches || [])) + '</p>' + rbutton('setup', '核对设备收费规则 →', 'linkbtn')) : '') +
     (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
@@ -27690,7 +28278,7 @@ function rCosts() {
       .map(
         ([k, n]) =>
           '<label>' +
-          n +
+          (r.enterprise && k === 'capacity' ? '每实施组每月站点上限' : n) +
           '<input type="number" step="' +
           (['orders', 'capacity', 'buyers'].includes(k) ? '1' : '0.01') +
           '" min="0" max="999999999" name="' +
@@ -33430,13 +34018,14 @@ function contributionPanel(t, canPlan = true) {
   const p = t.comparison.pair
   if (p?.onlyB != null) bars.push(['只加 ' + t.layers[0], p.onlyB])
   if (p?.neither != null) bars.push(['撤去 A、B', p.neither])
+  const site = t.comparison.unit === 'site'
   const device = t.comparison.unit === 'device'
   return `<div class="mixContribution">
     <b>组合贡献验证</b>
     <p>${safe(result.rows[0])}</p>
     <div class="mixBars">${bars.map(([name, value]) =>
-      `<div><span>${name}</span><progress aria-label="${name}达标${device ? '设备数' : '人数'}" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
-        <strong>${value == null ? '未测' : value + (device ? ' 台' : ' 人')}</strong></div>`).join('')}</div>
+      `<div><span>${name}</span><progress aria-label="${name}达标${site ? '站点数' : device ? '设备数' : '人数'}" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
+        <strong>${value == null ? '未测' : value + (site ? ' 个站点' : device ? ' 台' : ' 人')}</strong></div>`).join('')}</div>
     ${result.rows.slice(1).map(text => `<p>${safe(text)}</p>`).join('')}
     ${feedback ? `<p><b>回看关系假设</b>　${safe(feedback)}</p>` : ''}
     ${result.title ? `<b class="risk">${result.title}</b>` : ''}
@@ -33472,7 +34061,7 @@ function contributionFields(prev, t, linked, countLabel) {
 function layerLines(t, b = brief) {
   if (!t.comparison) return []
   const { stage } = needCheck(scopedSales(linkName(t), t), t.comparison)
-  const unit = t.comparison.unit === 'device' ? ' 台' : ' 人'
+  const unit = t.comparison.unit === 'site' ? ' 个站点' : t.comparison.unit === 'device' ? ' 台' : ' 人'
   return layerReview(t.layers, t.comparison, stage).map(
     ({ id, without, label }) =>
       id +
@@ -33522,8 +34111,9 @@ function compareForm() {
   const plan = nextExperiment(temp, current, demand)
   // Keep the unit and protocol of a saved observation when editing it.
   const device = prev ? prev.unit === 'device' : current.firstPair
-  const countLabel = device ? '设备数' : '人数'
-  const independent = prev ? !!prev.independent : device || temp.alternative || !!experienceTrack(brief)?.group
+  const site = prev ? prev.unit === 'site' : !!current.acceptance
+  const countLabel = site ? '站点数' : device ? '设备数' : '人数'
+  const independent = prev ? !!prev.independent : site || device || temp.alternative || !!experienceTrack(brief)?.group
   const extra =
     temp.layers.length < 2
       ? ''
@@ -33538,18 +34128,18 @@ function compareForm() {
       .join('')}</div>`
   modal(
     '再次验证需求',
-    `<form id="mixForm" class="editor"><p>${device ? firstPairProtocol + '三组设备数量相同，分别测试旧做法、单一版和组合版。' : independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标${countLabel}。</p>
+    `<form id="mixForm" class="editor"><p>${site ? "按三组可比站点分别核验各项指标，记录原始分母、异常数和时限。" : device ? firstPairProtocol + '三组设备数量相同，分别测试旧做法、单一版和组合版。' : independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标${countLabel}。</p>
     ${current.device && current.metric !== temp.base.metric ? `<p>本版指标　${safe(current.metric)}</p>` : ''}
-    ${current.deviceTarget ? `<p>验收目标　${safe(current.deviceTarget)}</p>` : ''}
+    ${current.acceptance || current.deviceTarget ? `<p>验收目标　${safe(current.acceptance || current.deviceTarget)}</p>` : ''}
     ${temp.alternative ? '<p>单一版是独立对照。整套比较无法拆出价格、渠道或产品各自的贡献。单测时请固定其余条件，同时撤去两项的结果需要单独测量。</p>' : ''}
     <div class="relationGuide"><b>本次自动关联</b>
-      ${device ? `<p>${safe(plan.hypothesis)}</p>` : demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
+      ${site ? `<p>${safe(current.goal)}</p>` : device ? `<p>${safe(plan.hypothesis)}</p>` : demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
       ${demand.state ? `<p>${safe(demand.scope + '。' + demand.state.method + ' 改判条件　' + demand.state.x.test)}</p>` : ''}
       ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
       ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}
       ${prev ? `<p>${safe(plan.method)}</p>` : ''}</div>
     <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(temp.base.metric || current.metric)}。若只测到中间行为，请另记最终结果。</p>
-    <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
+    <small>旧做法 · ${safe(site ? current.old : temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
     <div class="fields">${[
       independent ? '每组参与' + countLabel : '参与人数',
       '旧做法达标',
@@ -33598,6 +34188,7 @@ function compareForm() {
     const without = form.getAll('without').map((v) => (v === '' ? null : Number(v)))
     if (independent) data.independent = true
     if (device) data.unit = 'device'
+    if (site) data.unit = 'site'
     if (without.length) data.without = without
     const count = temp.layers.length
     const extra = fields.extraCount?.value

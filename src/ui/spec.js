@@ -145,6 +145,20 @@ function deviceCriteria(m, trial) {
     },
   ]
 }
+// Keep the author's numbers and units verbatim. A draft is never a passing result.
+function solutionCriteria(m) {
+  const statements = m.acceptance.split(/[。；;\n]|[，,](?=[^，,。]{0,24}(?:联签|联合签收|联合验收))/)
+    .map(x => x.trim()).filter(Boolean)
+  return (statements.length && statements.length <= 40 ? statements : [m.acceptance]).map(target => {
+    const joint = /联签|联合签收|联合验收/.test(target)
+    return {
+      promise: m.goal,
+      metric: joint ? '约定部门联合签收结果' : target,
+      target,
+      method: joint ? '核实签收部门、交付范围和验收单。' : '按站点记录版本、样本总量、异常数和实测时间，附原始凭证。',
+    }
+  })
+}
 function specDraft(m, r, t = {}) {
   const j = r && judge({ ...r, batches: [] })
   const d = autoDemand(t, r)
@@ -170,7 +184,7 @@ function specDraft(m, r, t = {}) {
       hypotheses.length && (d.fromPrior ? '前版参考 · 需重新验证' : '需求假设 · 保存时记录，验收前请复核'),
       ...hypotheses.map(s => [s.x.inferred && '从证据推测', s.title, s.status, s.refs, s.x.metric, s.x.guard].filter(Boolean).join(' · ')),
     ].filter(Boolean).join('\n').slice(0,4000),
-    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : [{
+    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : m.acceptance ? solutionCriteria(m) : [{
       promise: r?.task || m.goal,
       metric: d.metric && !m.delivery?.trading ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
       target: '',
@@ -247,6 +261,7 @@ function validSpecData(t) {
         names.has(s.name.trim()) ||
         !sampleStages.includes(s.stage) ||
         !field(s.change) ||
+        (s.integration !== undefined && (!field(s.integration) || s.integration.length > 240)) ||
         (s.supplier !== undefined && !field(s.supplier, false)) ||
         !field(s.date) ||
         !/^\d{4}-\d\d-\d\d$/.test(s.date) ||
@@ -408,6 +423,7 @@ function specText(t, m) {
           s.spec.revision +
           ' · ' +
           sampleResults[sampleVerdict(s)],
+        s.integration && '集成范围　' + s.integration,
         s.deviceVersion && '实测组合　' + deviceScopeText(s),
         s.rollback && rollbackText(t, s.rollback),
         '本版变化　' + s.change,
@@ -472,6 +488,9 @@ function rollbackText(t, rollback) {
 }
 function sampleLock(t, r, s) {
   if (r?.batches?.some(b => b.sampleId === s.id)) return '试销'
+  if (s.integration && sampleVerdict(s) === 'pass' &&
+      (t.technology?.checks.some(c => c.integrationId === s.id) || t.supply?.quotes.some(q => q.integrationId === s.id)))
+    return '集成验证'
   if (t.deviceUpdates?.some(x => x.sampleId === s.id)) return '存量升级'
   if (t.samples?.some(x => x.rollback?.sampleId === s.id)) return '回滚记录'
   return ''
@@ -499,6 +518,7 @@ function samplePanel(t, m, r) {
           linked = sampleLock(t, r, s)
         return `<div class="rdSection specRead"><div class="rdRow"><b>${safe(s.name)} · ${sampleResults[sampleVerdict(s)]}</b>
         <div class="rdNote">${safe(s.stage)}　${s.date}　${s === latest ? '当前版本' : '历史参照'} · ${current ? '' : '历史'}规格 V${s.spec.revision}</div></div>
+        ${s.integration ? '<p>集成范围　' + safe(s.integration) + '</p>' : ''}
         ${s.deviceVersion ? '<p>' + safe(deviceScopeText(s)) + '</p>' : ''}
         ${s.rollback ? '<p>' + safe(rollbackText(t, s.rollback)) + '</p>' : ''}
         <p>${safe(s.change)}</p>
@@ -558,14 +578,15 @@ function technicalSheet(s, route, saved) {
       .filter(Boolean)
       .join('　'),
   )
+  const preserve = saved || s.items[0].target || s.items[0].kind === 'integration'
   const item = {
-    promise: saved || s.items[0].kind === 'integration' ? route.name : s.items[0].promise,
+    promise: preserve ? route.name : s.items[0].promise,
     metric: route.metric,
     target: route.target,
     method: route.method,
   }
   const same = s.items.some((x) => ['metric', 'target', 'method'].every((k) => x[k] === item[k]))
-  const items = saved || s.items[0].kind === 'integration' ? (same ? s.items : [...s.items, item]) : [item]
+  const items = preserve ? (same ? s.items : [...s.items, item]) : [item]
   if (items.length > 40 || design.length > 4000 || constraints.length > 4000) return null
   return { ...s, design, constraints, items }
 }
@@ -697,6 +718,7 @@ function editSampleForm(prev, rollback) {
       )}</select></label>
       <label>登记日期<input type="date" required name="date" max="${dayR()}" value="${prev?.date || dayR()}"></label>
       ${specInput('source', '测试来源 / 报告编号', prev?.source, '登记结果时必填')}</div>
+    ${prev?.integration || linkName(temp)?.enterprise ? `<label>软件、接口与终端版本范围<input required maxlength="240" name="integration" placeholder="列出系统、接口和设备版本，变更时另登记试点" value="${safe(prev?.integration)}" ${prev?.integration ? 'readonly' : ''}></label>` : ''}
     ${spec.deviceVersion ? '<p class="rdNote">核实本批实际测试的版本组合。变更版本请另登记新样品。</p>' +
       deviceVersionInputs(prev || prior || latest || spec) : ''}
     ${prior ? '<p class="rdNote">回滚至「' + safe(prior.name) + '」组合。按本次实测填写，不沿用原样品的验收结果和交易。</p>' +
@@ -734,6 +756,7 @@ function editSampleForm(prev, rollback) {
     const sample = {
       id: prev?.id || crypto.randomUUID(),
       spec,
+      ...(data.has('integration') && { integration: v('integration') }),
       ...(spec.deviceVersion && deviceVersionFrom(data)),
       ...(prior && { rollback: { sampleId: prior.id, reason: v('rollbackReason'), scope: v('rollbackScope') } }),
       name: v('name'),

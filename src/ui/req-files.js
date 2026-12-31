@@ -184,6 +184,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
       ' / ' +
       (r.date || dayR()),
     ...(r.kind === 'platform' ? ['平台交易　' + platformTerms(r)] : []),
+    ...(r.enterprise ? ['企业交付　' + enterpriseTerms(r)] : []),
     ...(isDeviceStudy(r) ? ['设备与应用　' + deviceTerms(r)] : []),
     ...Object.keys(reqFields)
       .slice(2)
@@ -530,7 +531,17 @@ function readStudy(raw) {
     r.kind = 'rare'
     delete r.platform
   }
+  if (raw.enterprise !== undefined) {
+    if (r.subject !== 'solution' || r.kind !== 'business') throw Error('企业合同与验证类型不符。')
+    r.enterprise = readEnterprise(raw.enterprise)
+  } else if (r.subject === 'solution' && r.kind !== 'internal' &&
+      (r.kind === 'business' || enterpriseDelivery(r.q, r.plan + r.trial))) {
+    r.kind = 'business'
+    delete r.platform
+    r.enterprise = enterpriseDefaults()
+  }
   r.actual = raw.actual === true
+  if (r.enterprise && (!enterpriseRule(r) || !raw.saleBinding)) r.actual = false
   r.example = raw.example === true
   r.original = raw.original === true
   r.method = byid.has(raw.method) ? raw.method : ''

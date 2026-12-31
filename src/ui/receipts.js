@@ -9,6 +9,7 @@ const eventReceiptHeader = receiptHeaders.sales + ',场次编号,实际到场日
 const slotReceiptHeader = receiptHeaders.sales + ',场地与分区,预约日,开始时间,结束时间,实际到访日,到访前全退,实际到访人次'
 const venueReceiptHeader = slotReceiptHeader + ',激活日,每卡次数,后续核销,失效次数'
 const platformReceiptHeader = receiptHeaders.sales + ',交付前全退,有效供给,有效求购,成功撮合,实际交接,实际交接日,未结争议'
+const enterpriseHeader = '签约日期,凭据,企业,渠道,样本,独立,合同编号,模块,收入类型,验收节点,分期款项,变动成本,获客,固定费,完整一期,议价复核,运维到期日,续费状态,追踪凭据'
 const deviceReceiptHeader = receiptHeaders.sales + ',收入类型,交付前全退,已激活,已配对,首次同步,首次同步日'
 function receiptRows(text, mode, subject) {
   if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
@@ -20,7 +21,7 @@ function receiptRows(text, mode, subject) {
   const header = lines.shift()
   const templates = subject === 'connected' ? [deviceReceiptHeader] : subject === 'platform' ? [platformReceiptHeader] :
     subject === 'venue' ? [slotReceiptHeader, venueReceiptHeader] : subject === 'event' ? [eventReceiptHeader] : []
-  if (header !== receiptHeaders[mode] && !templates.includes(header)) throw Error('列名或顺序不符，请下载模板。')
+  if (subject === 'enterprise' ? header !== enterpriseHeader : header !== receiptHeaders[mode] && !templates.includes(header)) throw Error('列名或顺序不符，请下载模板。')
   if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
   const size = header.split(',').length
   return lines.map((line, i) => {
@@ -64,7 +65,9 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
   const connected = sales && isDeviceStudy(study)
   const device = connected && deviceRule(study)
   if (connected && !device) throw Error('请先在验证条件中确认设备收费规则。')
-  const type = connected ? 'connected' : platform ? 'platform' : sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
+  const enterprise = sales && study?.enterprise
+  if (enterprise && (!enterpriseRule(study) || !sample)) throw Error('请先确认合同条件和试点验收版本。')
+  const type = enterprise ? 'enterprise' : connected ? 'connected' : platform ? 'platform' : sales && (subject || ['event', 'venue'].find((k) => sample?.stage && sample.stage === deliveryProfiles[k]?.stage))
   for (const [i, cells] of receiptRows(text, mode, type).entries()) {
     try {
       const bool = (s) => {
@@ -77,7 +80,34 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
         return Number(s)
       }
       let item
-      if (sales) {
+      if (enterprise) {
+        const [date, proof, source, channel, label, unique, number, module, income, stages, payments,
+          variable, spend, fixed, period, negotiated, expires, renewal, evidence] = cells
+        if (date < sample.date) throw Error('签约早于试点验收。')
+        const decode = (list, value) => Object.keys(list).find(k => list[k] === value)
+        const parse = (s, size, fn) => s.split(/[;；]/).map(part => {
+          const fields = part.split('|').map(x => x.trim())
+          if (fields.length !== size) throw Error('请核实验收节点或分期款项列。')
+          return fn(...fields)
+        })
+        item = {
+          date, proof, source, channel, sampleId: sample.id, sampleName: sample.name,
+          variable: n(variable), spend: n(spend), fixed: n(fixed),
+          bias: decode(saleConditions, label), independent: bool(unique),
+          contract: {
+            rule: enterpriseRule(study), number, module, kind: decode(contractKinds, income), negotiated,
+            stages: parse(stages, 7, (site, team, name, live, date, signer, proof) =>
+              ({ site, team, stage: decode(contractStages, name), live, date, signer, proof })),
+            payments: parse(payments, 6, (label, amount, due, received, on, refund) =>
+              ({ label, amount: n(amount), due, received: n(received), on, refund: n(refund) })),
+            expires, renewal: decode(renewalStates, renewal || '未追踪'), evidence,
+          },
+        }
+        if (bool(period)) {
+          if (!t.commercial) throw Error('完整一期需要已选择的商业方案。')
+          item.scope = trialScope(t.commercial)
+        }
+      } else if (sales) {
         const [
           date,
           proof,
@@ -206,6 +236,11 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
             saleReferenceKey(old.channel) !== saleReferenceKey(item.channel))
         )
           throw Error('相同凭据的样品、渠道或日期冲突。')
+        if (old && (enterprise || old.contract) && (!old.contract || !item.contract ||
+            old.contract.rule !== item.contract.rule || old.contract.kind !== item.contract.kind ||
+            old.contract.number !== item.contract.number || old.contract.module !== item.contract.module ||
+            saleReferenceKey(old.source) !== saleReferenceKey(item.source)))
+          throw Error('原凭据的付款条件、客户、合同或模块不符。跨范围请使用新凭据。')
         if (old?.resource && item.resource === undefined)
           throw Error('请使用空间模板更正，保留分区、时段、到访与卡种信息。')
         if (old?.session && !old.resource && item.session === undefined)
@@ -297,9 +332,13 @@ function receiptForm(mode) {
   const connected = sales && connectedLedger(r)
   const device = connected && deviceRule(r)
   if (connected && !device) return toast('请先在验证条件中确认设备收费规则。')
-  const header = connected ? deviceReceiptHeader : platform ? platformReceiptHeader : venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
+  const enterprise = sales && r?.enterprise
+  if (enterprise && (!enterpriseRule(r) || !currentSaleSample(t))) return toast('请先确认合同条件和试点验收版本。')
+  const header = enterprise ? enterpriseHeader : connected ? deviceReceiptHeader : platform ? platformReceiptHeader : venue ? venueReceiptHeader : event ? eventReceiptHeader : receiptHeaders[mode]
   const sample = sales && currentSaleSample(t)
-  const hint = sales
+  const hint = enterprise
+    ? '当前试点 · ' + sample.name + '。一行一笔合同范围，更正按凭据完整替换。独立和完整一期填是或否。收入类型填整体交付、单点试行、模块化交付、伙伴代交付或运维服务。'
+    : sales
     ? '当前样品 · ' +
       (sample?.name || '未绑定，仅作参考') +
       '。同价独立首购批次一行，用不含隐私的唯一凭据，输入完整最新状态。只填成功退款总额，不重复计全退。件数、部分退款、到期、复购、同期老款单量、缺货未付人数和原选择未追踪留空，更正时空白保留原值，清零请填 0。独立、完整一期填是或否。样本填' +
@@ -310,6 +349,7 @@ function receiptForm(mode) {
     sales ? '导入试销与退款' : '导入市场报价',
     `<form class="rdForm" id="receiptForm">
     <p class="rdNote">${safe(hint)}</p>
+    ${enterprise ? '<p class="rdNote">验收节点用 站点|实施组|阶段|上线日|验收日|签收方|凭证。阶段填试用验收、模块验收、初验或终验。分期款项用 款项|应收|到期日|实收|到账日|退款。多项以分号分隔。未收和未退填 0，日期用 YYYY-MM-DD。运维单独一行，续费填未追踪、未续费或已续费。</p>' : ''}
     ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '日期填付款或登记日，实际交接日用 YYYY-MM-DD。更正时空白保留原值，清零请填 0。</p>' : ''}
     ${device ? '<p class="rdNote">' + safe(deviceHint(device)) + '。收入类型填硬件或会员。更正时追踪项留空保留原值，清零请填 0。</p>' : ''}
     ${venue ? '<p class="rdNote">日期填付款日（未付填登记日），共用席位须用相同场地与分区。预约日、实际到访日用 YYYY-MM-DD，起止时间用 HH:mm。交付与全退按单，未退件数填首访未退席位或卡数。到访前全退只填已退订单，实际人次含到访后全退。未到访留空实际日和人次。</p><p class="rdNote">月卡留空激活日按首次到访起算。次卡每张首访核销一次，后续核销填 日期|开始|结束|人次，多笔用分号分开。末四列选填，空白保留旧值，填 - 清除对应字段。</p>' : ''}

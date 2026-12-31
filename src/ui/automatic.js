@@ -76,6 +76,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     : ''
   const metric = x ? x.metric + (x.guard ? '，同时检查' + x.guard : '') : ''
   const layers = t.layers || []
+  const unit = own?.enterprise || t.base?.acceptance ? '站点' : '人'
   const names = layers.map((id) => id + (t.moves?.[id] ? ' ' + t.moves[id].slice(0, 26) : ''))
   const old =
     !states.length &&
@@ -102,11 +103,11 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
         own.alt.slice(0, 45) +
         '」的哪些任务？'
       : layers.length === 1
-        ? '在单一版上增加「' + names[0] + '」，能让更多人达标吗？'
+        ? '在单一版上增加「' + names[0] + '」，能让更多' + unit + '达标吗？'
         : layers.length === 2
-          ? '「' + names[0] + '」和「' + names[1] + '」一起做，比只留一项多多少人达标？'
+          ? '「' + names[0] + '」和「' + names[1] + '」一起做，比只留一项多多少' + unit + '达标？'
           : layers.length
-            ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标人数？'
+            ? '分别撤去 ' + layers.join('、') + '，哪些改动会影响达标' + unit + '数？'
             : ''
   return {
     source, priority, revision, horizon,
@@ -155,6 +156,11 @@ function nextExperiment(t, m, d) {
   const goal = m.deviceTarget || (trading && t.spec?.items[0].target)
   const pairing = m.device && (m.firstPair ? firstPairProtocol : '按相同设备版本核对重连结果，同一设备可重复测试。')
   if (!t.layers) {
+    if (m.acceptance && !t.relationChoice) return {
+      stage: 3, hypothesis: m.goal.slice(0, 800), metric: m.metric.slice(0, 800),
+      method: ('各站点按同一口径记录联调、异常和签收凭证。对照旧做法　' + m.old).slice(0, 800),
+      threshold: m.acceptance.slice(0, 800),
+    }
     if (m.device && !t.relationChoice)
       return {
         stage: 3,
@@ -206,7 +212,7 @@ function nextExperiment(t, m, d) {
     control.metric,
     m.metric && m.metric !== control.metric && '本版指标　' + m.metric,
     d.metric,
-    m.firstPair ? '按组记录达标设备数 / 参与设备数，另核算新增投入。' : '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
+    m.acceptance ? '记录达标站点数 / 受测站点数。逐项验收　' + m.acceptance : m.firstPair ? '按组记录达标设备数 / 参与设备数，另核算新增投入。' : '按同一标准记录达标人数 / 参与人数，另核算新增投入。',
     t.comparison?.secondary,
   ]
   const compare =

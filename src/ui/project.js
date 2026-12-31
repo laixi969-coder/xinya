@@ -26,7 +26,7 @@ async function commitRD(patch, message) {
 // A project hold or a known cash constraint limits recommended spending.
 // Neither changes what was observed about demand, acceptance or actual transactions.
 function recommendationHold(t, r) {
-  if (!r || r.kind === 'internal') return ''
+  if (!r || r.kind === 'internal' || (r.enterprise && !enterpriseRule(r))) return ''
   if (r.pyramid && pyramidStale(r)) return pyramidReview
   if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
   const current = scopedSales(r, t)
@@ -65,7 +65,7 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
   const protection = recommendationHold(t, r)
   if (protection) return [r?.pyramid && pyramidStale(r) ? 'research' : 'sales', '先复核经营依据', protection]
-  const trial = trialLimit(t)
+  const trial = trialLimit(t, undefined, r)
   if (trial?.blocked) return ['gates', '先复核实验结果', trial.detail]
   // In the workbench a missing step only takes priority once prerequisites are met.
   if (!includePending) return null
@@ -74,6 +74,11 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
   if (trial) return ['gates', '先复核实验结果', trial.detail]
+  if (r?.enterprise && t.gates?.history.at(-1)?.stage === 7) {
+    const state = gatesStatus(t, r)
+    if (state.stale && gateChecks(t, { t: r.subject }, r)[7].done)
+      return ['gates', '重新签署扩张决策', state.detail]
+  }
   const sample = t.spec && currentSaleSample(t)
   if (physicalStages.includes(sample?.stage)) {
     const pilot = pilotEvidence(sample, null, supply || supplyStatus(t, r))
@@ -82,11 +87,19 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   }
   return null
 }
-function trialLimit(t, stage) {
+function needsTrialReview(t, card) {
+  if (card?.stage !== 7 || card.result?.outcome !== '达标' || !t.spec) return false
+  const sample = currentSaleSample(t)
+  return !!sample && card.integrationId !== sample.id &&
+    !card.reviews?.some(x => x.integrationId === sample.id)
+}
+function trialLimit(t, stage, r) {
   const cards = (t.gates?.cards || []).filter(c => stage === undefined || c.stage === stage)
   const failed = cards.find(unresolvedTrial)
   if (failed)
     return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请在原实验卡按相同条件复测，达标后复核结案。' }
+  if (r?.enterprise && cards.some(c => needsTrialReview(t, c)))
+    return { blocked: true, detail: '扩张实验仅在旧版达标，请在阶段决策中复核新版实验和适用凭证。' }
   const open = cards.filter((c) => !c.result).length
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
@@ -204,7 +217,7 @@ function gateChecks(t, m, study) {
       : r.subject === 'event'
       ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
       : r.device ? ' 单硬件，合计 ' + salesGroup.rows.reduce((n, b) => n + deviceUnits(b), 0) + ' 台'
-      : r.kind === 'platform' ? ' 单' : ' 人'
+      : r.enterprise ? ' 单 · ' + enterpriseSummary(salesGroup.rows) : r.kind === 'platform' ? ' 单' : ' 人'
     business.detail =
       salesGroup.period +
       ' · ' +
@@ -258,7 +271,7 @@ function gateChecks(t, m, study) {
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
               salesGroup.deliveryDays +
-              (r.device ? ' 个首次同步日' : r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              (r.enterprise ? ' 个合同验收日' : r.device ? ' 个首次同步日' : r.kind === 'platform' ? ' 个实际交接日' : r.subject === 'venue' ? ' 个实际到访日期' : r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
               (r.device ? '。核对激活和同步覆盖率，硬件加购不计会员续费。' : '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。')
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),
@@ -319,14 +332,14 @@ function gateChecks(t, m, study) {
   }
   for (let i = 0; i < rows.length; i++) {
     checkTasks(i)
-    const issue = trialLimit(t, i)
+    const issue = trialLimit(t, i, study)
     if (issue && !rows[i].blocked) {
       rows[i] = test('gates', false, '', issue.blocked ? '实验待复核' : '实验待记录',
         issue.detail + ' ' + rows[i].detail, issue.blocked)
     }
   }
   const comparison = mixLimit(t)
-  const trial = trialLimit(t)
+  const trial = trialLimit(t, undefined, study)
   // G4 already describes a blocked ledger. Do not promote the same warning above
   // an earlier failed pilot or an outstanding review for the current version.
   const hold = !sales.blocked && recommendationHold(t, study)

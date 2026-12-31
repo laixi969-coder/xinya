@@ -31,7 +31,10 @@ function setupR() {
   const device = isConnectedDevice(s.q, s.subject)
   const commission = marketplace && (selectedRoute(temp)?.billing === 'commission' || /收佣|佣金|抽佣/.test(s.q))
   const preset = s.platform || { model: commission ? 'commission' : 'undecided', role: 'seller' }
-  const kinds = Object.entries(reqPurposes).filter(([k]) => device
+  const solution = s.subject === 'solution'
+  const enterprise = solution && (s.enterprise || enterpriseDefaults(temp.commercial?.index))
+  const integrated = solution && (s.enterprise || enterpriseDelivery(s.q, s.plan + s.trial))
+  const kinds = Object.entries(reqPurposes).filter(([k]) => integrated ? ['business', 'internal'].includes(k) : device
     ? ['rare', 'goods', 'business', 'internal'].includes(k)
     : !marketplace || ['platform', 'internal'].includes(k))
   modal(
@@ -43,7 +46,7 @@ function setupR() {
       selectR(
         'rKind',
         Object.fromEntries(kinds.map(([k, a]) => [k, a[0]])),
-        s.kind,
+        integrated && s.kind !== 'internal' ? 'business' : s.kind,
         '交付与收费方式',
       ) +
       '</label>' +
@@ -72,7 +75,12 @@ function setupR() {
           value="${safe(s.device?.membership || '')}"></label></div>
         <p class="rdNote">购机与开通会员分批登记。核账用硬件交付，续费只看同客到期会员。更改付款方、价格或收费方式后，原账保留供复核。</p>
       </div>` : '') +
-      ri('price', s.price, device ? '硬件每台价格与交付条件' : marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
+      (solution ? `<div id="enterpriseTerms" style="grid-column:1/-1"><div class="fields">
+        <label>合同交付模式<select name="deliveryMode">${option(Object.entries(deliveryModes), enterprise.mode)}</select></label>
+        <label>每站点报价（元）<input name="rate" type="number" min="0.01" max="999999999" step="0.01" value="${safe(enterprise.rate)}"></label>
+        ${Object.entries(enterpriseFields).map(([k, label]) => ri(k, enterprise[k], '', 0, label)).join('')}</div>
+        <small>确认使用者、采购与签收责任后再登记合同。变更角色、范围、价格或账期须重新核账，原凭证保留。</small></div>` : '') +
+      ri('price', s.price, solution ? '报价说明、币种与包含的服务' : device ? '硬件每台价格与交付条件' : marketplace ? '如按净成交额收取 5% 佣金' : '如每盒 19 元，或无偿使用') +
       ri('payer', s.payer, '区分使用者、受益者和决策者') +
       ri('deadline', s.deadline, '如下一次出差前') +
       ri('budget', s.budget, '如不超过 300 元') +
@@ -86,6 +94,7 @@ function setupR() {
   const f = $('setupR')
   const { platformModel, platformRole, platformRate, platformShared } = f.elements
   function showTerms() {
+    if (solution) $('enterpriseTerms').hidden = $('rKind').value !== 'business'
     if (device) {
       const { deviceMode, membership } = f.elements
       $('deviceTerms').hidden = $('rKind').value === 'internal'
@@ -112,6 +121,12 @@ function setupR() {
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
+    if (solution && changes.kind === 'business') {
+      changes.enterprise = readEnterprise({
+        mode: f.elements.deliveryMode.value, rate: f.elements.rate.value ? f.elements.rate.valueAsNumber : '',
+        ...Object.fromEntries(Object.keys(enterpriseFields).map(k => [k, f.elements[k].value.trim()])),
+      })
+    }
     if (device && changes.kind !== 'internal') {
       const mode = f.elements.deviceMode.value
       changes.device = { mode, membership: mode === 'bundle' ? f.elements.membership.value.trim() : '' }

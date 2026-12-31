@@ -31,6 +31,7 @@ SCRIPTS = [
     "venue-pass",
     "platform-ledger",
     "device-ledger",
+    "enterprise",
     "sales",
     "landscape",
     "supply",

@@ -155,6 +155,8 @@
 
 **付费专栏**　图文先试读，音频和视频先试播。「音频付费专栏」「付费专栏（音频版）」「付费专栏·音频版」都走试播。通过后再登记版本时，默认选择「内容试发行」，也可手动切回试读或试播。待测版本可点「记录测试」补测。修改任务书后先按新规格验收，旧版交易只留作参照。
 
+**企业解决方案**　选择「综合方案 → 企业采购」，确认使用、采购、预算、验收和付款角色。到「试销台账 → 登记合同」按客户、站点和交付阶段记录签收，分期填写预收、尾款、质保金和退款。实施收入和运维续费分开复核。换接口、改价格或付款规则后，根据提示重核适用的试验、报价或实账。详见[企业合同与验收](docs/market-validation.md#企业合同与验收)。
+
 **软硬件联合交付**　以「智能手环＋配套 App」为例，在任务书里确认硬件、固件、App 和手机系统，单机与联调分别验收。首次配对实验按设备独立分组。试销按购机、会员分批记录，核对激活、配对、首次同步和退款。老客户只升级软件时，在「样品验收 → 登记存量升级」复核兼容、失败回退和使用情况。详见[软硬件验收与计费](docs/market-validation.md#软硬件验收与计费)。
 
 **双边交易平台**　在「真需求验证 → 验证条件」确认付款方、收费方式和是否跨渠道共用交付上限。佣金按退款后净成交额逐批计算，会员和广告登记平台实收。试销台账分别显示供给侧和求购侧的撮合覆盖率。实际交接、交接前全退、交接后退款和未结争议分开记录。换版、换付款方或修改收费规则后，旧凭据与签字保留，当前方案须重新核账。详见[平台收费与双边交接](docs/market-validation.md#平台收费与双边交接)。
@@ -281,6 +283,7 @@ npm run test:browser
 - 线下工作坊的[选题带入](tests/workshop-identity-flow.cjs)、[三条商业路径](tests/workshop-commercial-flow.cjs)、[履约与退票](tests/workshop-flow.cjs)和[换版复核](tests/workshop-version-flow.cjs)随 `npm run test:browser` 运行。在 1360 和 390 像素宽度下核对场次识别、同场分日售票、同日分场、跨渠道超员、团票核账、候补和改期，以及 G0–G7 签字、重开与导出。
 - 共享自习室的[选题与空间设计](tests/venue-identity-flow.cjs)、[分时与团体预约](tests/venue-commercial-flow.cjs)、[候补、退订与换版](tests/venue-flow.cjs)和[次卡与月卡](tests/venue-pass-flow.cjs)随 `npm run test:browser` 运行。在 1360 和 390 像素宽度下验证首访独立分组、任务书指标、跨渠道补位、时段重叠、容量提醒、跨日到访、核销余额、激活与续费、G0–G7 签字、重开和导出。
 - 二手交易平台的[选题与指标](tests/platform-identity-flow.cjs)、[撮合、交接、退款和争议](tests/platform-flow.cjs)、[会员、广告与收费变更](tests/platform-billing-flow.cjs)和[商业复算](tests/platform-commercial-flow.cjs)随 `npm run test:browser` 运行。在 1360 和 390 像素宽度下覆盖双边撮合覆盖率、跨渠道共享容量、异价同费率、换版复核、G0–G7 签字、重开和导出。
+- 智能仓储系统的[四种交付模式](tests/warehouse-flow.cjs)和[分期回款与换版复核](tests/warehouse-risk-flow.cjs)随 `npm run test:browser` 运行。用整仓、单点试行、模块化和伙伴代交付从选题走到 G7。另用[企业合同反例](tests/enterprise.test.cjs)核对履约、容量、续费、CSV 重放与金额边界。
 - 智能手环的[选题与首次配对](tests/band-identity-flow.cjs)、[联合验收与换版](tests/band-version-flow.cjs)、[激活、退款与会员续费](tests/band-billing-flow.cjs)和[商业复算与存量升级](tests/band-update-flow.cjs)随 `npm run test:browser` 运行。1360 和 390 像素宽度下从选题到 G7，覆盖旧证据重引、跨渠道会员反证、收费变更、固件与 App 升级失败后的复测和复核。
 - [经营测算](tests/economics.test.cjs)用固定随机序列穷举可行销量，对照保本量、超越基准的销量与舍入结果。[路径生成与归档](tests/routes.test.cjs)检查各类目、动作身份、计量单位和结余差异。
 - [离线主流程](tests/commercial-flow.cjs)直接载入构建产物，验证改价、缺资源、精简、版本重载、任务书、实验和导出。[独立对照](tests/alternative.test.cjs)检查同时撤去两项的基线和单项复测。

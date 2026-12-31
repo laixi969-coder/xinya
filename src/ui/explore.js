@@ -357,13 +357,14 @@ function contributionPanel(t, canPlan = true) {
   const p = t.comparison.pair
   if (p?.onlyB != null) bars.push(['只加 ' + t.layers[0], p.onlyB])
   if (p?.neither != null) bars.push(['撤去 A、B', p.neither])
+  const site = t.comparison.unit === 'site'
   const device = t.comparison.unit === 'device'
   return `<div class="mixContribution">
     <b>组合贡献验证</b>
     <p>${safe(result.rows[0])}</p>
     <div class="mixBars">${bars.map(([name, value]) =>
-      `<div><span>${name}</span><progress aria-label="${name}达标${device ? '设备数' : '人数'}" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
-        <strong>${value == null ? '未测' : value + (device ? ' 台' : ' 人')}</strong></div>`).join('')}</div>
+      `<div><span>${name}</span><progress aria-label="${name}达标${site ? '站点数' : device ? '设备数' : '人数'}" max="${n}" value="${value ?? 0}" ${value == null ? 'hidden' : ''}></progress>
+        <strong>${value == null ? '未测' : value + (site ? ' 个站点' : device ? ' 台' : ' 人')}</strong></div>`).join('')}</div>
     ${result.rows.slice(1).map(text => `<p>${safe(text)}</p>`).join('')}
     ${feedback ? `<p><b>回看关系假设</b>　${safe(feedback)}</p>` : ''}
     ${result.title ? `<b class="risk">${result.title}</b>` : ''}
@@ -399,7 +400,7 @@ function contributionFields(prev, t, linked, countLabel) {
 function layerLines(t, b = brief) {
   if (!t.comparison) return []
   const { stage } = needCheck(scopedSales(linkName(t), t), t.comparison)
-  const unit = t.comparison.unit === 'device' ? ' 台' : ' 人'
+  const unit = t.comparison.unit === 'site' ? ' 个站点' : t.comparison.unit === 'device' ? ' 台' : ' 人'
   return layerReview(t.layers, t.comparison, stage).map(
     ({ id, without, label }) =>
       id +
@@ -449,8 +450,9 @@ function compareForm() {
   const plan = nextExperiment(temp, current, demand)
   // Keep the unit and protocol of a saved observation when editing it.
   const device = prev ? prev.unit === 'device' : current.firstPair
-  const countLabel = device ? '设备数' : '人数'
-  const independent = prev ? !!prev.independent : device || temp.alternative || !!experienceTrack(brief)?.group
+  const site = prev ? prev.unit === 'site' : !!current.acceptance
+  const countLabel = site ? '站点数' : device ? '设备数' : '人数'
+  const independent = prev ? !!prev.independent : site || device || temp.alternative || !!experienceTrack(brief)?.group
   const extra =
     temp.layers.length < 2
       ? ''
@@ -465,18 +467,18 @@ function compareForm() {
       .join('')}</div>`
   modal(
     '再次验证需求',
-    `<form id="mixForm" class="editor"><p>${device ? firstPairProtocol + '三组设备数量相同，分别测试旧做法、单一版和组合版。' : independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标${countLabel}。</p>
+    `<form id="mixForm" class="editor"><p>${site ? "按三组可比站点分别核验各项指标，记录原始分母、异常数和时限。" : device ? firstPairProtocol + '三组设备数量相同，分别测试旧做法、单一版和组合版。' : independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标${countLabel}。</p>
     ${current.device && current.metric !== temp.base.metric ? `<p>本版指标　${safe(current.metric)}</p>` : ''}
-    ${current.deviceTarget ? `<p>验收目标　${safe(current.deviceTarget)}</p>` : ''}
+    ${current.acceptance || current.deviceTarget ? `<p>验收目标　${safe(current.acceptance || current.deviceTarget)}</p>` : ''}
     ${temp.alternative ? '<p>单一版是独立对照。整套比较无法拆出价格、渠道或产品各自的贡献。单测时请固定其余条件，同时撤去两项的结果需要单独测量。</p>' : ''}
     <div class="relationGuide"><b>本次自动关联</b>
-      ${device ? `<p>${safe(plan.hypothesis)}</p>` : demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
+      ${site ? `<p>${safe(current.goal)}</p>` : device ? `<p>${safe(plan.hypothesis)}</p>` : demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
       ${demand.state ? `<p>${safe(demand.scope + '。' + demand.state.method + ' 改判条件　' + demand.state.x.test)}</p>` : ''}
       ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
       ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}
       ${prev ? `<p>${safe(plan.method)}</p>` : ''}</div>
     <p class="rdNote">原目标　${safe(temp.base.goal)}　原指标　${safe(temp.base.metric || current.metric)}。若只测到中间行为，请另记最终结果。</p>
-    <small>旧做法 · ${safe(temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
+    <small>旧做法 · ${safe(site ? current.old : temp.base.old)}　单一版 · ${safe(temp.base.name)}　组合版 · ${safe(temp.name)}</small>
     <div class="fields">${[
       independent ? '每组参与' + countLabel : '参与人数',
       '旧做法达标',
@@ -525,6 +527,7 @@ function compareForm() {
     const without = form.getAll('without').map((v) => (v === '' ? null : Number(v)))
     if (independent) data.independent = true
     if (device) data.unit = 'device'
+    if (site) data.unit = 'site'
     if (without.length) data.without = without
     const count = temp.layers.length
     const extra = fields.extraCount?.value

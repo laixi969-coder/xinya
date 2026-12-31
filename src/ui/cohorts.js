@@ -350,6 +350,7 @@ function cohortGroups(r) {
   const groups = new Map()
   const plans = new Map((r?.cohorts || []).map((x) => [cohortKey(x), x]))
   for (const b of scopeBilling(r, r?.batches || [])) {
+    if (b.contract) continue
     if (b.bias !== 'regular' || (b.device && deliverySupplement(b))) continue
     const key = cohortKey(b)
     if (!groups.has(key))
@@ -665,7 +666,7 @@ function cohortsRisk(r, t) {
   return ''
 }
 function cohortsPanel(r, t) {
-  if (r?.kind === 'internal') return ''
+  if (r?.enterprise || r?.kind === 'internal') return ''
   const groups = cohortGroups(r)
   const renewal = subscriptionRisk(r)
   if (!groups.length)

@@ -37,8 +37,8 @@ function zoom(x) {
   modal(x.brand + ' · ' + x.product, '<div class="zoom">' + photo(x) + sourcePic(x) + flow(x) + '</div>')
 }
 const labKey = 'category-room/ideas-v1',
-  emptyBrief = (q, manual = '') => ({
-    ...identify(q, manual),
+  emptyBrief = (q, manual = '', context = '') => ({
+    ...identify(q, manual, context),
     manual,
     focus: -1,
     signal: '',
@@ -84,7 +84,7 @@ function readPlan(z) {
         !['name', 'plan', 'goal', 'scene', 'old'].every((k) => typeof z.temp.base?.[k] === 'string'))) ||
     (z.temp.base?.metric !== undefined &&
       (typeof z.temp.base.metric !== 'string' || !z.temp.base.metric.trim() || z.temp.base.metric.length > 4000)) ||
-    ['deviceTarget', 'user', 'pain'].some(k => z.temp.base?.[k] !== undefined &&
+    ['acceptance', 'deviceTarget', 'user', 'pain'].some(k => z.temp.base?.[k] !== undefined &&
       (typeof z.temp.base[k] !== 'string' || z.temp.base[k].length > 4000)) ||
     (z.temp.gap != null && (typeof z.temp.gap !== 'string' || z.temp.gap.length > 160)) ||
     (z.temp.gapEdited !== undefined && z.temp.gapEdited !== true) ||
@@ -125,7 +125,7 @@ function readPlan(z) {
     (b.signal != null && typeof b.signal !== 'string') ||
     (z.temp.experiment && (!Array.isArray(z.temp.experiment) || z.temp.experiment.length !== 7)) ||
     (z.temp.experimentUnit !== undefined &&
-      (z.temp.experimentUnit !== 'device' || !z.temp.experiment?.[0] || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
+      (!['site','device'].includes(z.temp.experimentUnit) || !z.temp.experiment?.[0] || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
   )
     throw Error()
   return z
@@ -335,7 +335,7 @@ function renderLab() {
   const b = brief,
     rs = choose(b),
     ids = rs.ids.includes(choice) ? rs.ids : [choice, ...rs.ids.slice(0, 5)]
-  const corrected = active && !b.manual && !b.start && identify(b.q)
+  const corrected = active && !b.manual && !b.start && identify(b.q, '', [temp.plan, temp.trial].join(' '))
   const mismatch = corrected && corrected.t !== b.t
   $('labResult').innerHTML =
     `${b.uncertain && !b.manual ? '<div class="kindCorrection">仅凭名称还无法确定类型。先按综合方案推演，可在上方「类型」中指定交付形式。</div>' : ''}${mismatch ? '<div class="kindCorrection">原方案按「' + types[b.t][0] + '」保存。' + labButton('reclassify', '按「' + corrected.label + '」重新推演，保留原稿 →', 'linkbtn') + '</div>' : ''}<div id="basis" class="rline"></div><section id="req" hidden aria-label="当前方案的推演依据"></section>
@@ -374,8 +374,9 @@ function model(b, c, ed = {}) {
   const original = profiles[b.i]
   if (device && !b.custom && original && b.vals.every((v, i) => v === original[i + 2]))
     b = { ...b, vals: deviceBrief(b.q) }
-  const study = device && ed.review && linkName(ed)
-  if (study || (device && ed.base)) {
+  const solution = b.t === 'solution'
+  const study = (device || solution) && ed.review && linkName(ed)
+  if (study || ((device || solution) && ed.base)) {
     const vals = b.vals.slice()
     vals[0] = study?.user || ed.spec?.user || ed.base?.user || vals[0]
     vals[1] = study?.scene || ed.base?.scene || ed.spec?.scene || vals[1]
@@ -389,7 +390,9 @@ function model(b, c, ed = {}) {
   // target field still requires a separate decision before acceptance.
   const tradingTest = delivery?.trading && !b.custom && !ed.layers && ed.trial &&
     /交接|交付|验收|面交|匹配|撮合|成交|争议|纠纷/.test(ed.trial)
-  const measure = criterion?.metric || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
+  const acceptance = solution ? ed.spec?.items.map(i => i.target).join('。') || ed.base?.acceptance ||
+    (!ed.layers && /验收|联签|签收|达标|不超过|分钟内|至少|不低于|≤|≥/.test(ed.trial || '') ? ed.trial : '') : ''
+  const measure = criterion?.metric || (acceptance && acceptance.slice(0, 240)) || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
   let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
@@ -458,6 +461,7 @@ function model(b, c, ed = {}) {
     device,
     firstPair,
     deviceTarget,
+    acceptance,
     firstVisit: firstVisit(b),
     delivery,
     methods,
@@ -467,7 +471,7 @@ function model(b, c, ed = {}) {
     user,
     scene,
     job,
-    pain: ed.gap || pain,
+    pain: study?.pain || ed.gap || pain,
     old,
     part,
     option,
@@ -489,8 +493,8 @@ function model(b, c, ed = {}) {
 }
 function singleControl(uid) {
   if (temp.base) return temp.base
-  const { name, plan, goal, old, scene, trial, opp, metric, device, deviceTarget, user, pain } = model(brief, choice, temp)
-  return { name, plan, goal, old, scene, trial, opp, metric, uid, ...(device && { deviceTarget, user, pain }) }
+  const { name, plan, goal, old, scene, trial, opp, metric, device, deviceTarget, user, pain, acceptance, t } = model(brief, choice, temp)
+  return { name, plan, goal, old, scene, trial, opp, metric, uid, ...(device && { deviceTarget, user, pain }), ...(t === 'solution' && { acceptance: acceptance.slice(0, 4000), user, pain }) }
 }
 function drawPlan() {
   const b = brief,
@@ -868,7 +872,7 @@ document.addEventListener('click', async (e) => {
       trial = draft.test?.trim()
     if (q || signal || plan || trial) {
       // A written topic starts its own study, even if another product shares its name.
-      brief = emptyBrief(q || brief.q)
+      brief = emptyBrief(q || brief.q, '', [plan, trial].join(' '))
       brief.signal = signal || ''
       brief.source = signal ? '我的选题 · ' + id : ''
       demo = !q

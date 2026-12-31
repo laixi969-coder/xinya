@@ -90,6 +90,7 @@ function validSupplyQuote(q) {
   return (
     supplyId(q?.id) &&
     (q.capacity === undefined || typeof q.capacity === 'boolean') &&
+    (q.integrationId === undefined || supplyId(q.integrationId)) &&
     (q.specId === '' || supplyId(q.specId)) &&
     supplyString(q.name, 100) &&
     supplyString(q.reference, 240) &&
@@ -218,6 +219,7 @@ function supplyCurrent(t, scenario) {
   const current = t.supply.quotes.find((x) => x.id === q.id)
   return (
     !!current &&
+    current.integrationId === q.integrationId &&
     !!current.capacity === !!q.capacity &&
     ['name', 'reference', 'qualityNote', 'qc', ...Object.keys(supplyQuoteFields)].every(
       (k) => q[k] === current[k],
@@ -234,6 +236,13 @@ function supplyStatus(t, r) {
       '待试算',
       supplyCapacity(data) ? '选择本版报价并保存容量预留与交付情境。' : '选择本版报价并保存首批投产情境。',
     )
+  }
+  if (r?.enterprise) {
+    const version = latestSample(t)
+    if (version && s.quote.integrationId !== version.id)
+      return { ...wait('报价待复核', '试点版本已变化，请在当前版本核实报价和履约依据，保存后重做资金试算。'), stale: true }
+    const issue = projectBudgetIssue(r, s)
+    if (issue) return { ...wait('资金待复核', issue), blocked: true }
   }
   if (!supplyCurrent(t, s))
     return { ...wait('待复核', '规格或报价已更新。旧情境只供参照，请用当前报价重新试算。'), stale: true }
@@ -538,6 +547,8 @@ function supplyQuoteForm(data, old, copy) {
       )
       .join('')}</select></label>
     <label>${capacity ? '履约标准、试点情况与依据' : '抽检方法、检测认证事项与依据'}<textarea name="qualityNote" rows="2" required maxlength="400" placeholder="${capacity ? '服务标准、验收记录或待补项目' : '抽检标准、报告编号或待补项目'}">${safe(copy ? '' : old?.qualityNote)}</textarea></label>
+    ${linkName(temp)?.enterprise && latestSample(temp) ? '<p class="rdNote">本报价将按试点「' + safe(latestSample(temp).name) +
+      '」核实。保存后需重新试算。</p>' : ''}
     ${prior ? '<p class="rdNote">修改后，使用旧报价保存的情境需重新复核。</p>' : ''}
     ${supplyFooter('保存报价')}</form>`,
   )
@@ -549,6 +560,7 @@ function supplyQuoteForm(data, old, copy) {
       id: prior?.id || crypto.randomUUID(),
       ...(capacity ? { capacity: true } : {}),
       specId: temp.spec?.id || '',
+      ...(linkName(temp)?.enterprise && latestSample(temp) && { integrationId: latestSample(temp).id }),
       name: v.name.trim(),
       reference: v.reference.trim(),
       qc: v.qc,

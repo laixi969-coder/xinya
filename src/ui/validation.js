@@ -19,7 +19,9 @@ function saleScopeFields(b, t) {
     : sessionPeriod(brief.t, c)
       ? '同场各批合计覆盖完整场次，本批已分摊费用且无重复'
       : '本批覆盖该客群的完整一期，费用含渠道和报损、无重复分摊，可按此口径复算'
-  const note = selectedRoute(t).billing
+  const note = brief.t === 'solution' && linkName(t)?.enterprise
+    ? '按本笔约定范围和验收站点核实单价，分期款合并，运维单列。以本笔最后一个站点验收日核对周期。'
+    : selectedRoute(t).billing
     ? '按平台收费订单计量。商品成交价用于计算佣金，复算采用退款后平台实收。每个完整周期核实渠道和费用。'
     : brief.t === 'venue'
     ? '填写实际渠道和未退名额。团体按整单价入账。同一分区各渠道共用容量，同一周期内各批分摊费用，不重复计算。'
@@ -55,9 +57,12 @@ function sessionPeriod(subject, c) {
 function trialWindows(current, c) {
   const { subject } = current
   // Keep recurring service fees outside per-device price, volume and capacity.
-  const batches = current.device ? (current.batches || []).filter(b => b.device?.kind === 'hardware') : current.batches || []
+  const batches = current.enterprise ? (current.batches || []).filter(b => contractMatches(b, current.enterprise)) :
+    current.device ? (current.batches || []).filter(b => b.device?.kind === 'hardware') : current.batches || []
   const venue = subject === 'venue'
   const route = c.routes[c.index]
+  if (current.enterprise && enterpriseDefaults(c.index).mode !== current.enterprise.mode)
+    return { issue: '合同范围与所选商业路径不一致，请先复核交付模式。' }
   if (route.deviceMode && batches.length && route.deviceMode !== current.device?.mode)
     return { issue: '当前硬件与会员收费方式与商业路径不符，请按对应路径复核。' }
   if (route.billing && batches.length) {
@@ -91,7 +96,7 @@ function trialWindows(current, c) {
       return { periods: [...days.values()] }
     }
   }
-  return { periods: batches.map((b) => ({ rows: [b], date: b.attendedOn || b.date, name: b.session })) }
+  return { periods: batches.map((b) => ({ rows: [b], date: b.contract ? contractCompletion(b) : b.attendedOn || b.date, name: b.session })) }
 }
 
 // A pending row can stay outside a comparable period only if its timing,

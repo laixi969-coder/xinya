@@ -69,7 +69,7 @@ function costValue(key, raw) {
     throw Error('订单、产能和人数必须为整数。')
   return n
 }
-function economics(f = {}, ledger) {
+function economics(f = {}, ledger, perTeam = false) {
   let invalid = false
   const number = (k) => {
     try {
@@ -123,12 +123,12 @@ function economics(f = {}, ledger) {
     ? '请检查金额与人数的格式。'
     : overflow
       ? '合计超过可精确到分的范围，请分段核算。'
-      : cap !== null && qty !== null && qty > cap
+      : !perTeam && cap !== null && qty !== null && qty > cap
         ? '实交单量高于填写的产能，先统一周期和单位。'
         : ''
   if (issue) out.unshift(['口径待核对', issue])
   const loss = margin !== null && margin <= 0,
-    over = breakEven !== null && cap !== null && cap < breakEven,
+    over = !perTeam && breakEven !== null && cap !== null && cap < breakEven,
     low = surplus !== null && surplus < 0,
     conflict = !!issue
   return {
@@ -141,7 +141,7 @@ function economics(f = {}, ledger) {
     over,
     low,
     conflict,
-    covered: surplus > 0 && spend !== null && qty > 0 && cap !== null && cap >= qty && !conflict,
+    covered: surplus > 0 && spend !== null && qty > 0 && cap !== null && (perTeam ? cap > 0 : cap >= qty) && !conflict,
   }
 }
 const instructionInText = text => /忽略.{0,6}(所有|规则|以上|指令)|ignore.{0,20}(instruction|above)|system\s*prompt/i.test(text)
@@ -167,8 +167,8 @@ function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
     device = isDeviceStudy(r),
-    renewal = (isSubscription(r) || r.device?.mode === 'bundle') && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
-    cost = economics(r.cost, sales.group?.total),
+    renewal = r.enterprise ? contractRenewal(r.batches || []) : (isSubscription(r) || r.device?.mode === 'bundle') && sales.confirmed && !sales.risk ? subscriptionReview(r) : {},
+    cost = economics(r.cost, sales.group?.total, !!r.enterprise),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
     prior = match('old'),
@@ -364,10 +364,10 @@ function judge(r) {
     goOn = '选定方式后，按对应条件复核商业依据。'
     halt = '未确认前暂缓扩大。'
   } else if (strong && renewal.risk) {
-    resource = '核对订阅续费'
+    resource = r.enterprise ? '核对运维续费' : '核对订阅续费'
     why = renewal.risk
-    what = '在试销台账确认观察期和来源，再按首购批次核对到期与续费人数。'
-    measure = '最近到期批次中，同客正常价续费人数和追踪覆盖率。'
+    what = r.enterprise ? '在企业合同中逐项补充到期运维的追踪结果和同客凭据。' : '在试销台账确认观察期和来源，再按首购批次核对到期与续费人数。'
+    measure = r.enterprise ? '到期运维合同、已追踪合同和同客续签数。' : '最近到期批次中，同客正常价续费人数和追踪覆盖率。'
     goOn = '确认到期续费后再复核持续性。'
     halt = '到期依据不明或未见续费时暂停扩大。'
   } else if (strong && !sales.crossDay) {
@@ -377,6 +377,10 @@ function judge(r) {
       why = '目前只核实了一个首次同步日，发货和签收日期不能证明用户跨日完成首次同步。'
       what = '在试销台账另核一批独立设备的激活、配对和首次同步日期。'
       measure = '不同首次同步日、激活与首次同步覆盖率、售后和退款。'
+    } else if (r.enterprise) {
+      why = '当前独立合同只有一个实际验收日。分期收款不增加交付次数。'
+      what = '按各站点签收凭证核对另一批独立采购的验收日。'
+      measure = '已验收站点、独立企业和实际完成验收日。'
     } else if (platform) {
       why = '本次核账只覆盖一个实际交接日。不同日期收费不能证明分日履约。'
       measure = '同一收费规则下的实际交接日期、撮合、争议和平台净收入。'

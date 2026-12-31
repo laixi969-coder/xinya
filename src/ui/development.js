@@ -45,6 +45,7 @@ function developmentState(t, m, stages) {
   function next() {
     const limit = investmentLimit(t, study, { includePending: sales.done })
     if (limit && gatePaused(limit[1])) return limit
+    if (r?.enterprise && !enterpriseRule(r) && study.batches?.length) return [sales.target, sales.title, sales.detail]
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (spec.blocked) return ['spec', spec.label, spec.detail]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
@@ -82,7 +83,7 @@ function developmentState(t, m, stages) {
       if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
       return [review.target, review.label, review.detail]
     }
-    if ((r?.kind === 'platform' && !platformRule(r)) || (isDeviceStudy(r) && !deviceRule(r))) return saleStep
+    if ((r?.enterprise && !enterpriseRule(r)) || (r?.kind === 'platform' && !platformRule(r)) || (isDeviceStudy(r) && !deviceRule(r))) return saleStep
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -183,6 +184,7 @@ function renderDevelopment(m) {
         <button type="button" data-art="enter" class="linkbtn">${studioTitle(brief)} ↗</button></div>`,
   }
   const parent = projects.find((z) => z.uid === temp.parentId)
+  const notices = r?.enterprise && ['sales', 'review', 'gates', 'supply'].includes(rdView) ? contractNotices(temp, r, current) : []
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
   const coverage = ['sales', 'review', 'gates'].includes(rdView) &&
@@ -191,6 +193,8 @@ function renderDevelopment(m) {
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
       <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
+    ${notices.map(text => `<aside class="saleReminder">${safe(text)}
+      ${rdView === 'sales' ? '' : rdButton(text.startsWith('预算') ? 'supply' : 'sales', '核对记录 →')}</aside>`).join('')}
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${notice ? `<aside class="saleReminder">${safe(notice)}

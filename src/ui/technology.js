@@ -340,6 +340,7 @@ function validTechnology(data) {
       !['pass', 'fail'].includes(c.result) ||
       !text(c.actual) ||
       !text(c.proof) ||
+      (c.integrationId !== undefined && (!techKey(c.integrationId) || c.general || c.deviceVersion || !c.specId)) ||
       (c.deviceVersion !== undefined && (!validDeviceVersion(c.deviceVersion) || !validPhoneOS(c.phoneOS))) ||
       (c.phoneOS !== undefined && !c.deviceVersion) ||
       (c.general !== undefined && (!text(c.general, 240) || c.sampleId || c.deviceVersion)) ||
@@ -417,6 +418,8 @@ function techSampleMatches(t, c) {
 // order of real retests, but replaying a proof cannot overturn a failure.
 function techEvidence(t, a, checks = t.technology.checks) {
   const device = t.spec?.deviceVersion && (latestSample(t) || t.spec)
+  const version = t.spec && latestSample(t)
+  const contract = version?.stage === '方案试行'
   let latest
   // A shared principle and the tested combination can fail independently.
   // Each needs a passing retest in its own scope.
@@ -428,7 +431,10 @@ function techEvidence(t, a, checks = t.technology.checks) {
     const proof = c.proof.normalize('NFKC').replace(/\s/g, '').toLowerCase()
     const reused = (c.sampleId && samples.has(c.sampleId)) || (device && proofs.has(proof))
     if (c.sampleId) samples.add(c.sampleId)
+    if (contract && c.result === 'pass' && proofs.has(proof)) continue
     proofs.add(proof)
+    if (c.integrationId && c.integrationId !== version?.id) continue
+    if (contract && !c.sampleId && c.integrationId !== version.id) continue
     if (device && !c.general && (!sameDeviceVersion(c.deviceVersion, device.deviceVersion) || c.phoneOS !== device.phoneOS)) continue
     const scope = !!c.general
     const prior = byScope.get(scope)
@@ -514,7 +520,7 @@ function techProposal(t, m, r, start, card, asset) {
           : m.plan),
     boundary: card?.boundary || m.pain,
     metric,
-    target: item && item.metric === metric ? item.target : '',
+    target: item && item.metric === metric ? item.target : m.acceptance && metric === m.metric ? solutionCriteria(m)[0].target : '',
     method: card?.method || item?.method || start?.test || m.trial,
     resource: seed || begins,
     cost: '',
@@ -607,7 +613,7 @@ function techCheckLine(t, c) {
   return [
     c.date,
     c.name + ' V' + c.revision,
-    (c.sampleId ? '样品 ' + c.sampleName : '独立试验') +
+    (c.sampleId ? '样品 ' + c.sampleName : c.integrationId ? '独立试验 · 限原集成版本' : '独立试验') +
       (c.deviceVersion ? ' · ' + deviceScopeText(c) : c.general ? ' · 通用依据　' + c.general : ''),
     c.result === 'pass' ? '通过' : '未通过',
     active ? '最近一次' : '历史参照',
@@ -816,6 +822,7 @@ function techReferences(t, a) {
 function techVerification(t, a) {
   const sources = techReferences(t, a)
   const device = t.spec?.deviceVersion && (latestSample(t) || t.spec)
+  const version = t.spec && latestSample(t)
   const before = techEvidence(t, a)
   const failed = before.current?.result === 'fail'
   const applicable = Object.fromEntries(
@@ -826,6 +833,8 @@ function techVerification(t, a) {
     `<form id="techCheck" class="rdForm">
     <div><h4>${safe(a.name)} · V${a.revision}</h4><p>${safe(a.metric)}　${safe(a.target)}</p><p class="rdNote">${safe(a.method)}</p></div>
     ${techSelect('basis', '验证方式', { manual: '独立试验记录', ...applicable }, 'manual')}
+    ${version?.integration ? '<p class="rdNote">仅适用当前试点　' + safe(version.name + ' · ' + version.integration) +
+      '。独立试验也须按新版复核。</p>' : ''}
     ${device ? `<p class="rdNote">适用组合　${safe(deviceScopeText(device))}</p>
     <label class="techConfirm"><input type="checkbox" name="universal"> 独立试验验证通用原理，可在同规格下跨组合沿用</label>
     <label hidden>跨组合适用依据<input name="general" maxlength="240" disabled placeholder="说明为何不受固件、App 和手机系统变化影响"></label>` : ''}
@@ -878,6 +887,7 @@ function techVerification(t, a) {
       ...(device && (f.universal.checked
         ? { general: f.general.value.trim() }
         : { deviceVersion: device.deviceVersion, phoneOS: device.phoneOS })),
+      ...(version?.stage === '方案试行' && { integrationId: version.id }),
       ...(ref || {
         sampleId: '',
         actual: f.actual.value.trim(),
@@ -892,6 +902,8 @@ function techVerification(t, a) {
     const checks = [...t.technology.checks, record]
     const { current, byScope } = techEvidence(t, a, checks)
     const scope = !!record.general
+    if (record.integrationId && record.result === 'pass' && byScope.get(scope) !== record)
+      return (form.querySelector('.rdError').textContent = '请按当前集成版本提供独立的新凭证，旧版依据不能重复使用。')
     if (record.result === 'pass' && current?.result === 'fail' &&
         (before.byScope.get(scope)?.result !== 'fail' || byScope.get(scope) !== record))
       return (form.querySelector('.rdError').textContent = '当前技术验证仍未通过。请核对适用范围，录入失败后的新测试与凭据。')

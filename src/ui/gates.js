@@ -44,6 +44,9 @@ function gatesStatus(t, r, checks) {
   // Signed decisions stay in history. Changed evidence can invalidate their use today.
   if (approved) {
     const current = (checks || gateChecks(t, {t:r?.subject}, r))[7]
+    const signed = t.gates.history.at(-1)
+    if (r?.enterprise && current.done && (signed.integrationId !== latestSample(t)?.id || signed.contractRule !== enterpriseRule(r)))
+      return { label:'原评审待复核', detail:'集成版本或合同条件已变化，请按本版证据重新签署 G7。', done:false, blocked:false, stale:true }
     if (!current.done) return {label:'原评审待复核', detail:current.detail, done:false, blocked:false, stale:true}
   }
   const done = approved
@@ -103,6 +106,10 @@ function validGates(g) {
     if (
       !c ||
       !stage(c.stage) ||
+      (c.integrationId !== undefined && !text(c.integrationId, 64)) ||
+      (c.reviews !== undefined && (!Array.isArray(c.reviews) || c.stage !== 7 || c.result?.outcome !== '达标' ||
+        !c.reviews.every(x => x && text(x.integrationId, 64) && text(x.version, 240) &&
+          text(x.reviewer, 100) && text(x.evidence) && gateDate(x.date)))) ||
       !gateDate(c.date) ||
       !text(c.owner, 100) ||
       !gateDate(c.deadline) ||
@@ -135,6 +142,8 @@ function validGates(g) {
     if (
       !d ||
       !stage(d.to) ||
+      (d.integrationId !== undefined && !text(d.integrationId, 64)) ||
+      (d.contractRule !== undefined && !text(d.contractRule, 40000)) ||
       d.stage !== current ||
       !gateDate(d.date) ||
       !text(d.reason) ||
@@ -209,6 +218,7 @@ function gateCardLines(c, index) {
     '指标　' + c.metric,
     '通过条件　' + c.threshold,
     ...(a ? [a.date + ' 实测　' + a.actual, '依据　' + a.evidence] : []),
+    ...(c.reviews || []).map(x => x.date + ' 换版复核　' + x.version + ' · ' + x.reviewer + ' · ' + x.evidence),
     ...(review ? [review.date + ' 复核人　' + review.reviewer, '结案理由　' + review.reason] : []),
   ]
 }
@@ -258,6 +268,8 @@ function gatesPanel(t, m, r) {
     .map((c, i) => {
       const lines = gateCardLines(c, i)
       let action = ''
+      if (!paused && r?.enterprise && needsTrialReview(t, c))
+        action = gateButton('verifyVersion', '复核新版实验', 'outlined', i)
       if (!paused && !c.result) action = gateButton('result', '记录结果', 'outlined', i)
       if (!paused && unresolvedTrial(c)) {
         action = availableRetests(cards, i).length
@@ -381,6 +393,8 @@ function gateDecisionForm(op, g, s, m, r) {
         decision = review ? v.decision : title
       const to = op === 'back' ? Number(v.to) : decision === '继续投入' ? Math.min(stage + 1, 7) : stage
       const entry = {
+        ...(stage === 7 && r?.enterprise && enterpriseRule(r) && latestSample(temp) &&
+          { integrationId: latestSample(temp).id, contractRule: enterpriseRule(r) }),
         stage,
         to,
         decision,
@@ -454,7 +468,8 @@ function gateResultForm(g, i) {
     '保存结果',
     (v) => {
       const cards = g.cards.slice()
-      cards[i] = { ...card, result: { ...v, date: dayR() } }
+      const sample = card.stage === 7 && linkName(temp)?.enterprise && currentSaleSample(temp)
+      cards[i] = { ...card, ...(sample && { integrationId: sample.id }), result: { ...v, date: dayR() } }
       return { ...g, cards }
     },
   )
@@ -524,6 +539,23 @@ if (typeof document !== 'undefined')
     const paused = gatePaused(s.decision)
     if (op === 'project') return gateProjectForm(g)
     if (paused && op !== 'resume') return toast('请先恢复项目再制定实验')
+    if (op === 'verifyVersion') {
+      const i = Number(b.dataset.index)
+      const card = g.cards[i]
+      const sample = currentSaleSample(temp)
+      if (!r?.enterprise || !sample || !needsTrialReview(temp, card)) return
+      return gateForm('复核新版实验',
+        '<p class="rdNote">' + safe(sample.name + ' · ' + (sample.integration || sample.change)) + '</p>' +
+        '<p>' + safe(card.hypothesis + ' · ' + card.threshold) + '</p>' +
+        gateArea('reviewer', '复核人', '负责复核新版的人员', '', 100) +
+        gateArea('evidence', '新版实测与复核凭证', '核实新版符合原条件。未达标请另建实验记录风险。'),
+        '确认本版达标', v => {
+          const cards = g.cards.slice()
+          const review = { ...v, integrationId: sample.id, version: sample.name, date: dayR() }
+          cards[i] = { ...card, reviews: [...(card.reviews || []), review] }
+          return { ...g, cards }
+        })
+    }
     if (op === 'result') return gateResultForm(g, Number(b.dataset.index))
     if (op === 'retest') return gateRetestForm(g, Number(b.dataset.index))
     if (op === 'resolve') return gateResolveForm(g, Number(b.dataset.index))

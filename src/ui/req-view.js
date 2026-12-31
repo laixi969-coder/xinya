@@ -233,13 +233,15 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: isConnectedDevice(brief.q, brief.t) ? 'rare'
+      kind: brief.t === 'solution' && enterpriseDelivery(brief.q, [m.plan, m.trial, temp.base?.plan, temp.base?.acceptance].join(' ')) ? 'business'
+        : isConnectedDevice(brief.q, brief.t) ? 'rare'
         : isTradingPlatform(brief.q, brief.t) ? 'platform'
         : /订阅|包月|包年|按月付费|按年付费/.test(brief.q) ? 'subscription'
         : /按次|买断/.test(brief.q) || physicalTypes.includes(brief.t) ? 'goods' : 'undecided',
       trial: m.trial,
       original: true,
     }
+  if (r.kind === 'business') r.enterprise = enterpriseDefaults(temp.commercial?.index)
   if (isDeviceStudy(r)) {
     const mode = selectedRoute(temp)?.deviceMode || (/会员|订阅|包月|包年/.test(brief.q) ? 'bundle' : 'hardware')
     r.device = { mode, membership: '' }
@@ -357,7 +359,9 @@ function revisedStudy(r, changes) {
   // the user's cost inputs so the difference can be reviewed before replacing.
   if (next.kind !== 'platform') delete next.platform
   if (next.kind === 'internal') delete next.device
-  const policyChanged = deviceRule(r) !== deviceRule(next) ||
+  if (next.kind !== 'business') delete next.enterprise
+  const policyChanged = ((r.enterprise || next.enterprise) && enterpriseRule(r) !== enterpriseRule(next)) ||
+    deviceRule(r) !== deviceRule(next) ||
     ((r.kind === 'platform' || next.kind === 'platform') &&
       (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared))
   if (policyChanged || (changes.batches && saleBinding(r.batches || []) !== saleBinding(changes.batches))) {
@@ -610,6 +614,8 @@ function rReport() {
     ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
     (r.kind === 'platform' ? section('平台交易', '<p>' + safe(platformTerms(r)) + '</p><p>' +
       safe(platformCoverage(scopedSales(r, temp).batches)) + '</p>' + rbutton('setup', '核对平台收费规则 →', 'linkbtn')) : '') +
+    (r.enterprise ? section('企业交付', '<p>' + safe(enterpriseTerms(r)) + '</p>' +
+      rbutton('setup', '核对合同条件 →', 'linkbtn')) : '') +
     (isDeviceStudy(r) ? section('设备与应用', '<p>' + safe(deviceTerms(r)) + '</p><p>' +
       safe(deviceCoverage(scopedSales(r, temp).batches || [])) + '</p>' + rbutton('setup', '核对设备收费规则 →', 'linkbtn')) : '') +
     (demand.states.length || demand.warning || demand.old ? section('需求关系 · 自动关联', '<p>' + safe(demandReading(demand)) + '</p>' +
@@ -728,7 +734,7 @@ function rCosts() {
       .map(
         ([k, n]) =>
           '<label>' +
-          n +
+          (r.enterprise && k === 'capacity' ? '每实施组每月站点上限' : n) +
           '<input type="number" step="' +
           (['orders', 'capacity', 'buyers'].includes(k) ? '1' : '0.01') +
           '" min="0" max="999999999" name="' +

@@ -683,7 +683,14 @@ function experienceBrief(q, t) {
       '重复说明次数、等待时长与按约完成率',
     ]
 }
-function identify(q, override = '') {
+// Treat deployment plus joint acceptance as an integration, even if the title ends in “App”.
+function enterpriseDelivery(q, context = '') {
+  const name = (q || '').normalize('NFKC')
+  return /企业解决方案|系统集成|(?:智能|自动化)(?:仓储|物流|制造|分拣)(?:系统|解决方案)(?:$|[（(+])/.test(name) ||
+    (/部署|实施|集成|联调/.test(context) && /联签|联合签收|联合验收|终验|分期验收/.test(context) &&
+      /接口|系统|终端|软件|ERP|WMS|MES/i.test(name + context))
+}
+function identify(q, override = '', context = '') {
   const raw = objectName(q)
   const s = caseBrands.has(raw) ? '' : digitalSubject(raw.replace(/(app)(?:单独|单独版|独立版)$/, '$1'))
   const connected = isConnectedDevice(q, override)
@@ -709,6 +716,7 @@ function identify(q, override = '') {
   const moreSpecific = rule && suffix && suffix[0].length > s.match(rule[1])[0].length
   const explicit =
     override ||
+    (enterpriseDelivery(q, context) && 'solution') ||
     (connected && 'device') ||
     caseSubjects.get(norm(q)) ||
     caseSubjects.get(s) ||
@@ -736,7 +744,7 @@ function identify(q, override = '') {
       pet: '备好宠物下一次要用的物品',
       house: '方便取用并放回原处',
     }[t] || '独立完成第一次使用'
-  const vals = connected ? deviceBrief(q) : p
+  const vals = t === 'device' && connected ? deviceBrief(q) : p
     ? p.slice(2, 12)
     : experienceBrief(q, t) || [
         '首次尝试' + q + '的人',

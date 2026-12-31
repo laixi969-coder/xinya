@@ -95,7 +95,7 @@ function pairComparison(data, layers, alternative = false) {
       ? '有 A 时 B 的增量较小。先排查达标率上限和重复满足，再查实际替代或冲突。'
       : '本次两个增量相同，仍需复测差距，不能认定两项彼此独立。'
   const lines = [
-    `四组对照 · ${names}。其余条件固定，每种 ${n} ${data.unit === 'device' ? '台' : '人'}。`,
+    `四组对照 · ${names}。其余条件固定，每种 ${n} ${data.unit === 'site' ? '个站点' : data.unit === 'device' ? '台' : '人'}。`,
     `基线 ${base}，只加 A ${a}，只加 B ${b}，两项都加 ${both}。`,
     `无 A 时加 B ${pointChange(b-base,n)}，有 A 时加 B ${pointChange(both-a,n)}。交互差 ${pointChange(interaction,n)}。`,
     `${direction}${data.independent ? '独立组需核对客群差异' : '同组轮换需核对顺序和个人变化'}，仅描述样本，不能确定前置、互补、替代或因果。`,
@@ -112,7 +112,7 @@ function contribution(t) {
   })
   const best = bestControl(data, labels)
   const delta = full - best.value
-  const unit = data.unit === 'device' ? '台' : '人'
+  const unit = data.unit === 'site' ? '个站点' : data.unit === 'device' ? '台' : '人'
   const line = `完整版 ${full}/${n}，最佳已测对照「${best.label}」${best.value}/${n}，${delta === 0 ? '持平' : (delta > 0 ? '多 ' : '少 ') + Math.abs(delta) + ' ' + unit + '达标'}。`
   const pair = pairComparison(data, labels, t.alternative)
   const rows = [line]
@@ -162,7 +162,7 @@ function contribution(t) {
 function compareResult(data, layerCount) {
   if (
     !data ||
-    (data.unit !== undefined && (data.unit !== 'device' || !data.independent)) ||
+    (data.unit !== undefined && (!['device', 'site'].includes(data.unit) || !data.independent)) ||
     (data.independent !== undefined && typeof data.independent !== 'boolean') ||
     !Array.isArray(data.counts) ||
     data.counts.length !== 4 ||
@@ -185,7 +185,7 @@ function compareResult(data, layerCount) {
   return (
     (data.independent ? '独立分组，每组 ' : '同组 ') +
     total +
-    (data.unit === 'device' ? ' 台，达标设备数分别为旧做法 ' : ' 人，达标人数分别为旧做法 ') +
+    (data.unit === 'site' ? ' 个站点，验收达标站点分别为旧做法 ' : data.unit === 'device' ? ' 台，达标设备数分别为旧做法 ' : ' 人，达标人数分别为旧做法 ') +
     old +
     '、单一版 ' +
     single +

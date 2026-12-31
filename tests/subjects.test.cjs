@@ -423,3 +423,16 @@ test('场所内的设备、出行服务、活动及其录播内容按交付对�
   }))
     assert.equal(identify(name).t, type, name)
 })
+
+test('集成交付以部署和联合验收为依据，保留独立软件和手动类型', () => {
+  const context = '部署扫码终端，软件和 ERP 接口联调，由仓管和信息部联合签收。'
+  for (const name of [
+    '智能仓储系统', '智能仓储解决方案', '智能仓储系统（企业解决方案）',
+    '智能仓储系统＋部署服务', '智能仓储系统＋配套 App', '智能仓储系统＋软件＋硬件', '智能仓储系统集成',
+    '工厂追溯平台', '门店补货软件',
+  ]) assert.equal(identify(name, '', context).t, 'solution', name)
+  assert.equal(identify('智能仓储系统', 'app', context).t, 'app')
+  assert.equal(identify('仓储管理 App').t, 'app')
+  assert.equal(identify('仓储管理系统', '', '企业员工在浏览器核对库存。').t, 'app')
+  assert.equal(identify('智能手环＋配套 App').t, 'device')
+})

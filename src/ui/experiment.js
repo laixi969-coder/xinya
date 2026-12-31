@@ -9,6 +9,7 @@ const expNames = [
 ]
 function experimentStats(v, countUnit) {
   if (!v || v.every((x) => x === '')) return { text: '', ok: true }
+  const site = countUnit === 'site'
   const device = countUnit === 'device'
   let [oldN, oldY, newN, newY, price, cost, fixed] = v.map(Number),
     error = (text) => ({ text, ok: false })
@@ -27,7 +28,7 @@ function experimentStats(v, countUnit) {
   let s = ''
   if (v.slice(0, 4).some((x) => x !== '')) {
     if (v.slice(0, 4).includes('') || !oldN || !newN || oldY > oldN || newY > newN)
-      return error(device ? '请填齐两组设备数，参与设备数要大于零，达标设备数不能超过参与设备数。' :
+      return error(site ? '请填齐两组站点数，达标站点不能多于受测站点。' : device ? '请填齐两组设备数，参与设备数要大于零，达标设备数不能超过参与设备数。' :
         '请填齐两组人数，参与人数要大于零，实际选择人数不能超过参与人数。')
     let a = (oldY / oldN) * 100,
       b = (newY / newN) * 100,
@@ -39,7 +40,7 @@ function experimentStats(v, countUnit) {
             ? '相差不足 0.01 个百分点'
             : (d > 0 ? '高出 ' : '低于 ') + Math.abs(d).toFixed(2) + ' 个百分点'
     s =
-      (device ? '首次配对独立分组，按达标设备数 / 参与设备数统计。' : '') + '旧版 ' +
+      (site ? '两组按验收达标站点数 / 受测站点数统计。' : device ? '首次配对独立分组，按达标设备数 / 参与设备数统计。' : '') + '旧版 ' +
       oldY +
       '/' +
       oldN +
@@ -54,7 +55,7 @@ function experimentStats(v, countUnit) {
       '%），新版与旧版相比' +
       delta +
       '。' +
-      (device ? '复测请另用未配对设备和首次使用者。' :
+      (site ? '另选可比站点复测，逐项保留验收凭证。' : device ? '复测请另用未配对设备和首次使用者。' :
         d > 0 ? '换一批目标用户再测，追踪下次主动选择。' : '先问未选择者为什么放弃，再决定改哪一步。') +
       ' 仅描述本次样本，无法确认因果。'
   }
@@ -85,17 +86,19 @@ function expShow(v, unit) {
 }
 function experimentForm() {
   const current = model(brief, choice, temp)
-  const device = temp.experiment?.slice(0, 4).some(x => x !== '') ? temp.experimentUnit === 'device' : current.firstPair
-  const names = device ? ['旧版参与设备数', '旧版达标设备数', '新版参与设备数', '新版达标设备数', ...expNames.slice(4)] : expNames
-  const guide = device ? firstPairProtocol + '按「' + safe(current.metric) + '」判断达标。' + safe(current.deviceTarget) :
+  const recorded = temp.experiment?.slice(0, 4).some(x => x !== '')
+  const device = recorded ? temp.experimentUnit === 'device' : current.firstPair
+  const site = recorded ? temp.experimentUnit === 'site' : !!current.acceptance
+  const names = site ? ['旧版受测站点数', '旧版达标站点数', '新版受测站点数', '新版达标站点数', ...expNames.slice(4)] : device ? ['旧版参与设备数', '旧版达标设备数', '新版参与设备数', '新版达标设备数', ...expNames.slice(4)] : expNames
+  const guide = site ? '按相同条件分组核对站点，逐项验证　' + safe(current.acceptance) : device ? firstPairProtocol + '按「' + safe(current.metric) + '」判断达标。' + safe(current.deviceTarget) :
     (current.delivery?.trading
       ? '按「' + safe(current.metric) + '」跟踪同一侧的选择，另查双方交接凭据。每单实收只填平台收入，代收货款不计入。'
       : '先确定统计的是预约、付费还是再次选择。') +
     (firstVisit(brief) ? '首次到访者随机独立分组，每人只体验一个版本。' : '每组每人只计一次。')
   modal(
     '小试数据 · ' + current.name,
-    '<p class="muted">同一时段、可比人群、同一标准。' + guide +
-      '</p><div class="fields expinputs" data-unit="' + (device ? 'device' : '') + '">' +
+    '<p class="muted">' + (site ? '' : '同一时段、可比人群、同一标准。') + guide +
+      '</p><div class="fields expinputs" data-unit="' + (site ? 'site' : device ? 'device' : '') + '">' +
       names
         .map(
           (n, i) =>
@@ -118,7 +121,7 @@ function experimentForm() {
   )
   const update = () => {
     const r = readExperiment()
-    $('numbers').textContent = r.text || (device ? '录入两组设备数或单笔成本。' : '录入两组选择人数或单笔成本，结果会在这里显示。')
+    $('numbers').textContent = r.text || (site ? '录入两组站点数或单笔成本。' : device ? '录入两组设备数或单笔成本。' : '录入两组选择人数或单笔成本，结果会在这里显示。')
     document.querySelector('[data-lab=applydata]').disabled = !r.ok
   }
   document.querySelector('.expinputs').oninput = update
