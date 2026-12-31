@@ -330,7 +330,8 @@ function returnToSingle() {
 function draftDemand() {
   const layers = explorer.ids.slice(1)
   const moves = Object.fromEntries(layers.map(id => [id, layerAction(brief, id, explorer.moves)]))
-  return autoDemand({ ...temp, layers, moves, relationChoice: explorer.relationChoice }, linkName(temp))
+  // The live editor owns its override. Keep a fresh suggestion for “恢复自动填写”.
+  return autoDemand({ ...temp, layers, moves, gap: '', gapEdited: false, relationChoice: explorer.relationChoice }, linkName(temp))
 }
 function relationGuide(d, changing = false) {
   if (!d.states.length && !d.warning && !changing) return ''
@@ -428,7 +429,7 @@ function mixReview() {
     <span>${safe(check.label)}</span>${mixButton('compare', summary ? '修改对照' : '录入对照')}</div>
     <small>${safe(check.why)}</small>
     ${relationGuide(demand)}
-    ${!demand.state && !temp.gap && !temp.gapEdited ? `<p>待验证　${safe(demand.gap)}</p>` : ''}
+    ${!demand.state && !temp.gap && demand.gap ? `<p>待验证　${safe(demand.gap)}</p>` : ''}
     ${summary && check.why !== summary ? '<p>' + safe(summary) + '</p>' : ''}
     ${summary ? contributionPanel(temp) : ''}
     ${layerLines(temp)
@@ -463,7 +464,7 @@ function compareForm() {
     `<form id="mixForm" class="editor"><p>${independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标人数。</p>
     ${temp.alternative ? '<p>单一版是独立对照。整套比较无法拆出价格、渠道或产品各自的贡献。单测时请固定其余条件，同时撤去两项的结果需要单独测量。</p>' : ''}
     <div class="relationGuide"><b>本次自动关联</b>
-      <p>${safe(temp.gap || demand.gap)}</p>
+      ${demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
       ${demand.state ? `<p>${safe(demand.scope + '。' + demand.state.method + ' 改判条件　' + demand.state.x.test)}</p>` : ''}
       ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
       ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}

@@ -47,12 +47,13 @@ async function testProduct(browser, width) {
   await p.fill('#idea', '护手霜')
   await p.press('#idea', 'Enter')
   assert.match(await p.innerText('#plan'), /免沾掌心护手滚棒/)
-  await click('#basis [data-r=fromPlan]')
+  await click('#plan .rdFoot [data-rd=research]')
   await click('#rContent [data-r=add]')
   await p.selectOption('#eType', 'old')
   await fill({ text: '打字前用纸巾擦去手心残留', via: '现场记录甲' })
   await submit()
-  await nav('spec')
+  await click('#req [data-r=tolab]')
+  await click('#plan .rdFoot [data-rd=spec]')
   await click('[data-spec=edit]')
   assert.match(await p.inputValue('#specForm [name=reference]'), /现场记录甲/)
   await fill({ owner: '研发组', target: '掌印面积不超过 1 平方厘米' })
@@ -62,8 +63,9 @@ async function testProduct(browser, width) {
   await fill({ part: '扁滚轮', qty: 2, price: '1.20' })
   await submit()
   assert.match(await panel(), /单件物料小计 ¥2\.40/)
+  await click('#rdPanel .rdFoot [data-rd=sample]')
   for (const pass of [false, true]) {
-    await nav('sample')
+    if (pass) await nav('sample')
     await click('[data-spec=addSample]')
     await fill({
       name: pass ? '样品乙' : '样品甲',
@@ -85,7 +87,20 @@ async function testProduct(browser, width) {
       await p.setInputFiles('#sampleForm [name=photo]', 'data/images/01A.webp')
     }
     await submit()
-    await nav('review')
+    const next = p.locator('#rdPanel .rdFoot')
+    await fits()
+    if (pass) {
+      assert.match(await next.innerText(), /试销/)
+      assert.equal(await next.locator('[data-rd=sales]').count(), 1)
+      await nav('review')
+    } else {
+      assert.match(await next.innerText(), /先整改样品/)
+      assert.equal(await next.locator('[data-rd=supply]').count(), 0)
+      await nav('supply')
+      assert.match(await next.innerText(), /先整改样品/)
+      await click('#rdPanel .rdFoot [data-rd=sample]')
+      await click('#rdPanel .rdFoot [data-rd=review]')
+    }
     assert.match(await panel(), pass ? /样品乙.*通过/ : /先整改样品/)
     if (!pass) {
       await click('#rdPanel [data-r=iterate]')

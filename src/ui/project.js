@@ -33,11 +33,11 @@ function recommendationHold(t, r) {
   return ledgerRisk(current) || current.saleRestriction ||
     (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
 }
-function investmentLimit(t, r) {
+function investmentLimit(t, r, { includePending = true } = {}) {
   if (!t) return null
   if (t.gates) {
-    const status = gatesStatus(t, r)
-    if (status.blocked) return ['gates', gateSummary(t, r).decision, status.detail]
+    const { decision } = gateSummary(t, r)
+    if (gatePaused(decision)) return ['gates', decision, gatesStatus(t, r).detail]
   }
   const technology = t.technology?.selected && technologyStatus(t, r)
   if (technology?.blocked || technology?.stale)
@@ -45,22 +45,26 @@ function investmentLimit(t, r) {
   const supply = t.supply && supplyStatus(t, r)
   if (supply?.stale) return ['supply', '先复核供应与资金情境', supply.detail]
   if (supply?.blocked) return ['supply', '先处理供应与资金风险', supply.detail]
-  if (technology && !technology.done) return ['technology', '先验证选定的技术路线', technology.detail]
   const team = t.team && teamStatus(t, r)
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
-  if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
   const protection = recommendationHold(t, r)
   if (protection) return [r?.pyramid && pyramidStale(r) ? 'research' : 'sales', '先复核经营依据', protection]
+  const trial = trialLimit(t)
+  if (trial?.blocked) return ['gates', '先复核实验结果', trial.detail]
+  // In the workbench a missing step only takes priority once prerequisites are met.
+  if (!includePending) return null
+  if (technology && !technology.done) return ['technology', '先验证选定的技术路线', technology.detail]
+  if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
-  const trial = trialLimit(t)
   if (trial) return ['gates', '先复核实验结果', trial.detail]
   return null
 }
 function trialLimit(t) {
   const cards = t.gates?.cards || []
-  if (cards.some((c) => c.result && c.result.outcome !== '达标'))
-    return { blocked: true, detail: '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。' }
+  const failed = cards.find((c) => c.result && c.result.outcome !== '达标')
+  if (failed)
+    return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请将复测依据和处理理由写入决策。' }
   const open = cards.filter((c) => !c.result).length
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
@@ -239,23 +243,30 @@ function gateChecks(t, m, study) {
     }
   }
   for (let i = 0; i < rows.length; i++) checkTasks(i)
-  const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
-  const hold = recommendationHold(t,study)
-  const ready = !missing && !comparison && !trial && !hold
-  const review = hold || (missing
-    ? missing.label + ' · ' + missing.detail
-    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。')
+  const hold = recommendationHold(t, study)
+  // Surface the actual blocker before a routine missing step, including on the dashboard.
+  const requirements = [
+    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
+    ...rows,
+    trial?.blocked && row('gates', trial),
+    comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },
+    trial && !trial.blocked && row('gates', trial),
+  ].filter(Boolean)
+  const next = requirements.find((x) => x.blocked) || requirements.find((x) => !x.done)
+  const review = next
+    ? (next.label ? next.label + ' · ' : '') + next.detail
+    : '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
   rows.push(
     test(
-      hold ? (study?.pyramid && pyramidStale(study) ? 'research' : 'sales') : missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
-      ready,
+      next?.target || 'review',
+      !next,
       '可提交扩张评审',
       '仍需复核',
       [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
-        missing && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
-      !!hold || missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
+        next?.target !== 'design' && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
+      next?.blocked,
     ),
   )
   checkTasks(7)
@@ -297,8 +308,9 @@ function dashboardEntry(z, today) {
     m = model(z.brief, z.choice, t),
     r = linkName(t)
   const s = gateSummary(t, r)
-  const state = gatesStatus(t, r)
-  const { checks, reason, title } = developmentState(t, m)
+  const stages = gateChecks(t, m, r)
+  const { checks, title } = developmentState(t, m, stages)
+  const state = checks.gates
   const cards = t.gates?.cards || []
   const pending = cards.filter((c) => !c.result)
   const tasks = teamOpenTasks(t)
@@ -307,11 +319,7 @@ function dashboardEntry(z, today) {
     !paused &&
     ((!state.done && s.deadline && s.deadline < today) ||
       [...pending, ...tasks].some((c) => c.deadline < today))
-  const issue = Object.values(checks).find((x) => x.blocked || x.stale)
-  const failed = cards.find((c) => c.result?.outcome === '未达标')
-  const mix = t.comparison && mixLimit(t)
-  const risk = issue || mix || failed
-  const warning = issue?.detail || mix?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
+  const risk = stages[7].blocked ? stages[7] : Object.values(checks).find((x) => x.blocked || x.stale)
   const subject = s.name || m.name
   const search = norm(
     [
@@ -331,7 +339,7 @@ function dashboardEntry(z, today) {
     subject,
     search,
     title,
-    warning,
+    warning: risk?.detail,
     pending,
     tasks,
     flags: {

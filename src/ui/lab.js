@@ -295,6 +295,8 @@ function runLab(scroll = true, force = false) {
     previous.vals.every((v, i) => v === vals[i])
   if (same) brief = previous
   else {
+    // An applied topic may still be waiting for its first product name.
+    const topic = !active && !temp.layers && choice === brief.from && (sameSubject || demo) ? temp : null
     choice = choose(brief).ids[0]
     demo = false
     temp = sameSubject
@@ -303,6 +305,8 @@ function runLab(scroll = true, force = false) {
           ...(hasProjectWork(temp) && projectBranch(temp, active)),
         }
       : {}
+    if (topic?.plan) temp.plan = topic.plan
+    if (topic?.trial) temp.trial = topic.trial
     active = ''
   }
   $('extra').open = false
@@ -493,7 +497,7 @@ function drawPlan() {
    `<p>${safe(trial)}</p>${validationStep(temp, m, linkName(temp))}<p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
  <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
- <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}<button type="button" class="primary" data-rd="spec">制定研发任务书 →</button></div>`
+ <div class="rdFoot" id="planFoot"></div>`
   renderExplorer()
   renderDevelopment(m)
 }
@@ -556,6 +560,7 @@ function editPlan() {
             '</textarea></label>',
         )
         .join('') +
+      '<p class="rdNote">实测记录会同步为真需求验证中的待核实线索。改写或清空记录只影响仍与方案同步的线索，已在研究中编辑或归类的材料会保留。</p>' +
       (temp.commercial || temp.spec || temp.review || temp.category || hasProjectWork(temp)
         ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。经营试算、技术记录、验收、交易、任务和决策留在原版本。</p>'
         : '') +
@@ -806,19 +811,25 @@ document.addEventListener('click', async (e) => {
     return
   }
   if (act === 'apply') {
-    let x = byid.get(id),
+    const x = byid.get(id),
       draft = saved[id] || {},
-      q = draft.target?.trim()
-    if (q || draft.signal) {
+      q = draft.target?.trim(),
+      signal = draft.signal?.trim(),
+      plan = draft.change?.trim(),
+      trial = draft.test?.trim()
+    if (q || signal || plan || trial) {
+      // A written topic starts its own study, even if another product shares its name.
       brief = emptyBrief(q || brief.q)
-      brief.signal = draft.signal || ''
-      brief.source = draft.signal ? '我的选题 · ' + id : ''
+      brief.signal = signal || ''
+      brief.source = signal ? '我的选题 · ' + id : ''
       demo = !q
-    }
+      temp = {}
+      if (plan) temp.plan = plan
+      if (trial) temp.trial = trial
+    } else temp = priorReference(brief.q)
     brief = { ...brief, lens: null, focus: -1, from: x.near?.[0] || id, hot: isHot(x) ? id : '' }
     choice = brief.from
     active = ''
-    temp = priorReference(brief.q)
     go('lab')
     $('idea').focus({ preventScroll: true })
     return
@@ -988,14 +999,21 @@ document.addEventListener('click', async (e) => {
       } else temp.verdict = $('verdict').value
       const proofOnly = temp.proof !== old.proof && temp.verdict === old.verdict &&
         edits.every(([key]) => key === 'proof' || old[key] === temp[key])
-      if (await savePlan({ proofOnly })) {
+      const review = linkName(temp)
+      const changes = review && proofChanges(review, old.proof, temp.proof)
+      const next = changes && revisedStudy(review, changes)
+      if ((!changes || next) && await savePlan({ proofOnly, research: next && withStudy(next) })) {
+        if (next && study === review) {
+          study = linkName(temp)
+          renderR()
+        }
         if (detached) renderLab()
         $('modal').close()
       }
       else {
         ;({ temp, active } = before)
         drawPlan()
-        $('mcontent').querySelector('.rdError').textContent = '未保存。请检查存储空间或其他页面的修改后重试。'
+        $('mcontent').querySelector('.rdError').textContent = '未保存。' + (studyWarning || '请检查存储空间或其他页面的修改后重试。')
       }
       break
     }

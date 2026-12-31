@@ -991,13 +991,34 @@ for (const url of [pathToFileURL(file).href, http]) {
     assert.match(await restore(p), /已恢复 1/)
   })
 
-  async function changeProof(page, text) {
+  async function changeField(page, text, field = 'proof') {
     await page.click('#plan [data-lab=edit]')
-    await page.fill('#edit-proof', text)
+    await page.fill('#edit-' + field, text)
     await page.click('[data-lab=edited]')
     await page.waitForFunction(() => !document.documentElement.hasAttribute('data-saving'))
-    assert.equal(await page.isVisible('#edit-proof'), false)
+    assert.equal(await page.isVisible('#edit-' + field), false)
   }
+
+  run('旧版同源验证笔记沿用原编号，另存新版不回写上一版研究', async (open) => {
+    const [plan] = JSON.parse(legacy[ideas])
+    plan.temp.proof = '旧观察'
+    const ev = [{ id: 'E3', kind: 'note', via: '方案 · 验证笔记', text: plan.temp.proof, include: true }]
+    const p = await open(seedLegacy, { [ideas]: JSON.stringify([plan]), ...seedStudies({ ...first, ev }) })
+    await p.click(archive)
+    await p.click('[data-lab=load]')
+    await changeField(p, '校正旧观察')
+    const saved = (await browserStorage(p)).documents
+    assert.deepEqual(JSON.parse(saved[studies])[0].ev.map((e) => [e.id, e.kind, e.text, e.include]),
+      [['E3', 'note', '校正旧观察', false]])
+    await p.click('#plan [data-lab=edit]')
+    await p.fill('#edit-name', '新版果茶')
+    await p.fill('#edit-proof', '新版观察')
+    await p.click('[data-lab=edited]')
+    await p.waitForSelector('#modal', { state: 'hidden' })
+    const fork = (await browserStorage(p)).documents
+    assert.equal(fork[studies], saved[studies])
+    assert.deepEqual(JSON.parse(fork[ideas]).map((x) => x.temp.proof), ['新版观察', '校正旧观察'])
+  })
 
   run('两页保存相同方案修改只提交一次，后提交的页面能继续编辑', async (open) => {
     const p = await open(seedLegacy)
@@ -1006,12 +1027,13 @@ for (const url of [pathToFileURL(file).href, http]) {
       await page.click(archive)
       await page.click('[data-lab=load]')
     }
-    await changeProof(p, '共同结论')
+    await changeField(p, '共同结论')
     const once = await browserStorage(p)
     assert.equal(JSON.parse(once.documents[ideas])[0].temp.proof, '共同结论')
-    await changeProof(q, '共同结论')
+    assert.deepEqual(JSON.parse(once.documents[studies])[0].ev.map((e) => e.text), ['共同结论'])
+    await changeField(q, '共同结论')
     assert.deepEqual(await browserStorage(p), once)
-    await changeProof(q, '再次修订')
+    await changeField(q, '再次修订')
     const { documents } = await browserStorage(await open())
     assert.deepEqual(JSON.parse(documents[ideas]).map((row) => row.temp.proof), ['再次修订'])
   })
@@ -1045,13 +1067,13 @@ for (const url of [pathToFileURL(file).href, http]) {
     const writer = await open(seedLegacy)
     await writer.click(archive)
     await writer.click('[data-lab=load]')
-    await changeProof(writer, '已核对的结论')
+    await changeField(writer, '第一次计划', 'trial')
     const before = await browserStorage(writer)
     const stale = await open()
     await stale.click(archive)
     await stale.click('#mcontent [data-lab=forget]')
-    await changeProof(writer, '另一次修改')
-    await changeProof(writer, '已核对的结论')
+    await changeField(writer, '另一次修改', 'trial')
+    await changeField(writer, '第一次计划', 'trial')
     const after = await browserStorage(writer)
     assert.deepEqual(after.documents, before.documents)
     await stale.click('#mcontent [data-lab=erase]')

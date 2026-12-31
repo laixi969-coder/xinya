@@ -102,7 +102,7 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function edit(next, editing, { write = true, backup, changesOnly, dependency } = {}) {
+  function edit(next, editing, { write = true, backup, changesOnly, dependency, merge } = {}) {
     // Capture the baseline before queuing. A delete followed by a restore
     // can bring back byte-identical JSON while invalidating an open form.
     const base = snapshot, original = source, seen = generations
@@ -146,13 +146,22 @@ function recordStore(key, parse) {
               backup.needsRefresh = true
               continue
             }
-            // Only acknowledge the same edit to an existing row in the
-            // immediate successor. Deletion and restoration take two versions.
+            // Reconcile identical or explicitly independent edits only in
+            // the immediate successor. Delete and restore take two versions.
             if (!changesOnly && changed.has(id) && base.has(id) && mine.has(id) &&
-                currentVersions.get(id) === (seen.get(id) ?? 0) + 1 && prior.get(id) === mine.get(id)) {
-              changed.delete(id)
-              alreadySaved.add(id)
-              continue
+                currentVersions.get(id) === (seen.get(id) ?? 0) + 1) {
+              if (prior.get(id) === mine.get(id)) {
+                changed.delete(id)
+                alreadySaved.add(id)
+                continue
+              }
+              if (merge && id === editing && prior.has(id)) {
+                const row = merge(JSON.parse(base.get(id)), JSON.parse(mine.get(id)), JSON.parse(prior.get(id)))
+                if (row) {
+                  local.set(id, row)
+                  continue
+                }
+              }
             }
             throw Error('另一页面已更改、删除或核对此记录，请先保留输入并刷新。')
           }
@@ -166,7 +175,7 @@ function recordStore(key, parse) {
         }
         let rows = next
         if (current) {
-          rows = next.filter((row) => changed.has(row.uid))
+          rows = next.filter((row) => changed.has(row.uid)).map((row) => local.get(row.uid))
           for (const row of current) {
             if (changed.has(row.uid)) continue
             const reuse = alreadySaved.has(row.uid) ||

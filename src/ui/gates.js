@@ -248,7 +248,7 @@ function gatesPanel(t, m, r) {
       <p>先约定指标和通过条件，再分开记录实测与来源。</p></div>
       ${!paused ? gateButton('plan', '＋ 制定实验') : ''}</div>
       ${automatic ? `<div class="relationGuide"><b>自动关联 · ${gateStage(automatic.stage)} · 草稿</b>
-        <p>${safe(automatic.hypothesis)}</p><p>${safe(automatic.method)}</p>
+        <p>${safe(automatic.hypothesis || '采用后请补充要验证的假设。')}</p><p>${safe(automatic.method)}</p>
         <p>观察　${safe(automatic.metric)}</p>
         ${gateButton('autoPlan', '采用实验草稿', 'outlined')}</div>` : ''}
       ${cards.length ? '<div class="rdList">' + cardList + '</div>' : ''}</div>

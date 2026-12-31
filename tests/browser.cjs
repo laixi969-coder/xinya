@@ -457,6 +457,63 @@ async function testModels(browser, errors) {
   await p.close()
   console.log('模型请求范围、分析回流、过期推演与出图响应隔离通过')
 }
+async function testTopicPlan(browser, errors, width) {
+  const p = await browser.newPage({ viewport: { width, height: 900 }, offline: true })
+  p.setDefaultTimeout(5000)
+  p.on('pageerror', (e) => errors.push(e))
+  const { click, product } = actions(p)
+  const topic = async (id, values) => {
+    await click('#results [data-open="' + id + '"]')
+    await click('#detail .dactions [data-act=edit]')
+    for (const [field, value] of Object.entries(values)) await p.fill('#form [data-field=' + field + ']', value)
+    await click('#detail [data-act=apply]')
+  }
+  const draft = {
+    target: '酸奶',
+    signal: '通勤者每次都从杯底捞果粒',
+    change: '把果粒移到可拆的 <顶仓> & 单独密封',
+    test: '两种杯型各试十次，漏液就停测',
+  }
+  await p.goto(pathToFileURL(file).href + '#matrix')
+  await topic('06A', draft)
+  assert.equal(await p.inputValue('#idea'), draft.target)
+  assert.equal(await p.inputValue('#observed'), draft.signal)
+  assert.equal(await p.innerText('#plan .planSteps'), draft.change)
+  assert.ok((await p.innerText('#plan')).includes(draft.test))
+  await p.press('#idea', 'Enter')
+  await click('#rdNav [data-rd=spec]')
+  assert.ok((await p.innerText('.specRead')).includes(draft.change))
+  assert.ok((await p.innerText('.specCriterion')).includes(draft.test))
+  await click('#basis [data-r=fromPlan]')
+  assert.equal(await p.locator('#rContent .ecard').count(), 1)
+  assert.ok((await p.innerText('#rContent .ecard')).includes(draft.signal))
+  await click('[data-page=shelf]')
+  await topic('06A', { signal: '收银员反复叠杯', change: '改用纸托', test: '连续三次抗压' })
+  assert.equal(await p.innerText('#plan .planSteps'), '改用纸托')
+  assert.match(await p.innerText('#plan'), /连续三次抗压/)
+  await click('#basis [data-r=fromPlan]')
+  assert.equal(await p.locator('#rContent .ecard').count(), 1)
+  assert.match(await p.innerText('#rContent .ecard'), /收银员反复叠杯/)
+  await p.reload()
+  await click('[data-lab=archive]')
+  await p.locator('.summary [data-lab=load]').last().click()
+  const [fileOut] = await Promise.all([p.waitForEvent('download'), click('#plan [data-lab=export]')])
+  const report = fs.readFileSync(await fileOut.path(), 'utf8')
+  for (const value of Object.values(draft)) assert.ok(report.includes(value), value)
+  assert.doesNotMatch(report, /收银员反复叠杯|改用纸托|连续三次抗压/)
+  await product('保温杯')
+  assert.doesNotMatch(await p.innerText('#plan'), /通勤者每次|漏液就停测|顶仓/)
+  await p.goto(pathToFileURL(file).href + '#hot')
+  await p.reload()
+  await topic('H38', { change: '  ', test: '闭店前统计排队时间' })
+  await product('零食超市')
+  assert.match(await p.innerText('#plan'), /闭店前统计排队时间/)
+  assert.ok((await p.innerText('#plan .planSteps')).trim())
+  await product('护手霜')
+  assert.doesNotMatch(await p.innerText('#plan'), /闭店前统计排队时间/)
+  await p.close()
+  console.log('矩阵、新品与选题带入设计及验证草稿，证据、旧方案和其他产品保持独立', width)
+}
 async function testNewProducts(browser, errors, width) {
   const p = await browser.newPage({ viewport: { width, height: 900 }, offline: true })
   p.setDefaultTimeout(4500)
@@ -533,6 +590,7 @@ async function testNewProducts(browser, errors, width) {
   const errors = []
   try {
     for (const width of [1400, 390]) await testNewProducts(browser, errors, width)
+    for (const width of [1400, 390]) await testTopicPlan(browser, errors, width)
     for (const width of [1400, 390]) await testOffline(browser, errors, width)
     for (const width of [1400, 390]) await testMix(browser, errors, width)
     for (const width of [1400, 390]) await testRefinement(browser, errors, width)

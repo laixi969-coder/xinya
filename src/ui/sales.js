@@ -384,7 +384,8 @@ function scopedSales(r, t, type) {
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
   // A proof must be unique across the original ledger, including archived samples.
   const scope = { ...r, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
-  scope.saleRestriction = saleRestriction || (t.commercial ? assessBusinessScope(scope, t) : '')
+  if (t.commercial && !saleRestriction) scope.trialPeriods = trialPeriods(scope, t)
+  scope.saleRestriction = saleRestriction || scope.trialPeriods?.restriction || ''
   return scope
 }
 

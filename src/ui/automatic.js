@@ -125,7 +125,8 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     scope,
     metric,
     old,
-    gap: (gap || priority).slice(0, 160),
+    // An intentionally empty question is a saved override, too.
+    gap: t.gap || (t.gapEdited ? '' : (gap || priority).slice(0, 160)),
   }
 }
 function demandReading(d) {
@@ -199,10 +200,10 @@ function nextExperiment(t, m, d) {
         '前次依据　' + t.comparison.source,
       ]
     : [compare]
-  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' : t.gap || d.gap
+  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' : d.gap
   return {
     stage: c ? 7 : (hypothesis?.stage ?? 1),
-    hypothesis: [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800),
+    hypothesis: focus ? [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800) : '',
     method: [d.salesWarning, d.priority, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
@@ -230,7 +231,7 @@ function automaticText(t, m, r) {
   if (!test && !d.warning) return ''
   return [
     '## 自动关联 · 待验证',
-    demandReading(d),
+    d.state || d.warning ? demandReading(d) : '',
     test?.hypothesis,
     test?.method,
     test?.metric,

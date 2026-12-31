@@ -3,6 +3,7 @@
 .rdHead,
 .rdRow,
 .rdFoot,
+.rdNext,
 .rdContext {
   display: flex;
   flex-wrap: wrap;
@@ -129,6 +130,15 @@ p + .rdActions,
   margin-top: 20px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
+}
+.rdNext {
+  min-width: 0;
+  gap: 6px 12px;
+  font-size: 14px;
+  color: var(--navy);
+}
+.rdNext b {
+  overflow-wrap: anywhere;
 }
 .rdGrid {
   display: grid;
@@ -306,6 +316,10 @@ p + .rdActions,
   }
   .rdFoot {
     gap: 8px;
+  }
+  .rdFoot .rdNext {
+    flex-basis: 100%;
+    order: -1;
   }
   .rdNote {
     font-size: 13px;

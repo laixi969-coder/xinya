@@ -254,7 +254,7 @@ for (const mergeFirst of [true, false]) {
     await writer.click('.labtitle [data-lab=archive]')
     await writer.click('#mcontent [data-lab=load]')
     await writer.click('#plan [data-lab=edit]')
-    await writer.fill('#edit-proof', '新版补充的实测记录')
+    await writer.fill('#edit-trial', '新版补充的验证计划')
     const release = await browserStorage.holdWrites(old)
     try {
       if (mergeFirst) await p.click(merge)
@@ -266,7 +266,7 @@ for (const mergeFirst of [true, false]) {
     if (mergeFirst) {
       await p.locator(state).filter({ hasText: '已合并' }).waitFor()
       await writer.locator('#mcontent .rdError').filter({ hasText: '未保存' }).waitFor()
-      assert.equal(await writer.inputValue('#edit-proof'), '新版补充的实测记录')
+      assert.equal(await writer.inputValue('#edit-trial'), '新版补充的验证计划')
       await verify(open, changes, changes)
     } else {
       await p.locator(state).filter({ hasText: '又有变化' }).waitFor()
@@ -278,7 +278,7 @@ for (const mergeFirst of [true, false]) {
       const { documents } = await browserStorage(old)
       const [plan] = JSON.parse(documents[plans])
       assert.equal(plan.uid, 'plan1')
-      assert.equal(plan.temp.proof, '新版补充的实测记录')
+      assert.equal(plan.temp.trial, '新版补充的验证计划')
       assert.equal(plan.temp.name, '初始名称')
       assert.equal(documents[studies], initial[studies])
       await verify(open, documents, initial, changes)

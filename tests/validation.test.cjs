@@ -77,6 +77,47 @@ test('同月、同周、跨渠道和改价不拼接，实测低于对照暂停�
   assert.match(api.trialRevision(t, { batches: [batch(t)] }).hold, /未独立领先/)
   assert.match(api.trialRevision(t, { batches: [batch(t)], saleRestriction: '未验收' }).hold, /未验收/)
 })
+test('按期末选最近完整一期，未确认的独立周期只参与整账风险，不改写复算', () => {
+  const t = plan()
+  const full = batch(t)
+  const old = batch(t, { date: '2025-02-01', fixed: 100 })
+  const earlier = batch(t, { date: '2025-02-10', scope: undefined, fixed: 70 })
+  const later = batch(t, { date: '2025-02-12', scope: undefined, fixed: 80 })
+  for (const batches of [[earlier, full], [full, later], [later, old, full, earlier]]) {
+    const revision = api.trialRevision(t, { batches })
+    assert.equal(revision.calc?.results[2].net, 16200)
+    assert.match(revision.text, /2025-02-11.*超过 A 需 73杯/)
+    assert.match(revision.hold, /未确认完整周期/)
+  }
+  const loss = api.trialRevision(t, { batches: [full, { ...earlier, fixed: 500 }] })
+  assert.equal(loss.calc.results[2].net, 16200)
+  assert.match(loss.hold, /未获正结余/)
+  assert.match(loss.text, /未确认完整周期/)
+  assert.equal(api.trialRevision(t, { batches: [earlier, later] }).calc, undefined)
+  assert.equal(api.trialRevision(t, { batches: [full, earlier], saleRestriction: '未验收' }).calc, undefined)
+  for (const change of [{ channel: '异地' }, { price: 8 }, { units: undefined }, { paid: 69 }])
+    assert.equal(api.trialRevision(t, { batches: [full, { ...earlier, ...change }] }).calc, undefined)
+})
+test('部分批次与完整期相交时不校准，不明的自定义期长需人工核实', () => {
+  for (const [period, date, allowed] of [
+    ['一个营业日', '2025-03-01', false],
+    ['一个营业日', '2025-02-28', true],
+    ['一个月', '2025-03-28', false],
+    ['一个月', '2025-02-28', true],
+    ['一周', '2025-02-23', false],
+    ['一周', '2025-02-22', true],
+    ['14天', '2025-03-14', false],
+    ['14天', '2025-03-15', true],
+    ['试点周期', '2025-02-28', false],
+  ]) {
+    const t = plan(period)
+    const complete = batch(t, { date: '2025-03-01' })
+    const pending = batch(t, { date, scope: undefined })
+    const revision = api.trialRevision(t, { batches: [complete, pending] })
+    assert.equal(!!revision.calc, allowed, period + ' ' + date)
+    assert.match(revision.hold, allowed ? /未确认完整周期/ : /重叠|同一期|自定义/)
+  }
+})
 test('现金按分回放，先验与试销基准分开，检查全容量整数门槛', () => {
   // Exhaustive small-volume search, independent of the production binary search.
   const t = plan(),

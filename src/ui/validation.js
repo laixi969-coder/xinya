@@ -31,16 +31,23 @@ function scopeMatches(c, b) {
   const expected = trialScope(c)
   return b.scope && Object.keys(expected).every((k) => b.scope[k] === expected[k])
 }
+// A pending row can stay outside a comparable period only if its timing,
+// channel, price and actual deliveries allow that distinction.
 function assessBusinessScope(current, t) {
   if (!t.commercial) return ''
   const c = t.commercial,
     r = selectedRoute(t)
-  const dates = new Set()
-  for (const b of current.batches || []) {
-    if (b.bias !== 'regular') continue
+  const rows = (current.batches || []).filter((b) => b.bias === 'regular')
+  if (!rows.length) return ''
+  const month = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period)
+  const week = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period)
+  const day = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然|营业)?(?:天|日)$/.test(c.period)
+  const days = week ? 7 : day ? 1 : Number(c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)?.[1] ?? 0)
+  rows.sort((a, b) => a.date.localeCompare(b.date))
+  for (const [i, b] of rows.entries()) {
     if (saleReferenceKey(b.channel) !== saleReferenceKey(r.channel))
       return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
-    if (!scopeMatches(c, b) || b.units == null)
+    if ((b.scope && !scopeMatches(c, b)) || b.units == null)
       return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
     if (b.paid !== b.delivered || !b.units) return '未完成交付或没有保留销量，无法校准原路径。'
     if (
@@ -48,30 +55,44 @@ function assessBusinessScope(current, t) {
       BigInt(saleCents(r.row.price)) * BigInt(b.units)
     )
       return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
-    if (dates.has(b.date)) return '同一期有多批完整试销，请先去重并合并，不重复扣除固定成本。'
-    dates.add(b.date)
     if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
     if (BigInt(b.units) * BigInt(b.delivered) > BigInt(r.row.capacity) * BigInt(b.delivered - b.refunded))
       return '计入退款订单后交付量超过原产能，先核实追加资源与成本。'
+    const prev = rows[i - 1]
+    if (!prev || (!prev.scope && !b.scope)) continue
+    if (prev.date === b.date) return '同一期有多批试销，请先去重并合并，不重复扣除固定成本。'
+    if ((!prev.scope || !b.scope) && !month && !days)
+      return '自定义周期含未确认批次，无法排除重叠，请先核对完整周期。'
+    const overlap = month
+      ? prev.date.slice(0, 7) === b.date.slice(0, 7)
+      : Date.parse(b.date) - Date.parse(prev.date) < days * 86400000
+    if (overlap) return '试销期末存在重叠，请先按同一完整周期去重。'
   }
-  const ends = [...dates].sort()
-  const days = c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)
-  for (let i = 1; i < ends.length; i++) {
-    const prev = ends[i - 1],
-      next = ends[i]
-    const distance = (Date.parse(next) - Date.parse(prev)) / 86400000
-    const months =
-      (Number(next.slice(0, 4)) - Number(prev.slice(0, 4))) * 12 +
-      Number(next.slice(5, 7)) -
-      Number(prev.slice(5, 7))
-    if (
-      (/^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period) && !months) ||
-      (/^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period) && distance < 7) ||
-      (days && distance < Number(days[1]))
-    )
-      return '试销期末存在重叠，请先按同一完整周期去重。'
+  return rows.some((b) => b.scope) ? '' : '请先确认至少一个完整周期和对应费用。'
+}
+
+// A usable comparison can coexist with a restriction on expansion. Never
+// remove pending rows from the ledger used for costs, risk or reconciliation.
+function trialPeriods(current, t) {
+  if (!t.commercial) return {}
+  const issue = assessBusinessScope(current, t)
+  if (issue) return { restriction: issue }
+  let latest,
+    count = 0,
+    pending = 0
+  for (const b of current.batches || []) {
+    if (b.bias !== 'regular') continue
+    if (!b.scope) {
+      pending++
+      continue
+    }
+    count++
+    if (!latest || latest.date < b.date) latest = b
   }
-  return ''
+  const restriction = pending
+    ? pending + ' 批未确认完整周期，未用于复算，仍计入台账与风险复核，暂缓扩量'
+    : ''
+  return { latest, count, restriction }
 }
 
 // A scenario is a change against the same business-as-usual period and fixed
@@ -248,13 +269,12 @@ function trialRevision(t, current) {
     r = c.routes[i]
   const orig = c.routes.map((x) => x.row)
   const baseline = compareEconomics(orig)
-  const rowset = (current?.batches || []).filter((b) => b.bias === 'regular')
-  const issue = current?.saleRestriction || assessBusinessScope(current || {}, t)
+  const { latest: b, count, restriction } = current?.trialPeriods ||
+    (current?.saleRestriction ? { restriction: current.saleRestriction } : trialPeriods(current || {}, t))
   const forecast = productLine(c, baseline)
   const lineHold = (line) =>
     line && (line.missing || !(line.rows[i]?.weighted > 0)) ? '产品线未证明正增量，核实老款损失与竞争跟进。' : ''
-  if (!rowset.length || issue) return { text: issue, hold: issue || lineHold(forecast), line: forecast }
-  const b = rowset.reduce((a, b) => (a.date > b.date ? a : b))
+  if (!b) return { text: restriction, hold: restriction || lineHold(forecast), line: forecast }
   const totals = saleTotals([b])
   if (!totals.valid) return { hold: '试销金额超限，暂停复核。' }
   const observation = { index: i, units: b.units, totals }
@@ -280,6 +300,7 @@ function trialRevision(t, current) {
   const below = !ranking.leaders.includes(i) || ranking.leaders.length !== 1
   const hold =
     ledgerRisk(current) ||
+    restriction ||
     lineHold(line) ||
     (line && b.oldOrders == null ? '缺少同期老款实销，请核实产品线增量。' : '') ||
     (below
@@ -288,7 +309,7 @@ function trialRevision(t, current) {
         ? '本期仅一位付款人，先验证独立客源。'
         : '')
   const text = [
-    '试销修订 · ' + b.date + ' 期末，' + rowset.length + ' 个正常价周期，以最近完整一期重算',
+    '试销修订 · ' + b.date + ' 期末，' + count + ' 个正常价完整周期，以最近完整一期重算',
     totals.retained +
       ' 单 / ' +
       b.units +
@@ -302,7 +323,8 @@ function trialRevision(t, current) {
     buyerOrigins([b]),
     line && (b.oldOrders == null ? '老款沿用假设' : '同期老款实销 ' + b.oldOrders + ' 单'),
     line ? line.verdict : routeVerdict(c, calc),
-    hold,
+    restriction,
+    hold !== restriction && hold,
   ]
     .filter(Boolean)
     .join('。')

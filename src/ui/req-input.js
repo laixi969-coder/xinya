@@ -171,7 +171,10 @@ function recordForm(id = '', source) {
       if (!add.event) delete edited.event
       const changed = ['kind', 'text', 'via', 'when', 'limit', 'url', 'bias', 'event']
         .some(key => JSON.stringify(existing[key]) !== JSON.stringify(edited[key]))
-      if (changed) edited.edit = (existing.edit || 0) + 1
+      if (changed) {
+        edited.edit = (existing.edit || 0) + 1
+        delete edited.planNote
+      }
       draft.ev[draft.ev.indexOf(existing)] = edited
     } else entry(draft, add)
     if (!(await storeR(draft))) return ($('eHint').textContent = studyWarning)

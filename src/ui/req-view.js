@@ -155,6 +155,38 @@ function entry(r, a) {
   r.ev.push(e)
   return e
 }
+function proofChanges(r, previous, text) {
+  if (text === previous) return
+  const draft = evidenceDraft(r)
+  // Older studies lack the link. Only adopt a pristine copy of the previous note.
+  let note = r.ev.find((e) => e.planNote)
+  if (!note && previous) {
+    const copies = r.ev.filter((e) => e.kind === 'note' && e.via === proofSource && e.text === previous &&
+      !e.edit && !e.event && !e.when && !e.limit && !e.url && e.bias === 'unknown')
+    if (copies.length === 1) note = copies[0]
+  }
+  if (!note && !text) return
+  if (!note) entry(draft, { text, via: proofSource, planNote: true, include: false })
+  else if (!text) draft.ev = draft.ev.filter((e) => e !== note)
+  else draft.ev[draft.ev.indexOf(note)] = {
+    ...note, text, planNote: true, edit: (note.edit || 0) + 1, include: false,
+  }
+  return draft
+}
+
+// The only independent simultaneous writes to a linked study are a stage
+// selection and a plan note. Replay both against the original study to reject
+// any additional change (including a correction to a cited observation).
+function mergeStageAndNote(base, mine, saved, writingNote, previous) {
+  const stage = writingNote ? saved : mine
+  const note = writingNote ? mine : saved
+  if (stage.stage === base.stage) return
+  const changes = proofChanges(base, previous, note.ev.find((e) => e.planNote)?.text || '')
+  const matches = (row, patch) => JSON.stringify(row) ===
+    JSON.stringify(readStudy({ ...base, ...patch, rev: base.rev + 1, date: row.date }))
+  if (!changes || !matches(stage, { stage: stage.stage }) || !matches(note, changes)) return
+  return { ...note, stage: stage.stage, rev: base.rev + 2, date: mine.date }
+}
 function exampleMarket(r) {
   entry(r, {
     kind: 'market',
@@ -218,7 +250,7 @@ function fromPlan(withExample = false) {
 
   if (!brief.evidenceOrigin && approvedSignal(brief))
     entry(r, { text: brief.signal, via: brief.source || '来自创新推演的输入' })
-  if (m.proof) entry(r, { text: m.proof, via: '方案 · 验证笔记' })
+  if (m.proof) entry(r, { text: m.proof, via: proofSource, planNote: true, include: false })
   const v = temp.experiment
   if (v?.some((n) => n !== '')) {
     entry(r, {
@@ -253,16 +285,20 @@ let historySnapshot
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
 async function saveWorkspace({ plans, research, backup, linked = temp.review, priorId, removing, auto = false, proofOnly, publish }) {
-  // Recording a direct observation or autosaving a study only depends on
-  // the other side remaining linked. Joint edits still guard both versions.
+  // Guard both sides of joint edits, reconciling only independent changes
+  // to the stage and the linked note. A read-only side still checks the link.
   const planId = active
   const checkLink = !!((auto || proofOnly) && planId && linked && linked === temp.review)
+  const previous = checkLink && research && projects.find((p) => p.uid === planId)?.temp.proof
+  const merge = checkLink && research
+    ? (base, mine, saved) => mergeStageAndNote(base, mine, saved, proofOnly, previous || '')
+    : undefined
   // A research backup carries no plan links. Importing it must neither
   // resurrect an old link nor advance the baseline of an open plan editor.
   const edits = backup
     ? [researchShelf.edit(rBank, linked, { write: false, backup })]
     : [projectShelf.edit(plans || projects, planId, { write: !!plans, changesOnly: !!removing || (checkLink && !plans) }),
-       researchShelf.edit(research || rBank, linked, { dependency: priorId, write: !!research, changesOnly: !!removing || (checkLink && !research) })]
+       researchShelf.edit(research || rBank, linked, { merge, dependency: priorId, write: !!research, changesOnly: !!removing || (checkLink && !research) })]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
     if (backup) return
@@ -334,7 +370,7 @@ async function storeR(changes, auto = false) {
     research: withStudy(next),
     auto,
     publish(ok) {
-      if (ok) study = next
+      if (ok) study = rBank.find((r) => r.uid === next.uid)
     },
   })
   if (!saved) return false
@@ -400,10 +436,13 @@ function openStudy() {
     rbutton('tolab', '返回方案 ↓', 'outlined') +
     '</div></div>' +
     '<div class="rdesk"><aside class="rleft"><div class="rnav" id="rNav"></div><div id="rContent"></div></aside><article id="rDoc"></article></div>'
+  let shownStage = r.stage
   $('rStage').onchange = async (e) => {
     while (workspacePending) await workspacePending
     if (!e.target.isConnected) return
-    if (!(await storeR({ stage: e.target.value }, true))) e.target.value = study.stage
+    if (shownStage !== study.stage) toast('另一页面已修改研究方式，请核对后重新选择。')
+    else await storeR({ stage: e.target.value }, true)
+    shownStage = e.target.value = study.stage
     renderR()
   }
   rconnect()

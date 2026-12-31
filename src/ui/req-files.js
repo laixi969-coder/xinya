@@ -1,4 +1,5 @@
 const maxEvidence = 4000, maxEvidenceId = 9999999
+const proofSource = '方案 · 验证笔记'
 let excerpts = [],
   fileLabel = '',
   importTitle = ''
@@ -529,6 +530,7 @@ function readStudy(raw) {
   }
   const ids = new Set()
   let used = 0
+  let hasPlanNote = false
   r.ev = raw.ev.map((e) => {
     if (
       !e ||
@@ -542,8 +544,15 @@ function readStudy(raw) {
     ids.add(e.id)
     r.cursor = Math.max(r.cursor, Number(e.id.slice(1)) + 1)
     if (e.edit !== undefined && (!Number.isSafeInteger(e.edit) || e.edit < 1)) throw Error()
+    if (e.planNote !== undefined) {
+      if (e.planNote !== true || hasPlanNote || e.kind !== 'note' || e.via !== proofSource ||
+          typeof e.text !== 'string' || !e.text.trim() || e.text.length > 1800 ||
+          e.event || e.when || e.limit || e.url || e.bias !== 'unknown') throw Error()
+      hasPlanNote = true
+    }
     return {
       id: e.id,
+      ...(e.planNote && { planNote: true }),
       ...(e.edit && { edit: e.edit }),
       ...(e.event !== undefined && { event: readDecisionEvent(e.event) }),
       text: clean(e.text, 1800),

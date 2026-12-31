@@ -4454,6 +4454,7 @@ html[data-saving=action] button, html[data-saving=action] a { pointer-events: no
 .rdHead,
 .rdRow,
 .rdFoot,
+.rdNext,
 .rdContext {
   display: flex;
   flex-wrap: wrap;
@@ -4580,6 +4581,15 @@ p + .rdActions,
   margin-top: 20px;
   padding-top: 18px;
   border-top: 1px solid var(--line);
+}
+.rdNext {
+  min-width: 0;
+  gap: 6px 12px;
+  font-size: 14px;
+  color: var(--navy);
+}
+.rdNext b {
+  overflow-wrap: anywhere;
 }
 .rdGrid {
   display: grid;
@@ -4757,6 +4767,10 @@ p + .rdActions,
   }
   .rdFoot {
     gap: 8px;
+  }
+  .rdFoot .rdNext {
+    flex-basis: 100%;
+    order: -1;
   }
   .rdNote {
     font-size: 13px;
@@ -7268,7 +7282,7 @@ function recordStore(key, parse) {
   } catch {
     damaged = true
   }
-  function edit(next, editing, { write = true, backup, changesOnly, dependency } = {}) {
+  function edit(next, editing, { write = true, backup, changesOnly, dependency, merge } = {}) {
     // Capture the baseline before queuing. A delete followed by a restore
     // can bring back byte-identical JSON while invalidating an open form.
     const base = snapshot, original = source, seen = generations
@@ -7312,13 +7326,22 @@ function recordStore(key, parse) {
               backup.needsRefresh = true
               continue
             }
-            // Only acknowledge the same edit to an existing row in the
-            // immediate successor. Deletion and restoration take two versions.
+            // Reconcile identical or explicitly independent edits only in
+            // the immediate successor. Delete and restore take two versions.
             if (!changesOnly && changed.has(id) && base.has(id) && mine.has(id) &&
-                currentVersions.get(id) === (seen.get(id) ?? 0) + 1 && prior.get(id) === mine.get(id)) {
-              changed.delete(id)
-              alreadySaved.add(id)
-              continue
+                currentVersions.get(id) === (seen.get(id) ?? 0) + 1) {
+              if (prior.get(id) === mine.get(id)) {
+                changed.delete(id)
+                alreadySaved.add(id)
+                continue
+              }
+              if (merge && id === editing && prior.has(id)) {
+                const row = merge(JSON.parse(base.get(id)), JSON.parse(mine.get(id)), JSON.parse(prior.get(id)))
+                if (row) {
+                  local.set(id, row)
+                  continue
+                }
+              }
             }
             throw Error('另一页面已更改、删除或核对此记录，请先保留输入并刷新。')
           }
@@ -7332,7 +7355,7 @@ function recordStore(key, parse) {
         }
         let rows = next
         if (current) {
-          rows = next.filter((row) => changed.has(row.uid))
+          rows = next.filter((row) => changed.has(row.uid)).map((row) => local.get(row.uid))
           for (const row of current) {
             if (changed.has(row.uid)) continue
             const reuse = alreadySaved.has(row.uid) ||
@@ -13100,7 +13123,8 @@ function scopedSales(r, t, type) {
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
   // A proof must be unique across the original ledger, including archived samples.
   const scope = { ...r, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
-  scope.saleRestriction = saleRestriction || (t.commercial ? assessBusinessScope(scope, t) : '')
+  if (t.commercial && !saleRestriction) scope.trialPeriods = trialPeriods(scope, t)
+  scope.saleRestriction = saleRestriction || scope.trialPeriods?.restriction || ''
   return scope
 }
 
@@ -15011,7 +15035,7 @@ function gatesPanel(t, m, r) {
       <p>先约定指标和通过条件，再分开记录实测与来源。</p></div>
       ${!paused ? gateButton('plan', '＋ 制定实验') : ''}</div>
       ${automatic ? `<div class="relationGuide"><b>自动关联 · ${gateStage(automatic.stage)} · 草稿</b>
-        <p>${safe(automatic.hypothesis)}</p><p>${safe(automatic.method)}</p>
+        <p>${safe(automatic.hypothesis || '采用后请补充要验证的假设。')}</p><p>${safe(automatic.method)}</p>
         <p>观察　${safe(automatic.metric)}</p>
         ${gateButton('autoPlan', '采用实验草稿', 'outlined')}</div>` : ''}
       ${cards.length ? '<div class="rdList">' + cardList + '</div>' : ''}</div>
@@ -17818,11 +17842,11 @@ function recommendationHold(t, r) {
   return ledgerRisk(current) || current.saleRestriction ||
     (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
 }
-function investmentLimit(t, r) {
+function investmentLimit(t, r, { includePending = true } = {}) {
   if (!t) return null
   if (t.gates) {
-    const status = gatesStatus(t, r)
-    if (status.blocked) return ['gates', gateSummary(t, r).decision, status.detail]
+    const { decision } = gateSummary(t, r)
+    if (gatePaused(decision)) return ['gates', decision, gatesStatus(t, r).detail]
   }
   const technology = t.technology?.selected && technologyStatus(t, r)
   if (technology?.blocked || technology?.stale)
@@ -17830,22 +17854,26 @@ function investmentLimit(t, r) {
   const supply = t.supply && supplyStatus(t, r)
   if (supply?.stale) return ['supply', '先复核供应与资金情境', supply.detail]
   if (supply?.blocked) return ['supply', '先处理供应与资金风险', supply.detail]
-  if (technology && !technology.done) return ['technology', '先验证选定的技术路线', technology.detail]
   const team = t.team && teamStatus(t, r)
   if (team?.blocked) return ['team', '先完成关键任务复核', team.detail]
-  if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
   const protection = recommendationHold(t, r)
   if (protection) return [r?.pyramid && pyramidStale(r) ? 'research' : 'sales', '先复核经营依据', protection]
+  const trial = trialLimit(t)
+  if (trial?.blocked) return ['gates', '先复核实验结果', trial.detail]
+  // In the workbench a missing step only takes priority once prerequisites are met.
+  if (!includePending) return null
+  if (technology && !technology.done) return ['technology', '先验证选定的技术路线', technology.detail]
+  if (supply && !supply.done) return ['supply', '先核对首批资金安排', supply.detail]
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
-  const trial = trialLimit(t)
   if (trial) return ['gates', '先复核实验结果', trial.detail]
   return null
 }
 function trialLimit(t) {
   const cards = t.gates?.cards || []
-  if (cards.some((c) => c.result && c.result.outcome !== '达标'))
-    return { blocked: true, detail: '实验记录中有未达标或无法判断的结果。请将复测依据和处理理由写入决策。' }
+  const failed = cards.find((c) => c.result && c.result.outcome !== '达标')
+  if (failed)
+    return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请将复测依据和处理理由写入决策。' }
   const open = cards.filter((c) => !c.result).length
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
@@ -18024,23 +18052,30 @@ function gateChecks(t, m, study) {
     }
   }
   for (let i = 0; i < rows.length; i++) checkTasks(i)
-  const missing = rows.find((x) => x.blocked) || rows.find((x) => !x.done)
   const comparison = mixLimit(t)
   const trial = trialLimit(t)
-  const hold = recommendationHold(t,study)
-  const ready = !missing && !comparison && !trial && !hold
-  const review = hold || (missing
-    ? missing.label + ' · ' + missing.detail
-    : comparison?.detail || trial?.detail || '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。')
+  const hold = recommendationHold(t, study)
+  // Surface the actual blocker before a routine missing step, including on the dashboard.
+  const requirements = [
+    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
+    ...rows,
+    trial?.blocked && row('gates', trial),
+    comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },
+    trial && !trial.blocked && row('gates', trial),
+  ].filter(Boolean)
+  const next = requirements.find((x) => x.blocked) || requirements.find((x) => !x.done)
+  const review = next
+    ? (next.label ? next.label + ' · ' : '') + next.detail
+    : '已记录各阶段的主要依据。复核资金压力、产能、持续交付与反例，并单独判断是否投入品类教育。'
   rows.push(
     test(
-      hold ? (study?.pyramid && pyramidStale(study) ? 'research' : 'sales') : missing?.target || (comparison ? 'design' : ready ? 'review' : 'gates'),
-      ready,
+      next?.target || 'review',
+      !next,
       '可提交扩张评审',
       '仍需复核',
       [review, !comparison && t.comparison && contribution(t)?.rows.join(' '),
-        missing && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
-      !!hold || missing?.blocked || !!(t.comparison && comparison) || trial?.blocked,
+        next?.target !== 'design' && comparison?.detail, relationFeedback(t,linked)].filter(Boolean).join(' '),
+      next?.blocked,
     ),
   )
   checkTasks(7)
@@ -18082,8 +18117,9 @@ function dashboardEntry(z, today) {
     m = model(z.brief, z.choice, t),
     r = linkName(t)
   const s = gateSummary(t, r)
-  const state = gatesStatus(t, r)
-  const { checks, reason, title } = developmentState(t, m)
+  const stages = gateChecks(t, m, r)
+  const { checks, title } = developmentState(t, m, stages)
+  const state = checks.gates
   const cards = t.gates?.cards || []
   const pending = cards.filter((c) => !c.result)
   const tasks = teamOpenTasks(t)
@@ -18092,11 +18128,7 @@ function dashboardEntry(z, today) {
     !paused &&
     ((!state.done && s.deadline && s.deadline < today) ||
       [...pending, ...tasks].some((c) => c.deadline < today))
-  const issue = Object.values(checks).find((x) => x.blocked || x.stale)
-  const failed = cards.find((c) => c.result?.outcome === '未达标')
-  const mix = t.comparison && mixLimit(t)
-  const risk = issue || mix || failed
-  const warning = issue?.detail || mix?.detail || (failed ? '实验未达标 · ' + failed.hypothesis : reason)
+  const risk = stages[7].blocked ? stages[7] : Object.values(checks).find((x) => x.blocked || x.stale)
   const subject = s.name || m.name
   const search = norm(
     [
@@ -18116,7 +18148,7 @@ function dashboardEntry(z, today) {
     subject,
     search,
     title,
-    warning,
+    warning: risk?.detail,
     pending,
     tasks,
     flags: {
@@ -18238,7 +18270,7 @@ const rdSections = {
 function developmentSections(m) {
   return m.delivery ? { ...rdSections, sample: '试点验收', supply: '容量与资金' } : rdSections
 }
-function developmentState(t, m) {
+function developmentState(t, m, stages) {
   const study = linkName(t)
   const r = scopedSales(study, t, m.t)
   const j = judge(r || { ev: [], user: m.user, scene: m.scene, alt: m.old, title: m.name })
@@ -18257,27 +18289,19 @@ function developmentState(t, m) {
     supply: supplyStatus(t, study),
     sales: salesStatus(r, j),
     category: categoryStatus(t),
-    gates: gatesStatus(t, study),
+    gates: gatesStatus(t, study, stages),
     team: teamStatus(t, study),
     assets: assetsStatus(t, study),
   }
   const { research, spec, sample, sales } = checks
   // Category work is optional. A stronger name cannot offset a failed sample or a losing order.
   function next() {
-    const limit = investmentLimit(t, study)
+    const limit = investmentLimit(t, study, { includePending: sales.done })
     if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
-    if (
-      limit &&
-      (checks.supply.blocked ||
-        checks.supply.stale ||
-        checks.technology.blocked ||
-        checks.technology.stale ||
-        sales.done)
-    )
-      return limit
+    if (limit) return limit
     if (!research.done) return ['research', '先核实用户付出的代价', j.what]
     const mix = t.comparison && mixLimit(t)
     if (mix) return ['design', mix.title, mix.detail]
@@ -18288,8 +18312,8 @@ function developmentState(t, m) {
         m.delivery ? '按当前任务书验收' + m.delivery.stage : '按当前任务书验收样品',
         sample.detail,
       ]
-    if (limit && limit[0] === 'technology') return limit
-    if (checks.team.blocked) return ['team', '先完成关键任务复核', checks.team.detail]
+    if (t.technology?.selected && !checks.technology.done)
+      return ['technology', '先验证选定的技术路线', checks.technology.detail]
     if (m.delivery) {
       const pilot = m.delivery.pilot || m.delivery.stage
       const stage = latestSample(t).stage
@@ -18309,7 +18333,7 @@ function developmentState(t, m) {
           ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
-    if (sales.done) return ['sales', j.resource, j.what + ' ' + j.halt]
+    if (sales.done) return ['gates', j.resource, j.what + ' ' + j.halt]
     if (j.sales.complete && !r.payer?.trim())
       return ['research', '补充付款与决策方', '在验证条件中填写实际付款方，区分使用者、采购人和验收人。']
     return ['sales', '继续小试，核对交付与成本', sales.detail]
@@ -18349,8 +18373,13 @@ function renderDevelopment(m) {
     .join('')
   $('rdDesign').hidden = !atPlan
   panel.hidden = atPlan
+  const action = rdView === target
+    ? rdButton('review', '查看评审依据 →')
+    : rdButton(target, '去' + names[target] + ' →', 'outlined')
+  const next = `<div class="rdNext"><span class="rdNote">下一步</span><b>${safe(title)}</b>${action}</div>`
   if (atPlan) {
     panel.replaceChildren()
+    $('planFoot').innerHTML = labButton('archive', '方案对比 ↗', 'linkbtn') + next
     return
   }
   const section = {
@@ -18393,18 +18422,6 @@ function renderDevelopment(m) {
         ${r ? rbutton('iterate', '推演下一版', 'outlined') : ''}
         <button type="button" data-art="enter" class="linkbtn">${studioTitle(brief)} ↗</button></div>`,
   }
-  const next = {
-    landscape: 'design',
-    technology: 'spec',
-    team: 'gates',
-    gates: 'assets',
-    spec: 'sample',
-    sample: 'supply',
-    supply: 'sales',
-    sales: 'category',
-    category: 'review',
-    review: 'gates',
-  }
   const parent = projects.find((z) => z.uid === temp.parentId)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
@@ -18412,7 +18429,7 @@ function renderDevelopment(m) {
     ${section[rdView]()}
     <div class="rdFoot">
       ${labButton('export', '导出完整方案 ↓', 'outlined')}
-      ${next[rdView] ? rdButton(next[rdView], names[next[rdView]] + ' →') : rdButton('design', '返回方案推演')}
+      ${next}
     </div>`
 }
 function switchDevelopment(key, scroll = true) {
@@ -18473,16 +18490,23 @@ function scopeMatches(c, b) {
   const expected = trialScope(c)
   return b.scope && Object.keys(expected).every((k) => b.scope[k] === expected[k])
 }
+// A pending row can stay outside a comparable period only if its timing,
+// channel, price and actual deliveries allow that distinction.
 function assessBusinessScope(current, t) {
   if (!t.commercial) return ''
   const c = t.commercial,
     r = selectedRoute(t)
-  const dates = new Set()
-  for (const b of current.batches || []) {
-    if (b.bias !== 'regular') continue
+  const rows = (current.batches || []).filter((b) => b.bias === 'regular')
+  if (!rows.length) return ''
+  const month = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period)
+  const week = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period)
+  const day = /^(?:一个?|1个?|每|按|当|本|单)?(?:自然|营业)?(?:天|日)$/.test(c.period)
+  const days = week ? 7 : day ? 1 : Number(c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)?.[1] ?? 0)
+  rows.sort((a, b) => a.date.localeCompare(b.date))
+  for (const [i, b] of rows.entries()) {
     if (saleReferenceKey(b.channel) !== saleReferenceKey(r.channel))
       return '选择的渠道与原方案不符，交易另列，不能验证原路径。'
-    if (!scopeMatches(c, b) || b.units == null)
+    if ((b.scope && !scopeMatches(c, b)) || b.units == null)
       return '请核对客群、完整周期和交付未退商品总量，不能从首单人数推算销量。'
     if (b.paid !== b.delivered || !b.units) return '未完成交付或没有保留销量，无法校准原路径。'
     if (
@@ -18490,30 +18514,44 @@ function assessBusinessScope(current, t) {
       BigInt(saleCents(r.row.price)) * BigInt(b.units)
     )
       return '单价或每单件数与原方案不符，请另存改价方案，原路径待验证。'
-    if (dates.has(b.date)) return '同一期有多批完整试销，请先去重并合并，不重复扣除固定成本。'
-    dates.add(b.date)
     if (b.units % (b.delivered - b.refunded)) return '首单件数不一致，请拆分规格后核对。'
     if (BigInt(b.units) * BigInt(b.delivered) > BigInt(r.row.capacity) * BigInt(b.delivered - b.refunded))
       return '计入退款订单后交付量超过原产能，先核实追加资源与成本。'
+    const prev = rows[i - 1]
+    if (!prev || (!prev.scope && !b.scope)) continue
+    if (prev.date === b.date) return '同一期有多批试销，请先去重并合并，不重复扣除固定成本。'
+    if ((!prev.scope || !b.scope) && !month && !days)
+      return '自定义周期含未确认批次，无法排除重叠，请先核对完整周期。'
+    const overlap = month
+      ? prev.date.slice(0, 7) === b.date.slice(0, 7)
+      : Date.parse(b.date) - Date.parse(prev.date) < days * 86400000
+    if (overlap) return '试销期末存在重叠，请先按同一完整周期去重。'
   }
-  const ends = [...dates].sort()
-  const days = c.period.match(/^(\d+)\s*(?:个)?(?:自然)?(?:天|日)$/)
-  for (let i = 1; i < ends.length; i++) {
-    const prev = ends[i - 1],
-      next = ends[i]
-    const distance = (Date.parse(next) - Date.parse(prev)) / 86400000
-    const months =
-      (Number(next.slice(0, 4)) - Number(prev.slice(0, 4))) * 12 +
-      Number(next.slice(5, 7)) -
-      Number(prev.slice(5, 7))
-    if (
-      (/^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?月(?:度)?$/.test(c.period) && !months) ||
-      (/^(?:一个?|1个?|每|按|当|本|单)?(?:自然)?(?:周|星期)$/.test(c.period) && distance < 7) ||
-      (days && distance < Number(days[1]))
-    )
-      return '试销期末存在重叠，请先按同一完整周期去重。'
+  return rows.some((b) => b.scope) ? '' : '请先确认至少一个完整周期和对应费用。'
+}
+
+// A usable comparison can coexist with a restriction on expansion. Never
+// remove pending rows from the ledger used for costs, risk or reconciliation.
+function trialPeriods(current, t) {
+  if (!t.commercial) return {}
+  const issue = assessBusinessScope(current, t)
+  if (issue) return { restriction: issue }
+  let latest,
+    count = 0,
+    pending = 0
+  for (const b of current.batches || []) {
+    if (b.bias !== 'regular') continue
+    if (!b.scope) {
+      pending++
+      continue
+    }
+    count++
+    if (!latest || latest.date < b.date) latest = b
   }
-  return ''
+  const restriction = pending
+    ? pending + ' 批未确认完整周期，未用于复算，仍计入台账与风险复核，暂缓扩量'
+    : ''
+  return { latest, count, restriction }
 }
 
 // A scenario is a change against the same business-as-usual period and fixed
@@ -18690,13 +18728,12 @@ function trialRevision(t, current) {
     r = c.routes[i]
   const orig = c.routes.map((x) => x.row)
   const baseline = compareEconomics(orig)
-  const rowset = (current?.batches || []).filter((b) => b.bias === 'regular')
-  const issue = current?.saleRestriction || assessBusinessScope(current || {}, t)
+  const { latest: b, count, restriction } = current?.trialPeriods ||
+    (current?.saleRestriction ? { restriction: current.saleRestriction } : trialPeriods(current || {}, t))
   const forecast = productLine(c, baseline)
   const lineHold = (line) =>
     line && (line.missing || !(line.rows[i]?.weighted > 0)) ? '产品线未证明正增量，核实老款损失与竞争跟进。' : ''
-  if (!rowset.length || issue) return { text: issue, hold: issue || lineHold(forecast), line: forecast }
-  const b = rowset.reduce((a, b) => (a.date > b.date ? a : b))
+  if (!b) return { text: restriction, hold: restriction || lineHold(forecast), line: forecast }
   const totals = saleTotals([b])
   if (!totals.valid) return { hold: '试销金额超限，暂停复核。' }
   const observation = { index: i, units: b.units, totals }
@@ -18722,6 +18759,7 @@ function trialRevision(t, current) {
   const below = !ranking.leaders.includes(i) || ranking.leaders.length !== 1
   const hold =
     ledgerRisk(current) ||
+    restriction ||
     lineHold(line) ||
     (line && b.oldOrders == null ? '缺少同期老款实销，请核实产品线增量。' : '') ||
     (below
@@ -18730,7 +18768,7 @@ function trialRevision(t, current) {
         ? '本期仅一位付款人，先验证独立客源。'
         : '')
   const text = [
-    '试销修订 · ' + b.date + ' 期末，' + rowset.length + ' 个正常价周期，以最近完整一期重算',
+    '试销修订 · ' + b.date + ' 期末，' + count + ' 个正常价完整周期，以最近完整一期重算',
     totals.retained +
       ' 单 / ' +
       b.units +
@@ -18744,7 +18782,8 @@ function trialRevision(t, current) {
     buyerOrigins([b]),
     line && (b.oldOrders == null ? '老款沿用假设' : '同期老款实销 ' + b.oldOrders + ' 单'),
     line ? line.verdict : routeVerdict(c, calc),
-    hold,
+    restriction,
+    hold !== restriction && hold,
   ]
     .filter(Boolean)
     .join('。')
@@ -19179,6 +19218,8 @@ function runLab(scroll = true, force = false) {
     previous.vals.every((v, i) => v === vals[i])
   if (same) brief = previous
   else {
+    // An applied topic may still be waiting for its first product name.
+    const topic = !active && !temp.layers && choice === brief.from && (sameSubject || demo) ? temp : null
     choice = choose(brief).ids[0]
     demo = false
     temp = sameSubject
@@ -19187,6 +19228,8 @@ function runLab(scroll = true, force = false) {
           ...(hasProjectWork(temp) && projectBranch(temp, active)),
         }
       : {}
+    if (topic?.plan) temp.plan = topic.plan
+    if (topic?.trial) temp.trial = topic.trial
     active = ''
   }
   $('extra').open = false
@@ -19377,7 +19420,7 @@ function drawPlan() {
    `<p>${safe(trial)}</p>${validationStep(temp, m, linkName(temp))}<p><b>指标</b>　${safe(metric)}${d.action ? '' : '、' + n.metric}</p>
  <div class="record"><b>${safe(verdict)}</b>${expShow(temp.experiment)}${proof ? '<p>' + safe(proof) + '</p>' : ''}<div>${labButton('experiment', '录入小试数据', 'linkbtn')} 　 ${labButton('edit', '记录结果', 'linkbtn')}</div></div>`,
  )}
- <div class="tools2">${labButton('archive', '方案对比 ↗', 'linkbtn')}<button type="button" class="primary" data-rd="spec">制定研发任务书 →</button></div>`
+ <div class="rdFoot" id="planFoot"></div>`
   renderExplorer()
   renderDevelopment(m)
 }
@@ -19440,6 +19483,7 @@ function editPlan() {
             '</textarea></label>',
         )
         .join('') +
+      '<p class="rdNote">实测记录会同步为真需求验证中的待核实线索。改写或清空记录只影响仍与方案同步的线索，已在研究中编辑或归类的材料会保留。</p>' +
       (temp.commercial || temp.spec || temp.review || temp.category || hasProjectWork(temp)
         ? '<p class="rdNote">修改方案名称、用户任务或设计会另存新版，新版保留品类研究、成员和项目基本信息。经营试算、技术记录、验收、交易、任务和决策留在原版本。</p>'
         : '') +
@@ -19690,19 +19734,25 @@ document.addEventListener('click', async (e) => {
     return
   }
   if (act === 'apply') {
-    let x = byid.get(id),
+    const x = byid.get(id),
       draft = saved[id] || {},
-      q = draft.target?.trim()
-    if (q || draft.signal) {
+      q = draft.target?.trim(),
+      signal = draft.signal?.trim(),
+      plan = draft.change?.trim(),
+      trial = draft.test?.trim()
+    if (q || signal || plan || trial) {
+      // A written topic starts its own study, even if another product shares its name.
       brief = emptyBrief(q || brief.q)
-      brief.signal = draft.signal || ''
-      brief.source = draft.signal ? '我的选题 · ' + id : ''
+      brief.signal = signal || ''
+      brief.source = signal ? '我的选题 · ' + id : ''
       demo = !q
-    }
+      temp = {}
+      if (plan) temp.plan = plan
+      if (trial) temp.trial = trial
+    } else temp = priorReference(brief.q)
     brief = { ...brief, lens: null, focus: -1, from: x.near?.[0] || id, hot: isHot(x) ? id : '' }
     choice = brief.from
     active = ''
-    temp = priorReference(brief.q)
     go('lab')
     $('idea').focus({ preventScroll: true })
     return
@@ -19872,14 +19922,21 @@ document.addEventListener('click', async (e) => {
       } else temp.verdict = $('verdict').value
       const proofOnly = temp.proof !== old.proof && temp.verdict === old.verdict &&
         edits.every(([key]) => key === 'proof' || old[key] === temp[key])
-      if (await savePlan({ proofOnly })) {
+      const review = linkName(temp)
+      const changes = review && proofChanges(review, old.proof, temp.proof)
+      const next = changes && revisedStudy(review, changes)
+      if ((!changes || next) && await savePlan({ proofOnly, research: next && withStudy(next) })) {
+        if (next && study === review) {
+          study = linkName(temp)
+          renderR()
+        }
         if (detached) renderLab()
         $('modal').close()
       }
       else {
         ;({ temp, active } = before)
         drawPlan()
-        $('mcontent').querySelector('.rdError').textContent = '未保存。请检查存储空间或其他页面的修改后重试。'
+        $('mcontent').querySelector('.rdError').textContent = '未保存。' + (studyWarning || '请检查存储空间或其他页面的修改后重试。')
       }
       break
     }
@@ -23077,7 +23134,7 @@ function receiptDraft(mode, text, t, study) {
     if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
     changes.push(
       '本版导入后结余 ' + saleMoney(totals.balance),
-      ledgerRisk(current) || assessBusinessScope(current, t),
+      ledgerRisk(current) || current.saleRestriction || trialPeriods(current, t).restriction,
     )
     patch = { batches }
   } else {
@@ -23310,7 +23367,8 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     scope,
     metric,
     old,
-    gap: (gap || priority).slice(0, 160),
+    // An intentionally empty question is a saved override, too.
+    gap: t.gap || (t.gapEdited ? '' : (gap || priority).slice(0, 160)),
   }
 }
 function demandReading(d) {
@@ -23384,10 +23442,10 @@ function nextExperiment(t, m, d) {
         '前次依据　' + t.comparison.source,
       ]
     : [compare]
-  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' : t.gap || d.gap
+  const focus = c ? '相比「' + c.best.label + '」，完整版多带来的收益能否覆盖新增投入？' : d.gap
   return {
     stage: c ? 7 : (hypothesis?.stage ?? 1),
-    hypothesis: [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800),
+    hypothesis: focus ? [focus, s && (c || t.gap) && s.title, s && d.scope].filter(Boolean).join('　').slice(0, 800) : '',
     method: [d.salesWarning, d.priority, business?.method, t.alternative && '整套方案的差异不能归因于单项。交互检验需实测同时撤去两项的基线。', ...prior, paired, s?.caution, !c && s?.method, s?.x.alternative]
       .filter(Boolean)
       .join(' ')
@@ -23415,7 +23473,7 @@ function automaticText(t, m, r) {
   if (!test && !d.warning) return ''
   return [
     '## 自动关联 · 待验证',
-    demandReading(d),
+    d.state || d.warning ? demandReading(d) : '',
     test?.hypothesis,
     test?.method,
     test?.metric,
@@ -23458,6 +23516,7 @@ function validationStep(t, m, r) {
 
 ;
 const maxEvidence = 4000, maxEvidenceId = 9999999
+const proofSource = '方案 · 验证笔记'
 let excerpts = [],
   fileLabel = '',
   importTitle = ''
@@ -23988,6 +24047,7 @@ function readStudy(raw) {
   }
   const ids = new Set()
   let used = 0
+  let hasPlanNote = false
   r.ev = raw.ev.map((e) => {
     if (
       !e ||
@@ -24001,8 +24061,15 @@ function readStudy(raw) {
     ids.add(e.id)
     r.cursor = Math.max(r.cursor, Number(e.id.slice(1)) + 1)
     if (e.edit !== undefined && (!Number.isSafeInteger(e.edit) || e.edit < 1)) throw Error()
+    if (e.planNote !== undefined) {
+      if (e.planNote !== true || hasPlanNote || e.kind !== 'note' || e.via !== proofSource ||
+          typeof e.text !== 'string' || !e.text.trim() || e.text.length > 1800 ||
+          e.event || e.when || e.limit || e.url || e.bias !== 'unknown') throw Error()
+      hasPlanNote = true
+    }
     return {
       id: e.id,
+      ...(e.planNote && { planNote: true }),
       ...(e.edit && { edit: e.edit }),
       ...(e.event !== undefined && { event: readDecisionEvent(e.event) }),
       text: clean(e.text, 1800),
@@ -24233,7 +24300,10 @@ function recordForm(id = '', source) {
       if (!add.event) delete edited.event
       const changed = ['kind', 'text', 'via', 'when', 'limit', 'url', 'bias', 'event']
         .some(key => JSON.stringify(existing[key]) !== JSON.stringify(edited[key]))
-      if (changed) edited.edit = (existing.edit || 0) + 1
+      if (changed) {
+        edited.edit = (existing.edit || 0) + 1
+        delete edited.planNote
+      }
       draft.ev[draft.ev.indexOf(existing)] = edited
     } else entry(draft, add)
     if (!(await storeR(draft))) return ($('eHint').textContent = studyWarning)
@@ -24734,6 +24804,38 @@ function entry(r, a) {
   r.ev.push(e)
   return e
 }
+function proofChanges(r, previous, text) {
+  if (text === previous) return
+  const draft = evidenceDraft(r)
+  // Older studies lack the link. Only adopt a pristine copy of the previous note.
+  let note = r.ev.find((e) => e.planNote)
+  if (!note && previous) {
+    const copies = r.ev.filter((e) => e.kind === 'note' && e.via === proofSource && e.text === previous &&
+      !e.edit && !e.event && !e.when && !e.limit && !e.url && e.bias === 'unknown')
+    if (copies.length === 1) note = copies[0]
+  }
+  if (!note && !text) return
+  if (!note) entry(draft, { text, via: proofSource, planNote: true, include: false })
+  else if (!text) draft.ev = draft.ev.filter((e) => e !== note)
+  else draft.ev[draft.ev.indexOf(note)] = {
+    ...note, text, planNote: true, edit: (note.edit || 0) + 1, include: false,
+  }
+  return draft
+}
+
+// The only independent simultaneous writes to a linked study are a stage
+// selection and a plan note. Replay both against the original study to reject
+// any additional change (including a correction to a cited observation).
+function mergeStageAndNote(base, mine, saved, writingNote, previous) {
+  const stage = writingNote ? saved : mine
+  const note = writingNote ? mine : saved
+  if (stage.stage === base.stage) return
+  const changes = proofChanges(base, previous, note.ev.find((e) => e.planNote)?.text || '')
+  const matches = (row, patch) => JSON.stringify(row) ===
+    JSON.stringify(readStudy({ ...base, ...patch, rev: base.rev + 1, date: row.date }))
+  if (!changes || !matches(stage, { stage: stage.stage }) || !matches(note, changes)) return
+  return { ...note, stage: stage.stage, rev: base.rev + 2, date: mine.date }
+}
 function exampleMarket(r) {
   entry(r, {
     kind: 'market',
@@ -24797,7 +24899,7 @@ function fromPlan(withExample = false) {
 
   if (!brief.evidenceOrigin && approvedSignal(brief))
     entry(r, { text: brief.signal, via: brief.source || '来自创新推演的输入' })
-  if (m.proof) entry(r, { text: m.proof, via: '方案 · 验证笔记' })
+  if (m.proof) entry(r, { text: m.proof, via: proofSource, planNote: true, include: false })
   const v = temp.experiment
   if (v?.some((n) => n !== '')) {
     entry(r, {
@@ -24832,16 +24934,20 @@ let historySnapshot
 // side also checks that the open editor still refers to the same revision.
 let workspacePending
 async function saveWorkspace({ plans, research, backup, linked = temp.review, priorId, removing, auto = false, proofOnly, publish }) {
-  // Recording a direct observation or autosaving a study only depends on
-  // the other side remaining linked. Joint edits still guard both versions.
+  // Guard both sides of joint edits, reconciling only independent changes
+  // to the stage and the linked note. A read-only side still checks the link.
   const planId = active
   const checkLink = !!((auto || proofOnly) && planId && linked && linked === temp.review)
+  const previous = checkLink && research && projects.find((p) => p.uid === planId)?.temp.proof
+  const merge = checkLink && research
+    ? (base, mine, saved) => mergeStageAndNote(base, mine, saved, proofOnly, previous || '')
+    : undefined
   // A research backup carries no plan links. Importing it must neither
   // resurrect an old link nor advance the baseline of an open plan editor.
   const edits = backup
     ? [researchShelf.edit(rBank, linked, { write: false, backup })]
     : [projectShelf.edit(plans || projects, planId, { write: !!plans, changesOnly: !!removing || (checkLink && !plans) }),
-       researchShelf.edit(research || rBank, linked, { dependency: priorId, write: !!research, changesOnly: !!removing || (checkLink && !research) })]
+       researchShelf.edit(research || rBank, linked, { merge, dependency: priorId, write: !!research, changesOnly: !!removing || (checkLink && !research) })]
   document.documentElement?.setAttribute('data-saving', auto ? 'auto' : 'action')
   const operation = saveRecords(edits, (saved, studies) => {
     if (backup) return
@@ -24913,7 +25019,7 @@ async function storeR(changes, auto = false) {
     research: withStudy(next),
     auto,
     publish(ok) {
-      if (ok) study = next
+      if (ok) study = rBank.find((r) => r.uid === next.uid)
     },
   })
   if (!saved) return false
@@ -24979,10 +25085,13 @@ function openStudy() {
     rbutton('tolab', '返回方案 ↓', 'outlined') +
     '</div></div>' +
     '<div class="rdesk"><aside class="rleft"><div class="rnav" id="rNav"></div><div id="rContent"></div></aside><article id="rDoc"></article></div>'
+  let shownStage = r.stage
   $('rStage').onchange = async (e) => {
     while (workspacePending) await workspacePending
     if (!e.target.isConnected) return
-    if (!(await storeR({ stage: e.target.value }, true))) e.target.value = study.stage
+    if (shownStage !== study.stage) toast('另一页面已修改研究方式，请核对后重新选择。')
+    else await storeR({ stage: e.target.value }, true)
+    shownStage = e.target.value = study.stage
     renderR()
   }
   rconnect()
@@ -30899,7 +31008,8 @@ function returnToSingle() {
 function draftDemand() {
   const layers = explorer.ids.slice(1)
   const moves = Object.fromEntries(layers.map(id => [id, layerAction(brief, id, explorer.moves)]))
-  return autoDemand({ ...temp, layers, moves, relationChoice: explorer.relationChoice }, linkName(temp))
+  // The live editor owns its override. Keep a fresh suggestion for “恢复自动填写”.
+  return autoDemand({ ...temp, layers, moves, gap: '', gapEdited: false, relationChoice: explorer.relationChoice }, linkName(temp))
 }
 function relationGuide(d, changing = false) {
   if (!d.states.length && !d.warning && !changing) return ''
@@ -30997,7 +31107,7 @@ function mixReview() {
     <span>${safe(check.label)}</span>${mixButton('compare', summary ? '修改对照' : '录入对照')}</div>
     <small>${safe(check.why)}</small>
     ${relationGuide(demand)}
-    ${!demand.state && !temp.gap && !temp.gapEdited ? `<p>待验证　${safe(demand.gap)}</p>` : ''}
+    ${!demand.state && !temp.gap && demand.gap ? `<p>待验证　${safe(demand.gap)}</p>` : ''}
     ${summary && check.why !== summary ? '<p>' + safe(summary) + '</p>' : ''}
     ${summary ? contributionPanel(temp) : ''}
     ${layerLines(temp)
@@ -31032,7 +31142,7 @@ function compareForm() {
     `<form id="mixForm" class="editor"><p>${independent ? '请用三组背景相近、人数相同的参与者。每组只体验一种方案，避免先前体验影响表现。' : '同一批人轮换三种方案，'}按同一标准记录达标人数。</p>
     ${temp.alternative ? '<p>单一版是独立对照。整套比较无法拆出价格、渠道或产品各自的贡献。单测时请固定其余条件，同时撤去两项的结果需要单独测量。</p>' : ''}
     <div class="relationGuide"><b>本次自动关联</b>
-      <p>${safe(temp.gap || demand.gap)}</p>
+      ${demand.gap ? `<p>${safe(demand.gap)}</p>` : '<p>未填写验证问题，仍可记录对照结果。</p>'}
       ${demand.state ? `<p>${safe(demand.scope + '。' + demand.state.method + ' 改判条件　' + demand.state.x.test)}</p>` : ''}
       ${demand.pair && !prev?.pair ? `<p>按设计内容匹配　A ${temp.layers[demand.pair[0]]}，B ${temp.layers[demand.pair[1]]}。请核对实际改动。</p>` : ''}
       ${demand.warning ? `<p>${safe(demand.warning)}</p>` : ''}

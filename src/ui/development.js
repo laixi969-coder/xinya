@@ -17,7 +17,7 @@ const rdSections = {
 function developmentSections(m) {
   return m.delivery ? { ...rdSections, sample: '试点验收', supply: '容量与资金' } : rdSections
 }
-function developmentState(t, m) {
+function developmentState(t, m, stages) {
   const study = linkName(t)
   const r = scopedSales(study, t, m.t)
   const j = judge(r || { ev: [], user: m.user, scene: m.scene, alt: m.old, title: m.name })
@@ -36,27 +36,19 @@ function developmentState(t, m) {
     supply: supplyStatus(t, study),
     sales: salesStatus(r, j),
     category: categoryStatus(t),
-    gates: gatesStatus(t, study),
+    gates: gatesStatus(t, study, stages),
     team: teamStatus(t, study),
     assets: assetsStatus(t, study),
   }
   const { research, spec, sample, sales } = checks
   // Category work is optional. A stronger name cannot offset a failed sample or a losing order.
   function next() {
-    const limit = investmentLimit(t, study)
+    const limit = investmentLimit(t, study, { includePending: sales.done })
     if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
     if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
-    if (
-      limit &&
-      (checks.supply.blocked ||
-        checks.supply.stale ||
-        checks.technology.blocked ||
-        checks.technology.stale ||
-        sales.done)
-    )
-      return limit
+    if (limit) return limit
     if (!research.done) return ['research', '先核实用户付出的代价', j.what]
     const mix = t.comparison && mixLimit(t)
     if (mix) return ['design', mix.title, mix.detail]
@@ -67,8 +59,8 @@ function developmentState(t, m) {
         m.delivery ? '按当前任务书验收' + m.delivery.stage : '按当前任务书验收样品',
         sample.detail,
       ]
-    if (limit && limit[0] === 'technology') return limit
-    if (checks.team.blocked) return ['team', '先完成关键任务复核', checks.team.detail]
+    if (t.technology?.selected && !checks.technology.done)
+      return ['technology', '先验证选定的技术路线', checks.technology.detail]
     if (m.delivery) {
       const pilot = m.delivery.pilot || m.delivery.stage
       const stage = latestSample(t).stage
@@ -88,7 +80,7 @@ function developmentState(t, m) {
           ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
-    if (sales.done) return ['sales', j.resource, j.what + ' ' + j.halt]
+    if (sales.done) return ['gates', j.resource, j.what + ' ' + j.halt]
     if (j.sales.complete && !r.payer?.trim())
       return ['research', '补充付款与决策方', '在验证条件中填写实际付款方，区分使用者、采购人和验收人。']
     return ['sales', '继续小试，核对交付与成本', sales.detail]
@@ -128,8 +120,13 @@ function renderDevelopment(m) {
     .join('')
   $('rdDesign').hidden = !atPlan
   panel.hidden = atPlan
+  const action = rdView === target
+    ? rdButton('review', '查看评审依据 →')
+    : rdButton(target, '去' + names[target] + ' →', 'outlined')
+  const next = `<div class="rdNext"><span class="rdNote">下一步</span><b>${safe(title)}</b>${action}</div>`
   if (atPlan) {
     panel.replaceChildren()
+    $('planFoot').innerHTML = labButton('archive', '方案对比 ↗', 'linkbtn') + next
     return
   }
   const section = {
@@ -172,18 +169,6 @@ function renderDevelopment(m) {
         ${r ? rbutton('iterate', '推演下一版', 'outlined') : ''}
         <button type="button" data-art="enter" class="linkbtn">${studioTitle(brief)} ↗</button></div>`,
   }
-  const next = {
-    landscape: 'design',
-    technology: 'spec',
-    team: 'gates',
-    gates: 'assets',
-    spec: 'sample',
-    sample: 'supply',
-    supply: 'sales',
-    sales: 'category',
-    category: 'review',
-    review: 'gates',
-  }
   const parent = projects.find((z) => z.uid === temp.parentId)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
@@ -191,7 +176,7 @@ function renderDevelopment(m) {
     ${section[rdView]()}
     <div class="rdFoot">
       ${labButton('export', '导出完整方案 ↓', 'outlined')}
-      ${next[rdView] ? rdButton(next[rdView], names[next[rdView]] + ' →') : rdButton('design', '返回方案推演')}
+      ${next}
     </div>`
 }
 function switchDevelopment(key, scroll = true) {
