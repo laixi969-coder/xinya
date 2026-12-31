@@ -40,6 +40,7 @@ function pilotEvidence(sample, delivery, supply) {
   return {
     target: pilot && supply ? 'supply' : 'sample',
     done: pilot && (!supply || supply.done),
+    missingStage: pilot ? undefined : stage,
     detail: (pilot
       ? sample.name + ' · ' + sample.stage + '已验收。'
       : '请用当前规格的' + (stage || '小批试产或量产确认') + '验证交付。') +
@@ -93,10 +94,17 @@ function mixLimit(t) {
   const result = contribution(t)
   return result.title ? result : null
 }
+const internalDecision = {
+  resource: '进入阶段决策',
+  why: '已记录多期使用和试点结果。',
+  what: '在阶段决策中复核节省的工时与维护负担，决定是否继续使用。',
+}
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
   const supported = j.items.every((x) => x.tag === '有支持')
   const limit = investmentLimit(t, r, { includePending: supported })
+  if (!limit && j.noncommercial && t?.spec && gateChecks(t, { t: r.subject }, r)[7].done)
+    return { ...j, ...internalDecision }
   if (!limit || (!gatePaused(limit[1]) && !supported)) return j
   return {
     ...j,
@@ -116,6 +124,27 @@ function projectJudgement(r, t) {
     goOn: '重新核实项目条件后再评估投入。',
     halt: '未复核前暂缓新增投入。',
   }
+}
+
+// The free-text observation window is kept verbatim. A month and a day within it
+// can describe the same use. Require distinct months or distinct calendar days.
+function repeatedUsage(usage) {
+  const months = new Set()
+  const days = new Set()
+  for (const { when } of usage) {
+    const text = (when || '').normalize('NFKC').trim()
+    const match =
+      text.match(/^(\d{4})年\s*(\d{1,2})月(?:\s*(\d{1,2})日)?$/) ||
+      text.match(/^(\d{4})[-./](\d{1,2})(?:[-./](\d{1,2}))?$/)
+    if (!match) continue
+    const [, year, month, day] = match
+    const date = year + '-' + month.padStart(2, '0') + (day ? '-' + day.padStart(2, '0') : '')
+    if (!landDate(date)) continue
+    months.add(date.slice(0, 7))
+    if (day) days.add(date)
+    if (months.size > 1 || days.size > 1) return true
+  }
+  return false
 }
 
 // G0–G7 report the current evidence independently of the team's chosen stage.
@@ -145,10 +174,10 @@ function gateChecks(t, m, study) {
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const salesGroup = salesGroups(r).find((g) => g.aligned && g.repeatable && g.rows[0].sampleId)
-  const dates = new Set(salesGroup?.rows.map((b) => b.date)).size
+  const salesTarget = technical && pilot.missingStage && !j.sales.ledgerIssue ? 'sample' : 'sales'
+  const salesGroup = j.sales.group
   const usage = j.items[1].plus.filter((e) => e.kind === 'use')
-  const business = row('sales', sales)
+  const business = row(salesTarget, sales)
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
     business.detail =
@@ -189,20 +218,20 @@ function gateChecks(t, m, study) {
   const launch = j.noncommercial
     ? test(
         'research',
-        commercial.done && new Set(usage.map((e) => e.when?.trim()).filter(Boolean)).size > 1,
+        commercial.done && repeatedUsage(usage),
         '已记录多期使用',
         '待持续使用观察',
-        '核对不同时点的真实使用、维护成本与使用者留存。',
+        '核对不同日期的实际使用、维护成本与使用者留存。请填写完整日期或不同月份，如 2026-10-04 或 2026年11月。',
         commercial.blocked,
       )
     : test(
-        'sales',
-        sales.done && dates >= 2 && !renewal,
+        salesTarget,
+        sales.done && j.sales.crossDay && !renewal,
         r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
         renewal ? '待核实同客续费' : '待跨期验证',
         renewal || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
-              dates +
+              new Set(salesGroup.rows.map((b) => b.date)).size +
               ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
         sales.blocked || !!renewal,
@@ -263,7 +292,7 @@ function gateChecks(t, m, study) {
   const hold = recommendationHold(t, study)
   // Surface the actual blocker before a routine missing step, including on the dashboard.
   const requirements = [
-    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
+    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : salesTarget, blocked: true, detail: hold },
     ...rows,
     trial?.blocked && row('gates', trial),
     comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },

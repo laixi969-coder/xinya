@@ -395,7 +395,8 @@ function salesEvidence(r) {
   const sold = rows.some((b) => b.paid > b.delivered)
   const groups = salesGroups(r)
   const matched = groups.find((g) => g.aligned)
-  const risk = ledgerRisk(r, groups) || r.saleRestriction || ''
+  const ledgerIssue = ledgerRisk(r, groups)
+  const risk = ledgerIssue || r.saleRestriction || ''
   const confirmed = !!r.actual && (!rows.length || !!matched)
   const complete = !risk && !!matched?.rows[0].sampleId && matched.repeatable
   const summary =
@@ -416,7 +417,9 @@ function salesEvidence(r) {
                 : !confirmed
                   ? '测算数值匹配，尚未确认当前批次。请核对总额后在成本测算中确认实账。'
                   : '已匹配独立试销批次。还需核实付款方、产能和同期实账。')
-  return { paid, sold, complete, confirmed, summary, risk, matched: matched?.total }
+  // Independent buyers can share a date. Only the reconciled group establishes the delivery window.
+  const crossDay = matched?.start !== matched?.end
+  return { paid, sold, complete, confirmed, summary, risk, ledgerIssue, group: matched, crossDay }
 }
 
 function salesStatus(r, j = judge(r || { ev: [] })) {

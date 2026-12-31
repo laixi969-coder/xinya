@@ -47,9 +47,14 @@ function developmentState(t, m, stages) {
     if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
-    if (sales.blocked && r?.saleRestriction && !r.batches.length && !j.items.some((x) => x.tag === '有反证')) {
-      // Only historical sales remain. Check prerequisites below, then collect the current sample's orders.
+    const pilot = sample.done && m.delivery && pilotEvidence(latestSample(t), m.delivery)
+    const needsVersion = r?.saleRestriction && (!r.batches.length || pilot?.missingStage)
+    // Switching versions archives current orders. Resolve actual ledger problems first.
+    if (sales.blocked && r?.saleRestriction && j.sales.ledgerIssue)
+      return ['sales', '先复核试销台账', j.sales.ledgerIssue]
+    if (sales.blocked && (needsVersion || r?.trialPeriods?.restriction) && !j.items.some((x) => x.tag === '有反证')) {
       if (limit && limit[0] !== 'sales') return limit
+      if (r.trialPeriods?.restriction) return ['sales', j.resource, j.why]
     } else {
       if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
       if (limit) return limit
@@ -66,17 +71,12 @@ function developmentState(t, m, stages) {
       ]
     if (t.technology?.selected && !checks.technology.done)
       return ['technology', '先验证选定的技术路线', checks.technology.detail]
-    if (m.delivery) {
-      const pilot = m.delivery.pilot || m.delivery.stage
-      const stage = latestSample(t).stage
-      if (stage !== pilot)
-        return [
-          'sample',
-          '登记' + pilot + '结果',
-          '当前验收的是' + stage + '。请另行记录实际试行的范围、结果和依据。',
-        ]
+    if (pilot?.missingStage) return ['sample', '登记' + pilot.missingStage + '结果', pilot.detail]
+    if (j.noncommercial) {
+      const review = (stages || gateChecks(t, m, study))[7]
+      if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
+      return [review.target, review.label, review.detail]
     }
-    if (j.noncommercial) return ['research', j.resource, j.what]
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -85,7 +85,7 @@ function developmentState(t, m, stages) {
           ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
-    if (sales.done) return ['gates', j.resource, j.what + ' ' + j.halt]
+    if (sales.done) return [j.sales.crossDay ? 'gates' : 'sales', j.resource, j.what + ' ' + j.halt]
     if (j.sales.complete && !r.payer?.trim())
       return ['research', '补充付款与决策方', '在验证条件中填写实际付款方，区分使用者、采购人和验收人。']
     return ['sales', '继续小试，核对交付与成本', sales.detail]

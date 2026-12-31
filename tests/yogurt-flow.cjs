@@ -1,20 +1,8 @@
 // Replay the yogurt case from an empty offline browser. Evidence, orders and decisions are synthetic.
-const { chromium } = require('playwright-core')
-const { test, before, after } = require('node:test')
-const { pathToFileURL } = require('node:url')
+const { test } = require('node:test')
 const fs = require('node:fs')
 const assert = require('node:assert/strict')
-
-const executablePath =
-  process.env.CHROME_PATH ||
-  (process.platform === 'darwin'
-    ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-    : '/usr/bin/google-chrome')
-let browser
-before(async () => {
-  browser = await chromium.launch({ executablePath })
-})
-after(async () => browser.close())
+const projectPage = require('./project-page.cjs')
 
 const project = '模拟 · 早八酸奶团订'
 const owner = '试制组'
@@ -36,74 +24,8 @@ function order(sample, day, cups, repeat, refund = 0) {
 }
 
 async function yogurt(t, width) {
-  const p = await browser.newPage({ viewport: { width, height: 940 }, offline: true })
-  const errors = []
-  p.on('pageerror', (error) => errors.push(error.message))
-  p.setDefaultTimeout(6000)
-  t.after(async () => {
-    await p.close()
-    assert.deepEqual(errors, [])
-  })
-  const idle = () => p.locator('html:not([data-saving])').waitFor({ state: 'attached' })
-  const click = async (selector) => {
-    await p.locator(selector).first().click()
-    await idle()
-  }
-  const nav = (key) => click('#rdNav [data-rd=' + key + ']')
-  const panel = () => p.innerText('#rdPanel')
-  const gate = (i) => p.locator('.gatePath button span').nth(i).innerText()
-  const fill = async (fields, scope = '#modal') => {
-    for (const [key, value] of Object.entries(fields))
-      await p.locator(scope + ' [name=' + key + ']').last().fill(String(value))
-  }
-  const submit = async (fields = {}) => {
-    await fill(fields)
-    await click('#modal button[type=submit]')
-    await p.waitForSelector('#modal', { state: 'hidden' })
-  }
-  async function sign(i, reason, next) {
-    await nav('gates')
-    assert.match(await p.innerText('.gatePath [aria-current=step] span'), new RegExp('^G' + i + '\\s+已记录'))
-    assert.deepEqual(await p.locator('#rdPanel .gateWarning').allTextContents(), [])
-    await click('[data-gate=decide]')
-    assert.equal(await p.inputValue('#gateForm [name=decision]'), '继续投入')
-    assert.equal(await p.locator('#gateAck').count(), 0, 'G' + i + ' 不得带风险签字')
-    await submit({ reason, next })
-    assert.equal(await p.locator('.gateHistory').count(), i + 1)
-  }
-  async function projectList(filter, reopen = false) {
-    await click('.labtitle [data-lab=projects]')
-    await p.fill('#projectQuery', project)
-    await p.selectOption('#projectFilter', filter)
-    const list = await p.innerText('#projectList')
-    await click(reopen ? '#projectList [data-lab=stage]' : '#modal [data-act=close]')
-    return list
-  }
-  async function importRows(type, rows, expected) {
-    await click('[data-receipt=' + type + ']')
-    const header = (await p.inputValue('#receiptInput')).trim()
-    await p.fill('#receiptInput', [header, ...rows].join('\n'))
-    await click('#receiptForm [type=submit]')
-    assert.equal(await p.innerText('#receiptForm .rdError'), '')
-    assert.match(await p.innerText('#receiptPreview'), expected)
-    await submit()
-  }
-
-  // G0. The topic survives a return to the shelf, then becomes the baseline for route C.
-  await p.goto(pathToFileURL('dist/新芽 xinya.html').href + '#matrix')
-  await click('#results [data-open="06A"]')
-  await click('#detail .dactions [data-act=edit]')
-  for (const [key, value] of Object.entries(topic)) await p.fill('#form [data-field=' + key + ']', value)
-  await p.locator('#saveState').filter({ hasText: '已在本机保存' }).waitFor()
-  if (await p.isVisible('#detail [data-act=back]')) await click('#detail [data-act=back]')
-  await click('[data-page=shelf]')
-  await click('#results [data-open="06A"]')
-  await click('#detail [data-act=apply]')
-  assert.equal(await p.inputValue('#idea'), topic.target)
-  assert.equal(await p.inputValue('#observed'), topic.signal)
-  assert.equal(await p.innerText('#plan .planSteps'), topic.change)
-  assert.ok((await p.innerText('#plan')).includes(topic.test))
-  await click('#plan [data-lab=save]')
+  const page = await projectPage(t, width, project, '06A', topic)
+  const { p, click, nav, panel, gate, fill, submit, sign, projectList, importRows, follow, reopenCompleted } = page
   if (!(await p.isVisible('.bizCards'))) await click('[data-mix=mode][data-value=business]')
   await click('.bizEdit summary')
   for (const [key, n] of Object.entries({ price: 9, cost: 5, fixed: 90, capacity: 100, volume: 80 }))
@@ -240,20 +162,7 @@ async function yogurt(t, width) {
     await p.selectOption('#gateForm [name=outcome]', outcome)
     await submit({ actual, evidence })
   }
-  async function reconcile(orders) {
-    await click('[data-sale=cost]')
-    await click('[data-sale=confirmCost]')
-    await p.waitForSelector('#modal', { state: 'hidden' })
-    await click('#rdPanel [data-rd=cost]')
-    assert.equal(Number(await p.inputValue('#rNumbers [name=orders]')), orders)
-    const actual = '#rNumbers [name=actual]'
-    assert.equal(await p.isChecked(actual), false)
-    await fill({ capacity: 200, book: '两日模拟凭据，每日最多 100 杯' }, '#rNumbers')
-    await p.check(actual)
-    await idle()
-    await click('#rNumbers button')
-    assert.ok(await p.isChecked(actual))
-  }
+  const reconcile = (orders) => page.reconcile(orders, 200, '两日模拟凭据，每日最多 100 杯')
 
   // G4. A signed functionality check and a paid order still do not establish pilot production.
   await experiment(4, {
@@ -285,20 +194,6 @@ async function yogurt(t, width) {
   assert.match(await panel(), /实验 1 · G4 商业验证 · 待记录/)
   await result('达标', '两天结余分别为 214 元、230 元。', '模拟凭据 B04、B05')
   await sign(4, '已核账，两批均超过对照', '开始小批试产')
-
-  // Test the target's "查看评审依据" first, so the last click always lands on the intended page.
-  async function follow(target, title) {
-    const keys = await p.locator('#rdNav [data-rd]').evaluateAll((nodes) => nodes.map((node) => node.dataset.rd))
-    assert.ok(new Set(keys).size >= 12)
-    for (const key of [target, ...keys.filter((k) => k !== target)]) {
-      await nav(key)
-      const footer = key === 'design' ? '#planFoot .rdNext' : '#rdPanel .rdNext'
-      assert.match(await p.innerText(footer + ' b'), title, key + ' → ' + target)
-      const expected = key === target ? 'review' : target
-      await click(footer + ' button')
-      assert.equal(await p.getAttribute('#rdNav [aria-pressed=true]:visible', 'data-rd'), expected, key)
-    }
-  }
 
   // G5. The production gap takes priority over a positive forecast.
   assert.match(await gate(5), /待核/)
@@ -356,13 +251,6 @@ async function yogurt(t, width) {
   await sign(6, '同渠道两日交付和到期复购已核对', '限定产能复核扩量风险')
   await sign(7, '只批准下一批', '每日限 100 杯，异常时暂停')
 
-  async function reopenCompleted() {
-    await p.reload()
-    assert.ok((await projectList('done', true)).includes(project))
-    assert.equal(await p.locator('.gateHistory').count(), 8)
-    assert.equal(await p.locator('.gatePath span').filter({ hasText: '已记录' }).count(), 8)
-    assert.match(await p.innerText('#rdPanel .rdContext'), /已完成一轮评审/)
-  }
   await reopenCompleted()
 
   // A correction supersedes one receipt, invalidating both the ledger confirmation and G7.

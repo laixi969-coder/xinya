@@ -154,7 +154,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
-    cost = economics(r.cost, sales.matched),
+    cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
     prior = match('old'),
@@ -324,6 +324,13 @@ function judge(r) {
     measure = '按约交付且未退款的人数 / 收到同一报价的目标人数，另记选择旧办法的原因。'
     goOn = '出现自愿付费且成功交付后，再换一批独立用户复核。'
     halt = '若只愿试用、不愿按实际价格选择，先拆查价格、触达和信任。'
+  } else if (strong && !sales.crossDay) {
+    resource = '补充跨日交付记录'
+    why = '本次核账的独立批次只覆盖一个交易日，尚缺持续交付依据。'
+    what = '在试销台账补录同版本、同渠道、同价的另一天交付，再按实际日期重新核账。'
+    measure = '独立交易日期、各批交付、退款与结余。'
+    goOn = '跨日交付并核实留存后，再复核投入条件。'
+    halt = '仅有同日交易时暂缓新增投入。'
   } else if (strong) {
     resource = '有条件扩大一批'
     why = '当前记录支持三个判断，扩大前仍须单独检查正常价、履约与现金边界。'

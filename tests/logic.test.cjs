@@ -807,6 +807,61 @@ test('内部项目不能把已排除的材料计作第二期使用', () => {
   assert.equal(check()[6].done, true)
 })
 
+test('原型收款后先处理未结订单和真实亏损，处理完再去验收应用试运行', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '界面原型'
+  const review = (change) => lib.gateChecks(t, { t: 'app' }, {
+    ...study, subject: 'app', batches: [firstBatch, { ...secondBatch, ...change }],
+  })[7]
+  for (const change of [{ paid: 6 }, { variable: 300 }]) {
+    const risk = review(change)
+    assert.ok(risk.blocked)
+    assert.match(risk.detail, /付款未交付|未获正结余/)
+    assert.equal(risk.target, 'sales')
+  }
+  assert.equal(review({}).target, 'sample')
+  assert.match(review({}).detail, /应用试运行/)
+})
+
+test('内部项目按可区分的使用日期或月份复核，不能靠变换写法或补一个重叠月份过关', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '应用试运行'
+  const use = { ...cycle, id: 'E2', kind: 'use', when: '2025-03-01', text: '项目助理导出周会纪要' }
+  const later = { ...use, id: 'E3' }
+  const r = { subject: 'app', kind: 'internal', ev: [...study.ev, use, later] }
+  for (const when of ['2025年3月1日', '２０２５/０３/０１', '2025-03', '2025年3月', '2025-02-29', '上周', '']) {
+    later.when = when
+    const checks = lib.gateChecks(t, { t: 'app' }, r)
+    assert.ok(checks[4].done)
+    assert.ok(!checks[6].done && !checks[7].done, when)
+    assert.equal(checks[7].target, 'research')
+  }
+  for (const when of ['2025-03-02', '2025年3月2日', '2025年4月', '2025.4.3']) {
+    later.when = when
+    assert.ok(lib.gateChecks(t, { t: 'app' }, r)[7].done, when)
+    assert.match(lib.projectJudgement(r, t).resource, /阶段决策/)
+  }
+})
+
+test('同日独立客源只支持商业验证，其他价格的跨日交付不能替代本组的持续交付', () => {
+  const { t, sample, study } = pilotFixture()
+  delete t.supply
+  sample.stage = '应用试运行'
+  const other = { ...secondBatch, id: 'other', price: 23, proof: '另一报价' }
+  const second = { ...secondBatch, date: firstBatch.date, source: '另一个园区' }
+  const r = { ...study, subject: 'app', batches: [firstBatch, second, other] }
+  const checks = () => lib.gateChecks(t, { t: 'app' }, r)
+  assert.ok(checks()[4].done)
+  assert.ok(!checks()[6].done && !checks()[7].done)
+  assert.equal(checks()[7].target, 'sales')
+  assert.match(lib.projectJudgement(r, t).resource, /跨日/)
+  second.date = secondBatch.date
+  assert.ok(checks()[7].done)
+  assert.equal(lib.projectJudgement(r, t).resource, '有条件扩大一批')
+})
+
 test('未达标、无法判断或未记录的实验不会与扩量建议并存', () => {
   const { t, study, s } = pilotFixture()
   s.budget = 120

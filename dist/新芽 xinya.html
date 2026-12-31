@@ -13134,7 +13134,8 @@ function salesEvidence(r) {
   const sold = rows.some((b) => b.paid > b.delivered)
   const groups = salesGroups(r)
   const matched = groups.find((g) => g.aligned)
-  const risk = ledgerRisk(r, groups) || r.saleRestriction || ''
+  const ledgerIssue = ledgerRisk(r, groups)
+  const risk = ledgerIssue || r.saleRestriction || ''
   const confirmed = !!r.actual && (!rows.length || !!matched)
   const complete = !risk && !!matched?.rows[0].sampleId && matched.repeatable
   const summary =
@@ -13155,7 +13156,9 @@ function salesEvidence(r) {
                 : !confirmed
                   ? '测算数值匹配，尚未确认当前批次。请核对总额后在成本测算中确认实账。'
                   : '已匹配独立试销批次。还需核实付款方、产能和同期实账。')
-  return { paid, sold, complete, confirmed, summary, risk, matched: matched?.total }
+  // Independent buyers can share a date. Only the reconciled group establishes the delivery window.
+  const crossDay = matched?.start !== matched?.end
+  return { paid, sold, complete, confirmed, summary, risk, ledgerIssue, group: matched, crossDay }
 }
 
 function salesStatus(r, j = judge(r || { ev: [] })) {
@@ -17946,6 +17949,7 @@ function pilotEvidence(sample, delivery, supply) {
   return {
     target: pilot && supply ? 'supply' : 'sample',
     done: pilot && (!supply || supply.done),
+    missingStage: pilot ? undefined : stage,
     detail: (pilot
       ? sample.name + ' · ' + sample.stage + '已验收。'
       : '请用当前规格的' + (stage || '小批试产或量产确认') + '验证交付。') +
@@ -17999,10 +18003,17 @@ function mixLimit(t) {
   const result = contribution(t)
   return result.title ? result : null
 }
+const internalDecision = {
+  resource: '进入阶段决策',
+  why: '已记录多期使用和试点结果。',
+  what: '在阶段决策中复核节省的工时与维护负担，决定是否继续使用。',
+}
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
   const supported = j.items.every((x) => x.tag === '有支持')
   const limit = investmentLimit(t, r, { includePending: supported })
+  if (!limit && j.noncommercial && t?.spec && gateChecks(t, { t: r.subject }, r)[7].done)
+    return { ...j, ...internalDecision }
   if (!limit || (!gatePaused(limit[1]) && !supported)) return j
   return {
     ...j,
@@ -18022,6 +18033,27 @@ function projectJudgement(r, t) {
     goOn: '重新核实项目条件后再评估投入。',
     halt: '未复核前暂缓新增投入。',
   }
+}
+
+// The free-text observation window is kept verbatim. A month and a day within it
+// can describe the same use. Require distinct months or distinct calendar days.
+function repeatedUsage(usage) {
+  const months = new Set()
+  const days = new Set()
+  for (const { when } of usage) {
+    const text = (when || '').normalize('NFKC').trim()
+    const match =
+      text.match(/^(\d{4})年\s*(\d{1,2})月(?:\s*(\d{1,2})日)?$/) ||
+      text.match(/^(\d{4})[-./](\d{1,2})(?:[-./](\d{1,2}))?$/)
+    if (!match) continue
+    const [, year, month, day] = match
+    const date = year + '-' + month.padStart(2, '0') + (day ? '-' + day.padStart(2, '0') : '')
+    if (!landDate(date)) continue
+    months.add(date.slice(0, 7))
+    if (day) days.add(date)
+    if (months.size > 1 || days.size > 1) return true
+  }
+  return false
 }
 
 // G0–G7 report the current evidence independently of the team's chosen stage.
@@ -18051,10 +18083,10 @@ function gateChecks(t, m, study) {
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
-  const salesGroup = salesGroups(r).find((g) => g.aligned && g.repeatable && g.rows[0].sampleId)
-  const dates = new Set(salesGroup?.rows.map((b) => b.date)).size
+  const salesTarget = technical && pilot.missingStage && !j.sales.ledgerIssue ? 'sample' : 'sales'
+  const salesGroup = j.sales.group
   const usage = j.items[1].plus.filter((e) => e.kind === 'use')
-  const business = row('sales', sales)
+  const business = row(salesTarget, sales)
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
     business.detail =
@@ -18095,20 +18127,20 @@ function gateChecks(t, m, study) {
   const launch = j.noncommercial
     ? test(
         'research',
-        commercial.done && new Set(usage.map((e) => e.when?.trim()).filter(Boolean)).size > 1,
+        commercial.done && repeatedUsage(usage),
         '已记录多期使用',
         '待持续使用观察',
-        '核对不同时点的真实使用、维护成本与使用者留存。',
+        '核对不同日期的实际使用、维护成本与使用者留存。请填写完整日期或不同月份，如 2026-10-04 或 2026年11月。',
         commercial.blocked,
       )
     : test(
-        'sales',
-        sales.done && dates >= 2 && !renewal,
+        salesTarget,
+        sales.done && j.sales.crossDay && !renewal,
         r?.kind === 'subscription' ? '已记录到期续费' : '已有跨日交付',
         renewal ? '待核实同客续费' : '待跨期验证',
         renewal || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
-              dates +
+              new Set(salesGroup.rows.map((b) => b.date)).size +
               ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
         sales.blocked || !!renewal,
@@ -18169,7 +18201,7 @@ function gateChecks(t, m, study) {
   const hold = recommendationHold(t, study)
   // Surface the actual blocker before a routine missing step, including on the dashboard.
   const requirements = [
-    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : 'sales', blocked: true, detail: hold },
+    hold && { target: study?.pyramid && pyramidStale(study) ? 'research' : salesTarget, blocked: true, detail: hold },
     ...rows,
     trial?.blocked && row('gates', trial),
     comparison && { target: 'design', blocked: !!t.comparison, detail: comparison.detail },
@@ -18412,9 +18444,14 @@ function developmentState(t, m, stages) {
     if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
-    if (sales.blocked && r?.saleRestriction && !r.batches.length && !j.items.some((x) => x.tag === '有反证')) {
-      // Only historical sales remain. Check prerequisites below, then collect the current sample's orders.
+    const pilot = sample.done && m.delivery && pilotEvidence(latestSample(t), m.delivery)
+    const needsVersion = r?.saleRestriction && (!r.batches.length || pilot?.missingStage)
+    // Switching versions archives current orders. Resolve actual ledger problems first.
+    if (sales.blocked && r?.saleRestriction && j.sales.ledgerIssue)
+      return ['sales', '先复核试销台账', j.sales.ledgerIssue]
+    if (sales.blocked && (needsVersion || r?.trialPeriods?.restriction) && !j.items.some((x) => x.tag === '有反证')) {
       if (limit && limit[0] !== 'sales') return limit
+      if (r.trialPeriods?.restriction) return ['sales', j.resource, j.why]
     } else {
       if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
       if (limit) return limit
@@ -18431,17 +18468,12 @@ function developmentState(t, m, stages) {
       ]
     if (t.technology?.selected && !checks.technology.done)
       return ['technology', '先验证选定的技术路线', checks.technology.detail]
-    if (m.delivery) {
-      const pilot = m.delivery.pilot || m.delivery.stage
-      const stage = latestSample(t).stage
-      if (stage !== pilot)
-        return [
-          'sample',
-          '登记' + pilot + '结果',
-          '当前验收的是' + stage + '。请另行记录实际试行的范围、结果和依据。',
-        ]
+    if (pilot?.missingStage) return ['sample', '登记' + pilot.missingStage + '结果', pilot.detail]
+    if (j.noncommercial) {
+      const review = (stages || gateChecks(t, m, study))[7]
+      if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
+      return [review.target, review.label, review.detail]
     }
-    if (j.noncommercial) return ['research', j.resource, j.what]
     if (!sales.done && !r?.batches?.length)
       return [
         'sales',
@@ -18450,7 +18482,7 @@ function developmentState(t, m, stages) {
           ? '旧版本和未绑定的批次只留作参考。当前版本还没有对应的试销记录。'
           : '按报价、付款、交付和退款分开登记。问卷意向、体验和品类实验不能代替交易。',
       ]
-    if (sales.done) return ['gates', j.resource, j.what + ' ' + j.halt]
+    if (sales.done) return [j.sales.crossDay ? 'gates' : 'sales', j.resource, j.what + ' ' + j.halt]
     if (j.sales.complete && !r.payer?.trim())
       return ['research', '补充付款与决策方', '在验证条件中填写实际付款方，区分使用者、采购人和验收人。']
     return ['sales', '继续小试，核对交付与成本', sales.detail]
@@ -20415,7 +20447,7 @@ const supportive = ['old', 'use', 'paid', 'sale', 'cycle'],
 function judge(r) {
   const all = r.ev || [],
     sales = salesEvidence(r),
-    cost = economics(r.cost, sales.matched),
+    cost = economics(r.cost, sales.group?.total),
     valid = all.filter(observedEvidence),
     match = (...ks) => valid.filter((e) => ks.includes(e.kind)),
     prior = match('old'),
@@ -20585,6 +20617,13 @@ function judge(r) {
     measure = '按约交付且未退款的人数 / 收到同一报价的目标人数，另记选择旧办法的原因。'
     goOn = '出现自愿付费且成功交付后，再换一批独立用户复核。'
     halt = '若只愿试用、不愿按实际价格选择，先拆查价格、触达和信任。'
+  } else if (strong && !sales.crossDay) {
+    resource = '补充跨日交付记录'
+    why = '本次核账的独立批次只覆盖一个交易日，尚缺持续交付依据。'
+    what = '在试销台账补录同版本、同渠道、同价的另一天交付，再按实际日期重新核账。'
+    measure = '独立交易日期、各批交付、退款与结余。'
+    goOn = '跨日交付并核实留存后，再复核投入条件。'
+    halt = '仅有同日交易时暂缓新增投入。'
   } else if (strong) {
     resource = '有条件扩大一批'
     why = '当前记录支持三个判断，扩大前仍须单独检查正常价、履约与现金边界。'
