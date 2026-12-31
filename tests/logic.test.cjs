@@ -589,7 +589,9 @@ test('阶段证据按本版重算，当前销售、试产、供应、上市与�
   assert.deepEqual(tags(study), ['有支持', '有支持', '有支持'])
   t.gates.cards[0].result = { outcome: '未达标' }
   assert.equal(check()[7].blocked, true)
-  t.gates.cards[0].result = { outcome: '达标' }
+  t.gates.cards.push({ stage: 3, result: { outcome: '达标' } })
+  assert.equal(check()[7].blocked, true)
+  t.gates.cards[0].resolution = { retestIndex: 1, reviewer: '李工', date: '2026-04-02', reason: '确认复测达标' }
   assert.equal(check()[7].done, true)
   t.spec = { ...spec, id: 'spec2', revision: 2 }
   assert.ok(
@@ -664,6 +666,31 @@ test('评审按当前对象核对实际试点，原型只支持技术验证，�
   }
 })
 
+test('实物交付已核账后按 G5 缺口依次补试产、资金，不改写试销结论', () => {
+  const { t, study, sample, s } = pilotFixture()
+  const supply = t.supply
+  delete t.supply
+  const check = () => lib.gateChecks(t, {}, study)
+  const advice = () => lib.projectJudgement(study, t)
+  for (const stage of ['功能样', '工程样']) {
+    sample.stage = stage
+    assert.equal(check()[4].done, true)
+    assert.equal(check()[5].target, 'sample')
+    assert.match(advice().resource, /小批试产/)
+    assert.match(advice().what, /验收/)
+  }
+  for (const stage of ['小批试产', '量产确认']) {
+    sample.stage = stage
+    assert.equal(check()[5].target, 'supply')
+    assert.match(advice().resource, /首批资金/)
+  }
+  t.supply = supply
+  assert.match(advice().resource, /资金风险/)
+  s.budget = 120
+  assert.equal(check()[5].done, true)
+  assert.equal(advice().resource, '有条件扩大一批')
+})
+
 test('概念、外观、原型及试读试播可记账，但不能代替交付版本建议扩大', () => {
   const { t, study, sample } = pilotFixture()
   delete t.supply
@@ -686,7 +713,8 @@ test('概念、外观、原型及试读试播可记账，但不能代替交付�
     assert.equal(lib.gateChecks(t, { t: subject }, r)[4].done, false)
     sample.stage = actual
     assert.equal(lib.salesStatus(lib.scopedSales(r, t)).done, true, actual)
-    assert.equal(lib.projectJudgement(r, t).resource, '有条件扩大一批')
+    if (subject === 'house') assert.match(lib.projectJudgement(r, t).resource, /小批试产/)
+    else assert.equal(lib.projectJudgement(r, t).resource, '有条件扩大一批')
   }
   // The current plan type takes priority over a missing or outdated study subject.
   sample.stage = '功能样'

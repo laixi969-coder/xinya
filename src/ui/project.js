@@ -33,6 +33,19 @@ function recommendationHold(t, r) {
   return ledgerRisk(current) || current.saleRestriction ||
     (r.kind==='subscription' && subscriptionRisk(current)) || (r.cohorts && cohortsRisk(current,t)) || (t.commercial && trialRevision(t,current).hold) || ''
 }
+// Both G5 and the investment recommendation use the same accepted sample and supply evidence.
+function pilotEvidence(sample, delivery, supply) {
+  const stage = delivery?.pilot || delivery?.stage
+  const pilot = stage ? sample?.stage === stage : ['小批试产', '量产确认'].includes(sample?.stage)
+  return {
+    target: pilot && supply ? 'supply' : 'sample',
+    done: pilot && (!supply || supply.done),
+    detail: (pilot
+      ? sample.name + ' · ' + sample.stage + '已验收。'
+      : '请用当前规格的' + (stage || '小批试产或量产确认') + '验证交付。') +
+      (supply ? ' ' + supply.detail : ''),
+  }
+}
 function investmentLimit(t, r, { includePending = true } = {}) {
   if (!t) return null
   if (t.gates) {
@@ -58,13 +71,19 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
   if (trial) return ['gates', '先复核实验结果', trial.detail]
+  const sample = t.spec && currentSaleSample(t)
+  if (physicalStages.includes(sample?.stage)) {
+    const pilot = pilotEvidence(sample, null, supply || supplyStatus(t, r))
+    if (!pilot.done)
+      return [pilot.target, pilot.target === 'sample' ? '登记小批试产或量产确认' : '先核对首批资金安排', pilot.detail]
+  }
   return null
 }
 function trialLimit(t) {
   const cards = t.gates?.cards || []
-  const failed = cards.find((c) => c.result && c.result.outcome !== '达标')
+  const failed = cards.find(unresolvedTrial)
   if (failed)
-    return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请将复测依据和处理理由写入决策。' }
+    return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请在原实验卡按相同条件复测，达标后复核结案。' }
   const open = cards.filter((c) => !c.result).length
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
 }
@@ -76,8 +95,9 @@ function mixLimit(t) {
 }
 function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
-  const limit = investmentLimit(t, r)
-  if (!limit || (!gatePaused(limit[1]) && !j.items.every((x) => x.tag === '有支持'))) return j
+  const supported = j.items.every((x) => x.tag === '有支持')
+  const limit = investmentLimit(t, r, { includePending: supported })
+  if (!limit || (!gatePaused(limit[1]) && !supported)) return j
   return {
     ...j,
     resource: limit[1],
@@ -86,6 +106,7 @@ function projectJudgement(r, t) {
     what: {
       design: '回到方案推演，核对组合中的改动并复测。',
       gates: '先在阶段决策中复核项目状态。',
+      sample: '到样品验收登记当前规格的小批试产或量产确认结果。',
       technology: '回到技术与工艺，按当前规格复测所选路线。',
       team: '核对交付内容，处理团队待复核的关键任务。',
       supply: '回到资金试算，核对资源投入与付款条件。',
@@ -123,10 +144,7 @@ function gateChecks(t, m, study) {
       ? test('market', true, '有市场线索', '', proof.id + ' · ' + proof.via + '，仍需验证具体问题。')
       : row('landscape', landscape)
   const technical = acceptance.done && acceptanceStages(delivery).includes(sample?.stage)
-  const pilotStage = delivery?.pilot || delivery?.stage
-  const pilot =
-    technical && (pilotStage ? sample.stage === pilotStage : ['小批试产', '量产确认'].includes(sample.stage))
-  const production = pilot && (!needsSupply || supply.done)
+  const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
   const salesGroup = salesGroups(r).find((g) => g.aligned && g.repeatable && g.rows[0].sampleId)
   const dates = new Set(salesGroup?.rows.map((b) => b.date)).size
   const usage = j.items[1].plus.filter((e) => e.kind === 'use')
@@ -206,14 +224,11 @@ function gateChecks(t, m, study) {
     ),
     commercial,
     test(
-      pilot && needsSupply ? 'supply' : 'sample',
-      production,
+      pilot.target,
+      pilot.done,
       delivery ? '试点已有依据' : '试产已有依据',
       delivery ? '待复核试点' : '待复核试产',
-      (pilot
-        ? sample.name + ' · ' + sample.stage + '已验收。'
-        : '请用当前规格的' + (pilotStage || '小批试产或量产确认') + '验证交付。') +
-        (needsSupply ? ' ' + supply.detail : ''),
+      pilot.detail,
       acceptance.blocked || (needsSupply && (supply.blocked || supply.stale)),
     ),
     launch,

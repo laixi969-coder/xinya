@@ -216,13 +216,7 @@ function nextExperiment(t, m, d) {
 }
 function suggestedExperiment(t, m, r) {
   const suggestion = nextExperiment(t, m, autoDemand(t, r))
-  if (
-    !suggestion ||
-    t.gates?.cards.some((card) =>
-      ['stage', 'hypothesis', 'method', 'metric', 'threshold'].every((key) => suggestion[key] === card[key]),
-    )
-  )
-    return null
+  if (!suggestion || t.gates?.cards.some((card) => sameGatePlan(suggestion, card))) return null
   return suggestion
 }
 function automaticText(t, m, r) {

@@ -12,6 +12,7 @@ const gateNames = [
 ]
 const gateChoices = ['继续投入', '修改复测', '暂时搁置', '终止项目']
 const gateOutcomes = ['达标', '未达标', '无法判断']
+const gatePlanFields = ['hypothesis', 'method', 'metric', 'threshold']
 const gateStage = (n) => 'G' + n + ' ' + gateNames[n]
 const gatePaused = (decision) => decision === '暂时搁置' || decision === '终止项目'
 const gateDate = (s) =>
@@ -54,6 +55,33 @@ function gatesStatus(t, r, checks) {
     blocked: gatePaused(decision),
   }
 }
+function sameGatePlan(a, b) {
+  return a.stage === b.stage && gatePlanFields.every((key) => a[key] === b[key])
+}
+function unresolvedTrial(card) {
+  return card.result && card.result.outcome !== '达标' && !card.resolution
+}
+function gateOutcome(card) {
+  const closed = card.resolution
+  return (card.result?.outcome || '待记录') + (closed ? ' · 已结案（复测实验 ' + (closed.retestIndex + 1) + '）' : '')
+}
+// Cards are append-only within one design. A later pass is evidence for a review,
+// never an automatic replacement for the original result.
+function passingRetest(original, candidate) {
+  return (
+    candidate?.result?.outcome === '达标' &&
+    original.date <= original.result.date &&
+    original.result.date <= candidate.date &&
+    candidate.date <= candidate.result.date &&
+    sameGatePlan(original, candidate)
+  )
+}
+function availableRetests(cards, i) {
+  const used = new Set(cards.map((card) => card.resolution?.retestIndex))
+  return cards.flatMap((card, j) =>
+    j > i && !used.has(j) && passingRetest(cards[i], card) ? [j] : [],
+  )
+}
 function validGates(g) {
   if (g === undefined) return true
   const text = (s, n = 800, optional = false) =>
@@ -78,7 +106,7 @@ function validGates(g) {
       !gateDate(c.date) ||
       !text(c.owner, 100) ||
       !gateDate(c.deadline) ||
-      !['hypothesis', 'method', 'metric', 'threshold'].every((k) => text(c[k]))
+      !gatePlanFields.every((k) => text(c[k]))
     )
       return false
     const a = c.result
@@ -87,6 +115,19 @@ function validGates(g) {
       (!a || !gateDate(a.date) || !text(a.actual) || !text(a.evidence) || !gateOutcomes.includes(a.outcome))
     )
       return false
+  }
+  // Validate references only once every card and its dates have been parsed.
+  const used = new Set()
+  for (const [i, card] of g.cards.entries()) {
+    const review = card.resolution
+    if (review === undefined) continue
+    if (!card.result || card.result.outcome === '达标' || !review) return false
+    if (!gateDate(review.date) || !text(review.reviewer, 100) || !text(review.reason)) return false
+    const index = review.retestIndex
+    if (!Number.isInteger(index) || index <= i || used.has(index)) return false
+    const pass = g.cards[index]
+    if (!passingRetest(card, pass) || review.date < pass.result.date) return false
+    used.add(index)
   }
   let current = 0,
     paused = false
@@ -122,12 +163,12 @@ function gateSnapshot(checks, stage, cards) {
   const current = checks[stage]
   const gaps = checks.slice(0, stage).flatMap((c, i) => (!c.done || c.blocked ? [gateStage(i)] : []))
   const experiments = cards.flatMap((c, i) =>
-    c.stage === stage ? ['实验 ' + (i + 1) + ' · ' + (c.result?.outcome || '待记录')] : [],
+    c.stage === stage ? ['实验 ' + (i + 1) + ' · ' + gateOutcome(c)] : [],
   )
   const warnings = [
     (!current.done || current.blocked) && '本阶段仍需核对「' + current.label + '」',
     gaps.length && '前序待复核阶段包括 ' + gaps.join('、'),
-    cards.some((c) => c.stage === stage && c.result?.outcome !== '达标') && '本阶段有实验待记录或未确认达标',
+    cards.some((c) => c.stage === stage && (!c.result || unresolvedTrial(c))) && '本阶段有实验待记录或未确认达标',
   ].filter(Boolean)
   const summary = [
     current.label + ' · ' + current.detail,
@@ -159,14 +200,16 @@ function reviewEntry(d) {
 }
 function gateCardLines(c, index) {
   const a = c.result
+  const review = c.resolution
   return [
-    '实验 ' + (index + 1) + ' · ' + gateStage(c.stage) + ' · ' + (a?.outcome || '待记录'),
+    '实验 ' + (index + 1) + ' · ' + gateStage(c.stage) + ' · ' + gateOutcome(c),
     c.date + ' 计划　' + c.owner + '　截止 ' + c.deadline,
     '假设　' + c.hypothesis,
     '方法　' + c.method,
     '指标　' + c.metric,
     '通过条件　' + c.threshold,
     ...(a ? [a.date + ' 实测　' + a.actual, '依据　' + a.evidence] : []),
+    ...(review ? [review.date + ' 复核人　' + review.reviewer, '结案理由　' + review.reason] : []),
   ]
 }
 function gatesText(t, m, r) {
@@ -214,10 +257,16 @@ function gatesPanel(t, m, r) {
   const cardList = cards
     .map((c, i) => {
       const lines = gateCardLines(c, i)
+      let action = ''
+      if (!paused && !c.result) action = gateButton('result', '记录结果', 'outlined', i)
+      if (!paused && unresolvedTrial(c)) {
+        action = availableRetests(cards, i).length
+          ? gateButton('resolve', '复核结案', 'primary', i)
+          : gateButton('retest', '同条件复测', 'outlined', i)
+      }
       return `<div class="rdRow"><div><b>${safe(lines[0])}</b><p>${safe(c.hypothesis)}</p>
-      <p class="rdNote">${safe(lines[1])}</p><details><summary>方法与通过条件${c.result ? '、实测结果' : ''}</summary>
-      <p class="gateReading">${safe(lines.slice(3).join('\n'))}</p></details></div>
-      ${!c.result && !paused ? gateButton('result', '记录结果', 'outlined', i) : ''}</div>`
+      <p class="rdNote">${safe(lines[1])}</p><details><summary>方法与通过条件${c.result ? '、实测结果' : ''}${c.resolution ? '与复核记录' : ''}</summary>
+      <p class="gateReading">${safe(lines.slice(3).join('\n'))}</p></details></div>${action}</div>`
     })
     .reverse()
     .join('')
@@ -410,6 +459,52 @@ function gateResultForm(g, i) {
     },
   )
 }
+function gateRetestForm(g, i) {
+  const card = g.cards[i]
+  if (!card || !unresolvedTrial(card)) return
+  const { stage, hypothesis, method, metric, threshold } = card
+  gateForm(
+    '同条件复测',
+    `<p class="gateReading">${safe(gateCardLines(card, i).join('\n'))}</p>
+    <p class="rdNote">新实验沿用原阶段、假设、方法、指标和通过条件。达标后请回到实验 ${i + 1} 复核结案。</p>
+    ${gateAssignment({ owner: card.owner, deadline: g.deadline || card.deadline })}`,
+    '保存复测计划',
+    ({ owner, deadline }) => {
+      const plan = { stage, hypothesis, method, metric, threshold, owner, deadline, date: dayR() }
+      return { ...g, cards: [...g.cards, plan] }
+    },
+  )
+}
+function gateResolveForm(g, i) {
+  const card = g.cards[i]
+  if (!card || !unresolvedTrial(card)) return
+  const candidates = availableRetests(g.cards, i)
+  if (!candidates.length) return
+  const choices = candidates.map((j) => [j, '实验 ' + (j + 1) + ' · ' + g.cards[j].result.date])
+  if (choices.length > 1) choices.unshift(['', '选择同条件达标的复测'])
+  const form = gateForm(
+    '复核结案',
+    `<p class="gateReading">${safe(gateCardLines(card, i).join('\n'))}</p>
+    <label>达标复测<select name="retestIndex" required>${option(choices, '')}</select></label>
+    <p class="gateReading" id="retestProof"></p>
+    <label>复核人<input name="reviewer" maxlength="100" required></label>
+    ${gateArea('reason', '结案理由', '核对测试条件与复测依据，说明原问题如何解决')}
+    <p class="rdNote">仅解除实验 ${i + 1} 的风险。两次实测和原评审历史都会保留，所选复测不能重复用于结案。</p>`,
+    '确认结案',
+    ({ retestIndex, reviewer, reason }) => {
+      const cards = g.cards.slice()
+      cards[i] = { ...card, resolution: { retestIndex: Number(retestIndex), reviewer, reason, date: dayR() } }
+      return { ...g, cards }
+    },
+  )
+  const select = form.elements.retestIndex
+  function showProof() {
+    const result = g.cards[select.value]?.result
+    $('retestProof').textContent = result ? '复测结果　' + result.actual + '\n依据　' + result.evidence : ''
+  }
+  select.onchange = showProof
+  showProof()
+}
 if (typeof document !== 'undefined')
   document.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-gate]')
@@ -430,6 +525,8 @@ if (typeof document !== 'undefined')
     if (op === 'project') return gateProjectForm(g)
     if (paused && op !== 'resume') return toast('请先恢复项目再制定实验')
     if (op === 'result') return gateResultForm(g, Number(b.dataset.index))
+    if (op === 'retest') return gateRetestForm(g, Number(b.dataset.index))
+    if (op === 'resolve') return gateResolveForm(g, Number(b.dataset.index))
     if (op === 'autoPlan' || (op === 'contribution' && temp.comparison)) {
       const draft = op === 'autoPlan' ? suggestedExperiment(temp,m,r) : nextExperiment(temp,m,autoDemand(temp,r))
       if (!draft) return

@@ -47,13 +47,14 @@ async function testGates(browser, width) {
   assert.equal(await p.locator('.gatePath button').count(), 8)
   await act('project')
   await submit({ name: '滚轮试验项目', owner: '产品小组', next: '访谈目标用户', deadline: '2031-01-30' })
-  await act('plan')
-  await submit({
+  const plan = {
     hypothesis: '办公室用户愿意改用滚轮',
     method: '两种产品随机展示',
     metric: '实际选择人数',
     threshold: '十人中至少八人',
-  })
+  }
+  await act('plan')
+  await submit(plan)
   assert.match(await panel(), /待记录/)
   assert.match(await projects('trial'), /实验待记录 1 项/)
   await p.selectOption('#projectFilter', 'risk')
@@ -109,6 +110,7 @@ async function testGates(browser, width) {
     await p.click('#modal [data-act=close]')
     assert.ok((await projects('paused')).includes(decision))
     await p.click('#projectList [data-lab=stage]')
+    assert.equal(await p.locator('[data-gate=retest], [data-gate=resolve]').count(), 0)
     await act('resume')
     await submit({ reason: '新的招募渠道可用', next: '安排盲测' })
   }
@@ -136,6 +138,32 @@ async function testGates(browser, width) {
     '存在风险或缺口',
   ])
     assert.ok(text.includes(value), value)
+  // Existing plans may already have separate retest cards. Match the full plan
+  // and require the reviewer to select the evidence, even after an earlier decision.
+  async function pass(fields, evidence) {
+    await act('plan')
+    await submit(fields)
+    await act('result')
+    await p.selectOption('#gateForm [name=outcome]', '达标')
+    await submit({ actual: '九人选择滚轮', evidence })
+  }
+  await pass({ ...plan, threshold: '十人中至少五人' }, '较低标准')
+  assert.equal(await p.locator('[data-gate=resolve]').count(), 0)
+  await pass(plan, '同条件复测甲')
+  await pass(plan, '同条件复测乙')
+  assert.match(await p.innerText('.gatePath li:last-child'), /风险/)
+  await act('resolve')
+  const select = '#gateForm [name=retestIndex]'
+  assert.equal(await p.inputValue(select), '')
+  assert.doesNotMatch(await p.innerText(select), /实验 2/)
+  await p.selectOption(select, '3')
+  assert.match(await p.innerText('#gateForm'), /同条件复测乙/)
+  await submit({ reviewer: '复核组', reason: '复核第四次实验的原始记录' })
+  assert.match(await panel(), /已结案.*实验 4/)
+  assert.doesNotMatch(await p.innerText('.gatePath li:last-child'), /风险/)
+  assert.equal(await p.locator('.gateHistory').count(), 7)
+  assert.match(await projects('risk'), /没有符合条件的项目/)
+  await p.click('#modal [data-act=close]')
   // Fork the product. Team assignments survive, conclusions stay with the tested version.
   await nav('design')
   await p.click('#plan [data-lab=edit]')

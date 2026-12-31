@@ -47,9 +47,14 @@ function developmentState(t, m, stages) {
     if (limit && gatePaused(limit[1])) return limit
     if (research.blocked) return ['research', '暂停当前需求假设', j.items[0].why]
     if (sample.blocked) return ['sample', m.delivery ? '先整改试点问题' : '先整改样品', sample.detail]
-    if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
-    if (limit) return limit
-    if (!research.done) return ['research', '先核实用户付出的代价', j.what]
+    if (sales.blocked && r?.saleRestriction && !r.batches.length && !j.items.some((x) => x.tag === '有反证')) {
+      // Only historical sales remain. Check prerequisites below, then collect the current sample's orders.
+      if (limit && limit[0] !== 'sales') return limit
+    } else {
+      if (sales.blocked) return [j.items[1].tag === '有反证' ? 'research' : 'cost', j.resource, j.why]
+      if (limit) return limit
+      if (!research.done) return ['research', '先核实用户付出的代价', j.what]
+    }
     const mix = t.comparison && mixLimit(t)
     if (mix) return ['design', mix.title, mix.detail]
     if (!spec.done) return ['spec', '把承诺写成验收标准', spec.detail]

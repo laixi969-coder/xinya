@@ -37,6 +37,54 @@ const card = {
   threshold: '五名受访者均能独立完成',
 }
 const result = { outcome: '未达标', date: '2026-01-08', actual: '三人可以完成', evidence: '访谈表 B1' }
+const passed = {
+  ...card,
+  date: '2026-01-09',
+  result: { outcome: '达标', date: '2026-01-10', actual: '五人均完成', evidence: '复测表 B2' },
+}
+const resolution = { retestIndex: 1, date: '2026-01-11', reviewer: '李工', reason: '按原方法复核五人记录' }
+
+test('只解除明确复核的原实验，保留失败、达标和结案依据', () => {
+  for (const outcome of ['未达标', '无法判断']) {
+    const failed = { ...card, result: { ...result, outcome } }
+    const cards = [failed, passed]
+    assert.equal(lib.gateSnapshot(checks, 0, cards).risk, true)
+    cards[0] = { ...failed, resolution }
+    assert.equal(lib.validGates(make([], cards)), true)
+    const review = lib.gateSnapshot(checks, 0, cards)
+    assert.equal(review.risk, false)
+    assert.match(review.snapshot, /已结案.*实验 2/)
+    const text = lib.gatesText({ gates: make([], cards) }, {})
+    for (const detail of [outcome, result.evidence, passed.result.evidence, resolution.reviewer, resolution.reason])
+      assert.ok(text.includes(detail), detail)
+    for (const other of [failed, card])
+      assert.equal(lib.gateSnapshot(checks, 0, [...cards, other]).risk, true)
+  }
+})
+
+test('拒绝复测引用越界、条件变化、证据复用、日期倒置或缺少复核依据', () => {
+  const closed = { ...card, result, resolution }
+  const valid = (cards) => lib.validGates(make([], cards))
+  for (const change of [
+    { retestIndex: -1 }, { retestIndex: 0 }, { retestIndex: 2 }, { retestIndex: '1' },
+    { date: '2026-01-09' }, { date: '2026-02-31' }, { reviewer: ' ' }, { reason: '' },
+  ])
+    assert.equal(valid([{ ...closed, resolution: { ...resolution, ...change } }, passed]), false)
+  for (const wrong of [
+    card, { ...card, result }, { ...passed, stage: 1 }, { ...passed, date: '2026-01-07' },
+    { ...passed, result: { ...passed.result, date: '2026-01-08' } },
+    ...['hypothesis', 'method', 'metric', 'threshold'].map((key) => ({ ...passed, [key]: '另一条件' })),
+  ])
+    assert.equal(valid([closed, wrong]), false)
+  for (const original of [card, passed, { ...closed, resolution: null }])
+    assert.equal(valid([{ resolution, ...original }, passed]), false)
+  const reversed = { ...card, date: '2026-01-12', result }
+  assert.equal(valid([reversed, passed]), true, '旧记录仍可读取')
+  assert.equal(valid([{ ...reversed, resolution }, passed]), false)
+  const duplicate = { ...closed, resolution: { ...resolution, retestIndex: 2 } }
+  assert.equal(valid([duplicate, duplicate, passed]), false)
+  assert.equal(valid([passed, { ...closed, resolution: { ...resolution, retestIndex: 0 } }]), false)
+})
 
 test('老方案可直接进入 G0，派生版只继承项目名与负责人', () => {
   assert.equal(lib.validGates(undefined), true)
