@@ -466,7 +466,7 @@ function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   }
   const actual = saleTotals(rows)
   const settled =
-    rows.every((b) => b.independent && b.paid === b.delivered) && !saleReferenceIssue(rows, proofCounts)
+    rows.every((b) => eventSupplement(b) || (b.independent && !pendingOrders(b))) && !saleReferenceIssue(rows, proofCounts)
   const { retained } = actual
   const reach = rows.reduce((sum, b) => sum + b.reach, 0)
   const observation = cohortObservation(rows, plan, cohortToday())

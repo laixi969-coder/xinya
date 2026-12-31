@@ -58,7 +58,7 @@ function developmentState(t, m, stages) {
     // Switching versions archives current orders. Resolve actual ledger problems first.
     if (sales.blocked && (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证'))) return saleStep
     // A route that cites the old version can only be retested against the new one.
-    if (m.delivery?.pilot && t.spec && !sample.done && t.samples?.length && checks.technology.stale)
+    if (m.delivery && t.spec && !sample.done && t.samples?.length && checks.technology.stale)
       return acceptance
     if (sales.blocked) {
       if (!needsVersion && !r?.trialPeriods?.restriction) return saleStep
@@ -181,11 +181,14 @@ function renderDevelopment(m) {
   }
   const parent = projects.find((z) => z.uid === temp.parentId)
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
+  const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && eventCapacityNotice(temp, current)
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
       <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
+    ${notice ? `<aside class="saleReminder">${safe(notice)}
+      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', '核对场次 →')}</aside>` : ''}
     ${section[rdView]()}
     <div class="rdFoot">
       ${labButton('export', '导出完整方案 ↓', 'outlined')}

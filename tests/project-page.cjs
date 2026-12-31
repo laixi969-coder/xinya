@@ -14,7 +14,7 @@ before(async () => {
 })
 after(async () => browser.close())
 
-module.exports = async function projectPage(t, width, project, cell, topic) {
+module.exports = async function projectPage(t, width, project, cell, topic, manual) {
   const p = await browser.newPage({ viewport: { width, height: 940 }, offline: true })
   const errors = []
   p.on('pageerror', (error) => errors.push(error.message))
@@ -140,6 +140,7 @@ module.exports = async function projectPage(t, width, project, cell, topic) {
   await click('[data-page=shelf]')
   await click(`#results [data-open="${cell}"]`)
   await click('#detail [data-act=apply]')
+  if (manual) await p.selectOption('#kind', manual)
   assert.equal(await p.inputValue('#idea'), topic.target)
   assert.equal(await p.inputValue('#observed'), topic.signal)
   assert.equal(await p.innerText('#plan .planSteps'), topic.change)

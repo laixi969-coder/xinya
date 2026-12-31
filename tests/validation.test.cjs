@@ -300,3 +300,29 @@ test('多件订单、全退与备量并存，随机生成 12000 组实收和费�
     assert.equal(x.beat, win)
   }
 })
+
+test('活动复算合并同场分日收款，同日分场独立，候补、退票费用只计一次', () => {
+  const t = plan('一场活动')
+  t.commercial.routes[2].unit = '人次'
+  const row = (id, data) => batch(t, {
+    id: 'event' + id, proof: '签到' + id, session: '早场', attendedOn: '2025-02-15', seats: 40,
+    paid: 40, delivered: 40, units: 40, variable: 200, fixed: 55, ...data,
+  })
+  const a = row(1, {})
+  const b = row(2, { session: ' 早 场', date: '2025-02-12' })
+  const c = row(3, { session: '晚场' })
+  const waiting = row(4, {
+    paid: 0, delivered: 0, units: 0, seats: 0, attendedOn: '', stockouts: 2, reach: 2, fixed: 0, variable: 0, scope: undefined,
+  })
+  const cancelled = row(5, {
+    paid: 1, delivered: 0, cancelled: 1, units: 0, seats: 0, attendedOn: '', spend: 5, variable: 0, fixed: 0, scope: undefined,
+  })
+  const review = (...batches) => api.trialRevision(t, { batches, subject: 'event' })
+  const output = review(a, b, c, waiting, cancelled)
+  assert.match(output.text, /2 个正常价完整周期/)
+  assert.match(output.text, /2 人因缺货或满额未付/)
+  assert.equal(output.calc.results[2].net, 20500) // 80 × (9 − 5) − 2 × 55 − 5
+  assert.match(review(a, b, { ...c, session: '早场', bias: 'discount', channel: '补票' }).hold, /120 人次.*100 人次/)
+  assert.match(review(a, { ...b, scope: undefined }, c).text, /1 批未确认完整周期/)
+  assert.match(review(a, { ...b, attendedOn: '2025-02-16' }).hold, /日期不一致/)
+})

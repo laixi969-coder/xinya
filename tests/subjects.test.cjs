@@ -69,6 +69,21 @@ test('付费专栏按明确的发行媒介识别，保留主题和最终交付�
   assert.equal(identify('付费专栏（音频版）App').t, 'app')
   assert.equal(identify('付费专栏·视频版制作服务').t, 'service')
 })
+test('活动名后的场次和入场凭证属于活动，新的交付对象仍独立识别', () => {
+  for (const q of [
+    '工作坊·线下版', '摄影工作坊·线下场', '线下摄影工作坊·周末场', '线下工作坊第一期',
+    '陶艺工作坊·入门场', '工作坊门票', '线下工作坊团体票', '摄影工作坊入场券', '线下工作坊体验券',
+    '摄影工作坊·第2场门票', '咖啡节·下午场', '音乐节门票', '演唱会门票',
+  ]) {
+    assert.equal(identify(q).t, 'event', q)
+    assert.equal(identify(q).uncertain, false, q)
+  }
+  for (const [q, type] of Object.entries({
+    '摄影工作坊报名 App': 'app', 工作坊门票小程序: 'app', 工作坊录播课: 'content',
+    工作坊配套电子书: 'content', 工作坊策划服务: 'service', 线下工作坊场地租赁: 'service',
+  })) assert.equal(identify(q).t, type, q)
+  assert.notEqual(identify('电子书第一期').t, 'event')
+})
 test('行业修饰词不覆盖最终的设计对象，曾有冲突的别名也保留识别', () => {
   const cases = {
     app: [

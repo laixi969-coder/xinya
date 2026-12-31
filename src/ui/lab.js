@@ -268,7 +268,8 @@ function runLab(scroll = true, force = false) {
     vals = Array.from(document.querySelectorAll('.factval'), (e, i) => e.value.trim() || m.vals[i])
   const previous = brief
   delete $('kind').dataset.picked
-  const sameSubject = norm(previous.q) === norm(q) && previous.t === m.t
+  const sameName = norm(previous.q) === norm(q)
+  const sameSubject = sameName && previous.t === m.t
   const start = sameSubject ? previous.start : undefined
   brief = {
     ...m,
@@ -295,8 +296,9 @@ function runLab(scroll = true, force = false) {
     previous.vals.every((v, i) => v === vals[i])
   if (same) brief = previous
   else {
-    // An applied topic may still be waiting for its first product name.
-    const topic = !active && !temp.layers && choice === brief.from && (sameSubject || demo) ? temp : null
+    // Keep the unsaved topic text when naming it or correcting its type.
+    // Only an unchanged subject can carry project history.
+    const topic = !active && !temp.layers && choice === brief.from && (sameName || demo) ? temp : null
     choice = choose(brief).ids[0]
     demo = false
     temp = sameSubject

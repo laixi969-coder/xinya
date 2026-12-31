@@ -152,3 +152,43 @@ test('同一渠道在同一核账区间共用产能，按月核账涵盖整月�
   assert.equal(check('2025-02-28', '2025年2月').blocked, true)
   assert.equal(check('2025-03-01', '2025年2月').done, true)
 })
+
+test('活动签到与退票校验拒绝日期冲突、超额退票及少记团体占位', () => {
+  const ticket = batch(1, {
+    session: '读书会 A', attendedOn: '2025-02-08', paid: 6, delivered: 5, cancelled: 1,
+    refunded: 1, units: 80, seats: 100, variable: 0,
+  })
+  const [parsed] = api.readBatches([ticket])
+  assert.equal(api.saleTotals([parsed]).orders, 5)
+  assert.equal(api.saleTotals([parsed]).retained, 4)
+  assert.equal(api.saleTotals([parsed]).revenue, 400)
+  for (const invalid of [
+    { session: '\u200B' }, { session: 'A'.repeat(81) }, { cancelled: 2 }, { cancelled: -1 }, { cancelled: 0.5 },
+    { attendedOn: '' }, { attendedOn: '2025-02-30' }, { attendedOn: '2025-01-31' }, { attendedOn: '2999-12-30' },
+    { seats: 80 }, { seats: 81 }, { seats: 100.5 }, { seats: '100' },
+  ]) assert.throws(() => api.readBatches([{ ...ticket, ...invalid }]), /场次|到场/)
+})
+
+test('活动旧记录可读但须补签到，改期须同步，独立客源按实际到场日去重', () => {
+  const review = (...rows) => api.salesStatus({ ...reconcile(rows), subject: 'event' })
+  const a = batch(1, { session: 'A', attendedOn: '2025-02-10', seats: 10000 })
+  const b = batch(2, { session: 'B', attendedOn: '2025-02-10', seats: 10000 })
+  assert.match(review(batch(1), batch(2)).detail, /补录活动场次/)
+  assert.equal(review(a, b).done, true)
+  assert.equal(review(a, { ...b, source: a.source }).done, false)
+  assert.match(review(a, { ...b, session: ' Ａ ', attendedOn: '2025-02-11' }).detail, /日期不一致/)
+})
+
+test('同场补票占实账订单上限，不受付款日、渠道或票价影响，另场单独核算', () => {
+  const a = batch(1, { session: 'A', attendedOn: '2025-02-10', seats: 10000 })
+  const b = batch(2, { session: 'B', attendedOn: '2025-02-11', seats: 10000 })
+  const record = reconcile([a, b])
+  const review = (session) => api.salesStatus({
+    ...record, subject: 'event', cost: { ...record.cost, capacity: 25000 },
+    batches: [...record.batches, batch(3, {
+      session, channel: '合作方', bias: 'discount', price: 0.9, variable: 7500, attendedOn: b.attendedOn, seats: 10000,
+    })],
+  })
+  assert.match(review('Ｂ\u200b').detail, /各渠道.*30000 单.*上限 25000 单/)
+  assert.equal(review('午后另场').done, true)
+})

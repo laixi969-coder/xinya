@@ -177,8 +177,8 @@ function gateChecks(t, m, study) {
     : acceptance.detail
   const pilot = pilotEvidence(technical ? sample : null, delivery, needsSupply && supply)
   const sales = salesStatus(r, j)
-  // Historical orders stay visible, but a new order cannot bind to an unaccepted version.
-  const awaitingVersion = delivery?.pilot && t.spec && t.samples?.length && !technical
+  // All delivery types require an accepted current version, even with just one trial stage.
+  const awaitingVersion = delivery && t.spec && t.samples?.length && !technical
   if (
     !j.noncommercial &&
     !j.sales.ledgerIssue &&
@@ -196,13 +196,17 @@ function gateChecks(t, m, study) {
   const business = { ...sales }
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
+    const attendance = r.subject === 'event'
+      ? ' 单，实际到场 ' + salesGroup.rows.reduce((n, b) => n + (b.seats || 0), 0) + ' 人次'
+      : ' 人'
     business.detail =
       salesGroup.period +
       ' · ' +
       salesGroup.independent +
       ' 批独立交付，交付未退 ' +
       amount.retained +
-      ' 人，结余 ' +
+      attendance +
+      '，结余 ' +
       saleMoney(amount.balance) +
       '。' +
       sales.detail
@@ -247,8 +251,9 @@ function gateChecks(t, m, study) {
         renewal.risk ? '待核实同客续费' : '待跨期验证',
         renewal.risk || (sales.done
           ? '同期核对的正常价批次覆盖 ' +
-              new Set(salesGroup.rows.map((b) => b.date)).size +
-              ' 个交易日期。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
+              salesGroup.deliveryDays +
+              (r.subject === 'event' ? ' 个实际到场日期' : ' 个交易日期') +
+              '。按渠道检查复购、退款与获客条件，跨日交付仅作持续性线索。'
           : sales.detail),
         sales.blocked || (!!renewal.risk && !renewal.pending),
       )

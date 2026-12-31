@@ -80,6 +80,42 @@ function readSaleScope(b) {
   return { ...extra, scope: { index: s.index, period: s.period, unit: s.unit, customer: s.customer } }
 }
 
+function saleDate(value, today) {
+  return typeof value === 'string' && /^\d{4}-\d\d-\d\d$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value && value <= today
+}
+function pendingOrders(b) {
+  return b.paid - b.delivered - (b.cancelled || 0)
+}
+
+// Payment and check-in are separate events. Older records without a session
+// remain readable but cannot establish attendance, even if their totals match.
+function readAttendance(row, item, today) {
+  if (item.session == null && item.attendedOn == null && item.seats == null && item.cancelled == null) return
+  if (typeof item.session !== 'string' || !saleReferenceKey(item.session) || item.session.length > 80)
+    throw Error('请填写可辨认的场次编号，限 80 字。')
+  row.session = item.session.trim()
+  row.cancelled = item.cancelled ?? 0
+  if (!Number.isInteger(row.cancelled) || row.cancelled < 0 || pendingOrders(row) < 0)
+    throw Error('到场前全退须为非负整数，不能超过付款后未到场的订单数。')
+  if (!row.delivered) {
+    if ((item.attendedOn ?? '') !== '' || (item.seats ?? 0) !== 0)
+      throw Error('未到场时请留空实际到场日和到场人次。')
+    return
+  }
+  if (!saleDate(item.attendedOn, today) || item.attendedOn < row.date)
+    throw Error('实际到场日应在付款日与今天之间。')
+  if (!Number.isInteger(item.seats) || item.seats < row.delivered || item.seats > 999999999 ||
+      (row.units != null && item.seats < row.units + row.refunded))
+    throw Error('实际到场人次应覆盖全部到场订单和未退名额，含到场后全退的参与者。')
+  const retained = row.delivered - row.refunded
+  if (row.units != null && retained && (!row.refunded || row.units % retained === 0) &&
+      item.seats !== row.units / retained * row.delivered)
+    throw Error('到场人次与到场未退名额不符。不同团体人数请分批登记，退票按同一团体人数核对。')
+  row.attendedOn = item.attendedOn
+  row.seats = item.seats
+}
+
 function readBatches(rows = []) {
   if (!Array.isArray(rows) || rows.length > 1000) throw Error('每个方案最多记录 1000 个批次。')
   if (!rows.length) return []
@@ -93,14 +129,7 @@ function readBatches(rows = []) {
     const key = (x) => typeof x === 'string' && /^[a-zA-Z0-9_-]{5,64}$/.test(x)
     if (!key(id) || ids.has(id)) throw Error('批次编号无效或重复。')
     ids.add(id)
-    if (
-      typeof date !== 'string' ||
-      !/^\d{4}-\d\d-\d\d$/.test(date) ||
-      !Number.isFinite(Date.parse(date)) ||
-      new Date(date).toISOString().slice(0, 10) !== date ||
-      date > today
-    )
-      throw Error('填写已发生的有效试销日期。')
+    if (!saleDate(date, today)) throw Error('填写已发生的有效试销日期。')
     if (
       !(sampleId === '' && sampleName === '') &&
       !(key(sampleId) && typeof sampleName === 'string' && sampleName.trim() && sampleName.length <= 240)
@@ -177,6 +206,7 @@ function readBatches(rows = []) {
       throw Error('复购人数不能超过已到期人数，已到期人数不能超过交付未退人数。')
     if (row.partial && saleCents(row.partial) > (saleCents(row.price) - 1) * retained)
       throw Error('部分退款只计交付后仍有实收的订单，每单至少保留 1 分，全退订单请单列。')
+    readAttendance(row, item, today)
     Object.assign(row, readSaleScope(item))
     if (!saleTotals([row]).valid) throw Error('金额合计超出精确到分的范围，请拆分批次。')
     return row
@@ -195,7 +225,7 @@ function saleTotals(rows) {
   for (const b of rows) {
     orders += b.delivered
     retained += b.delivered - b.refunded
-    buyers += b.paid
+    buyers += b.paid - (b.cancelled || 0)
     const gross = saleCents(b.price) * (b.delivered - b.refunded)
     if (!Number.isSafeInteger(gross)) safeGross = false
     revenue += gross - saleCents(b.partial ?? 0)
@@ -222,16 +252,76 @@ function saleBinding(rows) {
   )
 }
 
+// Session IDs are local to a single accepted version. Price, payment date
+// and recruitment channel never split a venue's capacity.
+function eventSessions(rows) {
+  const sessions = new Map()
+  for (const b of rows) {
+    if (!b.session) return { issue: '请补录活动场次编号、实际到场日与人次，不能用付款日代替到场日。' }
+    const key = saleReferenceKey(b.session)
+    if (!sessions.has(key)) sessions.set(key, { name: b.session, seats: 0, rows: [] })
+    const session = sessions.get(key)
+    session.rows.push(b)
+    if (!b.delivered) continue
+    if (!b.attendedOn || !b.seats) return { issue: '请按签到凭据补录实际到场日与人次。' }
+    if (session.date && session.date !== b.attendedOn)
+      return { issue: '场次「' + session.name + '」的到场日期不一致，请核实改期或分场记录。' }
+    session.date = b.attendedOn
+    session.seats += b.seats
+  }
+  return { sessions }
+}
+
+// A forecast is a reminder, not a contractual limit. Only compare with the
+// selected, up-to-date reservation scenario, never with historical versions.
+function eventCapacityNotice(t, current) {
+  if (current?.subject !== 'event' || !current.batches?.length) return ''
+  const plan = t?.supply?.scenarios.find((x) => x.id === t.supply.selected)
+  if (!plan?.quote.capacity || !supplyCurrent(t, plan)) return ''
+  const { sessions } = eventSessions(current.batches)
+  if (!sessions) return ''
+  const limit = supplyCalc(plan.quote, plan).good
+  const over = [...sessions.values()].filter((s) => s.seats > limit)
+  if (!over.length) return ''
+  const peak = over.reduce((a, b) => a.seats >= b.seats ? a : b)
+  return '单场容量偏差 · ' + over.length + ' 场超过预留情境的有效容量。' +
+    peak.date + '「' + peak.name + '」实际到场 ' + peak.seats + ' 人，预留可用 ' + limit +
+    ' 席，超出 ' + (peak.seats - limit) + ' 席。请核实场地和追加费用。'
+}
+
+// A separate waitlist or a settled cancellation is not another delivery.
+function eventSupplement(b) {
+  return !!b.session && !b.delivered &&
+    ((b.cancelled > 0 && !pendingOrders(b)) || (!b.paid && b.stockouts === b.reach))
+}
+
 // A group can support its own channel. Project exposure includes every current
 // batch, even special samples and campaigns with costs but no completed sales.
 function ledgerRisk(r, groups) {
   const rows = r?.batches || []
   if (!rows.length) return null
   if (!saleTotals(rows).valid) return { target: 'sales', detail: '试销合计超出精确到分的范围，请分期核对。' }
-  if (rows.some((b) => b.paid > b.delivered))
+  if (rows.some((b) => pendingOrders(b)))
     return { target: 'sales', detail: '尚有付款未交付的订单，先核对履约及退款。' }
+  const event = r.subject === 'event' ? eventSessions(rows) : null
+  if (event?.issue) return { target: 'sales', detail: event.issue }
+  // Count costs even if a waitlist or a cancelled sale has its own receipt.
+  // Never offset a loss with profit from another session.
+  if (event) {
+    for (const session of event.sessions.values()) {
+      if (!session.rows.some(eventSupplement)) continue
+      const normal = session.rows.filter((b) => b.bias === 'regular')
+      if (normal.some((b) => b.delivered) && saleTotals(normal).balance <= 0)
+        return { target: 'cost', detail: '本场含候补、退票支出后未获正结余，请复核场次成本。' }
+    }
+  }
   for (const b of rows) {
     const balance = saleTotals([b]).balance
+    if (event && eventSupplement(b)) {
+      const session = event.sessions.get(saleReferenceKey(b.session))
+      if (!balance && (b.cancelled || session.seats)) continue
+      if (b.bias === 'regular' && session.rows.some((x) => x.bias === 'regular' && x.delivered)) continue
+    }
     if (b.stockouts && !b.paid)
       return {
         target: 'supply',
@@ -248,23 +338,26 @@ function ledgerRisk(r, groups) {
       return { target: 'cost', detail: '本版有正常价交付批次未获正结余，先复核成本与周期' }
     if (balance < 0) return { target: 'cost', detail: '特殊样本存在亏损，先核对试销预算与项目总支出。' }
   }
-  // Changing the price doesn't create more capacity. Include promotional
-  // and refunded deliveries that shared the audited window and channel.
+  // Audit capacity counts orders. For events the window is the set of
+  // attended sessions, even when supplemental tickets were paid earlier.
   const limit = Number(r.cost?.capacity)
   if (r.cost?.capacity !== '' && Number.isFinite(limit)) {
     const match = (groups || salesGroups(r)).find((g) => g.aligned)
     if (match) {
       const { sampleId, channel } = match.rows[0]
       const key = saleReferenceKey(channel)
-      const same = rows.filter(
-        (b) =>
-          b.sampleId === sampleId &&
-          saleReferenceKey(b.channel) === key &&
-          (match.month ? b.date.startsWith(match.month) : b.date >= match.start && b.date <= match.end),
-      )
+      const sessions = event && new Set(match.rows.filter((b) => b.delivered).map((b) => saleReferenceKey(b.session)))
+      const same = rows.filter((b) => {
+        if (b.sampleId !== sampleId) return false
+        if (sessions) return sessions.has(saleReferenceKey(b.session))
+        if (saleReferenceKey(b.channel) !== key) return false
+        return match.month ? b.date.startsWith(match.month) : b.date >= match.start && b.date <= match.end
+      })
       const total = same.reduce((n, b) => n + b.delivered, 0)
-      if (total > limit && total > match.total.orders)
-        return { target: 'cost', detail: '同期同渠道含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。' }
+      if (total > limit && total > match.total.orders) {
+        const scope = sessions ? '核账场次各渠道' : '同期同渠道'
+        return { target: 'cost', detail: scope + '含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。' }
+      }
     }
   }
   return null
@@ -287,7 +380,7 @@ function salesGroups(r) {
     const delivered = rows.filter((b) => b.independent && b.delivered > b.refunded)
     const independent = saleReferenceIssue(delivered, proofCounts)
       ? 0
-      : new Set(delivered.map((b) => b.date + '/' + saleReferenceKey(b.source))).size
+      : new Set(delivered.map((b) => (b.attendedOn || b.date) + '/' + saleReferenceKey(b.source))).size
     const total = saleTotals(rows)
     const { orders, revenue, buyers, variable, spend, fixed } = total
     const ready =
@@ -325,10 +418,12 @@ function salesGroups(r) {
       !!samePeriod &&
       (r.saleBinding === undefined ? legacyExact : r.saleBinding === saleBinding(rows)) &&
       Object.entries(cost).every(([k, n]) => r.cost?.[k] !== '' && Number(r.cost?.[k]) === n)
+    const deliveries = r.subject === 'event' ? rows.filter((b) => !eventSupplement(b)) : rows
+    const deliveryDays = new Set(delivered.map((b) => r.subject === 'event' ? b.attendedOn : b.date).filter(Boolean)).size
     const repeatable =
       independent >= 2 &&
-      rows.every(
-        (b) => b.independent && b.delivered > b.refunded && b.paid === b.delivered && saleTotals([b]).balance > 0,
+      deliveries.every(
+        (b) => b.independent && b.delivered > b.refunded && !pendingOrders(b) && saleTotals([b]).balance > 0,
       )
     return {
       rows,
@@ -341,6 +436,7 @@ function salesGroups(r) {
       cost,
       aligned,
       repeatable,
+      deliveryDays,
     }
   })
   // A hand-entered or legacy estimate may coincide with multiple groups.
@@ -380,7 +476,7 @@ function scopedSales(r, t, type) {
   // Older studies may not specify the product type, but still name the sample stage.
   if (!type && typeof temp !== 'undefined' && temp === t && typeof brief !== 'undefined') type = brief?.t
   if (!type && typeof projects !== 'undefined') type = projects.find((p) => p.temp === t)?.brief?.t
-  const subject = type || r.subject
+  const subject = type || r.subject || (sample.stage && sample.stage === deliveryProfiles.event?.stage ? 'event' : undefined)
   const profile = deliveryProfiles[subject]
   const stages = profile
     ? [profile.pilot || profile.stage]
@@ -392,7 +488,7 @@ function scopedSales(r, t, type) {
     ? ''
     : `当前为${sample.stage}，仅供试销核算。评估扩量前，请验收${expected}并记录对应批次。`
   // A proof must be unique across the original ledger, including archived samples.
-  const scope = { ...r, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
+  const scope = { ...r, subject, batches, proofCounts: r.proofCounts || saleProofCounts(r.batches) }
   if (t.commercial && !saleRestriction) scope.trialPeriods = trialPeriods(scope, t)
   scope.saleRestriction = saleRestriction || scope.trialPeriods?.restriction || ''
   return scope
@@ -401,7 +497,7 @@ function scopedSales(r, t, type) {
 function salesEvidence(r) {
   const rows = r.batches || []
   const paid = rows.some((b) => b.delivered > b.refunded)
-  const sold = rows.some((b) => b.paid > b.delivered)
+  const sold = rows.some((b) => pendingOrders(b))
   const groups = salesGroups(r)
   const matched = groups.find((g) => g.aligned)
   const ledgerIssue = ledgerRisk(r, groups)
@@ -427,7 +523,7 @@ function salesEvidence(r) {
                   ? '测算数值匹配，尚未确认当前批次。请核对总额后在成本测算中确认实账。'
                   : '已匹配独立试销批次。还需核实付款方、产能和同期实账。')
   // Independent buyers can share a date. Only the reconciled group establishes the delivery window.
-  const crossDay = matched?.start !== matched?.end
+  const crossDay = matched?.deliveryDays > 1
   return { paid, sold, complete, confirmed, summary, risk, ledgerIssue, group: matched, crossDay }
 }
 
@@ -502,7 +598,9 @@ function saleSummary(b) {
   const total = saleTotals([b])
   const rate = (n, d) => (n == null || !d ? '未测' : ((100 * n) / d).toFixed(1) + '%')
   return [
-    [b.date, b.source, b.channel, saleConditions[b.bias], b.independent ? '独立招募' : '客源待核'].join(' · '),
+    b.session && ('场次 ' + b.session + ' · 到场前全退 ' + b.cancelled + ' 单' +
+      (b.attendedOn ? ' · ' + b.attendedOn + ' 实际到场 ' + b.seats + ' 人次' : ' · 未到场')),
+    [b.session ? '付款或登记日 ' + b.date : b.date, b.source, b.channel, saleConditions[b.bias], b.independent ? '独立招募' : '客源待核'].join(' · '),
     Object.entries(saleCounts)
       .map(([k, label]) => label.replace('（选填）', '') + ' ' + (b[k] ?? '未追踪'))
       .join(' / '),
@@ -518,7 +616,7 @@ function saleSummary(b) {
       (b.mature == null
         ? '　交付未退者复购 未测（到期人数未核）'
         : '　填报已到复购期 ' + b.mature + ' 人，填报到期复购率 ' + rate(b.repeat, b.mature)),
-    b.units != null && '交付未退商品总量 ' + b.units + (b.scope?.unit || ' 件'),
+    b.units != null && (b.session ? '到场未退名额 ' : '交付未退商品总量 ') + b.units + (b.scope?.unit || (b.session ? ' 人次' : ' 件')),
     b.oldOrders != null && '同期老款实销 ' + b.oldOrders + ' 单',
     b.scope && '完整一期 · ' + b.scope.period + ' · ' + b.scope.customer,
     b.partial != null && '成功部分退款 ' + saleMoney(saleCents(b.partial)) + '（已扣除）',
@@ -552,10 +650,11 @@ function ledgerSummary(r) {
 function saleFollowUp(r, current) {
   let first = '', previous = 0, unbound = 0
   for (const b of r?.batches || []) {
-    if (b.paid <= b.delivered || current.batches.includes(b)) continue
+    const pending = pendingOrders(b)
+    if (!pending || current.batches.includes(b)) continue
     first ||= b.id
-    if (b.sampleId) previous += b.paid - b.delivered
-    else unbound += b.paid - b.delivered
+    if (b.sampleId) previous += pending
+    else unbound += pending
   }
   if (!first) return
   const pending = [
@@ -573,7 +672,10 @@ function salesReport(r, t = salesPlan(r)) {
     salesStatus(current).detail,
     ledgerSummary(current),
     ...(followUp ? [followUp.message] : []),
-    '首单一人一单。交付含交付后全退，复购单独追踪。金额单位为元，按用户所填凭据核对。',
+    ...[eventCapacityNotice(t, current)].filter(Boolean),
+    current.subject === 'event'
+      ? '付款、交付、全退按订单统计，团票按实际到场人次占用席位。到场后全退仍计入席位。'
+      : '首单一人一单。交付含交付后全退，复购单独追踪。金额单位为元，按用户所填凭据核对。',
     ...r.batches.map((b, i) =>
       [
         '第 ' + (i + 1) + ' 批 · ' + saleLabel(b) + (current.batches.includes(b) ? '' : ' · 历史参照，未计入判断'),
@@ -615,7 +717,7 @@ function salesPanel(r, current) {
             .map(
               (b, i) => `
       <div class="rdRow"><div class="saleLine"><strong>第 ${i + 1} 批 · ${safe(saleLabel(b))}${current.batches.includes(b) ? '' : ' · 历史参照'}</strong>
-      ${b.paid > b.delivered ? `<strong class="risk"> · ${b.paid - b.delivered} 单待交付</strong>` : ''}
+      ${pendingOrders(b) ? `<strong class="risk"> · ${pendingOrders(b)} 单待交付</strong>` : ''}
       ${saleSummary(b)
         .map((s) => '<p class="rdNote">' + safe(s) + '</p>')
         .join('')}</div>
@@ -629,10 +731,10 @@ function salesPanel(r, current) {
         (
           g,
         ) => `<div class="rdSection"><div class="rdHead"><div><strong>${safe(saleLabel(g.rows[0]))} · ${safe(g.rows[0].channel)} · 正常价</strong>
-      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} 人交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
+      <p>${g.period}　${g.independent} 批独立交付 · ${g.total.retained} ${current.subject === 'event' ? '单' : '人'}交付未退 · ${g.total.valid ? '合计结余 ' + saleMoney(g.total.balance) : '金额超限'}</p>
       <p class="rdNote">${g.aligned ? '已与测算数值匹配。' : !g.cost ? '请核对交付单量与金额。' : ''}
-        ${confirmed ? '已保留实账，请在成本测算中核对。' : '带入后需核实产能、付款方及实账。'}</p></div>
-      ${g.cost && !confirmed && (!g.aligned || !r.saleBinding) ? saleButton('cost', '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
+        ${confirmed && g.aligned ? '当前核账组，已保留实账。' : '带入后需核实产能、付款方及实账。'}</p></div>
+      ${g.cost && (!g.aligned || (!confirmed && !r.saleBinding)) ? saleButton('cost', confirmed ? '切换核账组' : '带入成本测算', g.rows[0].id, 'outlined') : ''}</div></div>`,
       )
       .join('')}
     <div class="rdActions"><button type="button" data-rd="cost" class="outlined">成本测算 →</button>
@@ -641,6 +743,10 @@ function salesPanel(r, current) {
 }
 function saleForm(b) {
   const sample = currentSaleSample(temp)
+  const event = brief.t === 'event' || !!b?.session
+  const sessions = new Set((linkName(temp)?.batches || [])
+    .filter((x) => x.session && x.sampleId === (b?.sampleId ?? sample?.id ?? ''))
+    .map((x) => x.session))
   const samples = b?.sampleId ? [{ id: b.sampleId, name: b.sampleName }] : sample ? [sample] : []
   const opts = (list, value) =>
     list
@@ -659,18 +765,24 @@ function saleForm(b) {
   modal(
     b ? '编辑试销批次' : '记录试销批次',
     `<form class="rdForm" id="saleForm">
-    <div class="fields"><label>试销日期<input type="date" name="date" value="${b?.date || dayR()}" max="${dayR()}" required></label>
+    <div class="fields"><label>${event ? '付款日（未付填登记日）' : '试销日期'}<input type="date" name="date" value="${b?.date || dayR()}" max="${dayR()}" required></label>
     <label>样品<select name="sampleId">${opts([...(b?.sampleId ? [] : [['', '未绑定样品']]), ...samples.map((s) => [s.id, s.name])], b?.sampleId ?? sample?.id ?? '')}</select></label></div>
+    ${event ? `<p class="rdNote">同一场的各渠道、团票和候补使用同一编号，不同场次请分开。改期时保留原付款日，更新场次和实际签到。未到场请留空到场日与人次。</p>
+    <div class="fields"><label>场次编号<input name="session" list="knownSessions" required maxlength="80" placeholder="如 5 月 9 日上午 A 厅" value="${safe(b?.session)}"></label>
+      <datalist id="knownSessions">${[...sessions].map((id) => '<option value="' + safe(id) + '"></option>').join('')}</datalist>
+      <label>实际到场日<input type="date" name="attendedOn" max="${dayR()}" value="${safe(b?.attendedOn)}"></label>
+      <label>到场前全退（单）<input type="number" name="cancelled" min="0" max="999999999" value="${b?.cancelled ?? 0}"></label>
+      <label>实际到场人次（含到场后全退）<input type="number" name="seats" min="0" max="999999999" value="${safe(b?.seats)}"></label></div>` : ''}
     <div class="fields"><label>客源<input name="source" required maxlength="120" placeholder="如园区 A 栋员工" value="${safe(b?.source)}"></label>
     <label>渠道<input name="channel" required maxlength="160" placeholder="如午间快闪店" value="${safe(b?.channel)}"></label></div>
     <label>凭据索引<input name="proof" required maxlength="120" placeholder="订单编号范围或对账单定位，勿含顾客隐私" value="${safe(b?.proof)}"></label>
     <label>样本条件<select name="bias">${opts(Object.entries(saleConditions), b?.bias || 'regular')}</select></label>
     <label class="saleCheck"><input type="checkbox" name="independent" ${b?.independent ? 'checked' : ''}>已核实这批新客与其他批次没有重复</label>
-    <p class="rdNote">一人一笔首单。交付含交付后全退，付款未交付请跟进结清。按同一窗口记录到期人数及其中正常价再次购买的原客人数，排除促销。未追踪留空。</p>
-    <div class="fields">${numbers(saleCounts, '人', false)}
+    <p class="rdNote">${event ? '按首单统计，交付填实际签到的订单数，团体报名一单可含多人。到场前全退只填已退款的订单，待退款或改期仍需跟进。' : '一人一笔首单。交付含交付后全退，付款未交付请跟进结清。'}按同一窗口记录到期人数及其中正常价再次购买的原客人数，排除促销。未追踪留空。</p>
+    <div class="fields">${numbers(saleCounts, event ? '单' : '人', false)}
       ${numbers({ stockouts: saleOptional.stockouts + '（选填）' }, '人', false)}</div>
     <div class="fields">${numbers({ mature: saleOptional.mature + '（选填）' }, '人', false)}
-      ${numbers({ units: saleOptional.units + '（选填）' }, '件', false)}</div>
+      ${numbers({ units: event ? '到场未退名额（选填）' : saleOptional.units + '（选填）' }, event ? '人次' : '件', false)}</div>
     <details><summary>顾客原来的选择（选填）</summary>
       <p class="rdNote">只计交付未退的首单，每人按主要替代对象归入一类。没问过请留空，剩余人数列为未核实。</p>
       <div class="fields">${numbers(saleOrigins, '人', false)}</div></details>
@@ -689,6 +801,10 @@ function saleForm(b) {
     if (sample && sample.id === data.sampleId && data.date < sample.date) {
       form.querySelector('.rdError').textContent = '试销日期应在样品登记日（' + sample.date + '）或之后。'
       return
+    }
+    if (event) {
+      data.cancelled = Number(data.cancelled)
+      data.seats = Number(data.seats)
     }
     data.independent = form.elements.independent.checked
     for (const k of [
@@ -713,8 +829,8 @@ function saleForm(b) {
     saveSales({ batches }, '已保存试销批次')
   }
 }
-function saleDraft(r, group) {
-  if (!group?.cost || r.actual) return null
+function saleDraft(r, group, switchGroup = false) {
+  if (!group?.cost || (r.actual && (!switchGroup || group.aligned))) return null
   const cost = { ...r.cost }
   for (const [k, value] of Object.entries(group.cost)) cost[k] = String(value)
   if (r.period !== group.period) delete cost.capacity
@@ -774,12 +890,14 @@ if (typeof document !== 'undefined')
     } else if (sale === 'cost' || sale === 'confirmCost') {
       const current = scopedSales(r, temp)
       const g = salesGroups(current).find((item) => item.rows[0].id === batch)
-      const draft = saleDraft({ ...current, actual: salesEvidence(current).confirmed }, g)
+      const switching = salesEvidence(current).confirmed
+      const draft = saleDraft(current, g, !g?.aligned)
       if (!draft) return toast('请先核对原实账和试销数据。')
       if (sale === 'confirmCost') return saveSales(draft, '已带入情景测算，请核对产能与实账')
       modal(
-        '核对试销测算',
-        `<div class="rdForm"><strong>${safe(saleLabel(row))} · ${g.period}</strong>
+        switching ? '切换核账组' : '核对试销测算',
+        `<div class="rdForm"><strong>${safe(saleLabel(row))} · ${safe(row.channel)} · ${g.period}</strong>
+      ${switching ? '<p class="risk">切换会撤销当前实账确认，原批次仍保留。新组需要重新确认实账。</p>' : ''}
       <p>${Object.entries(g.cost)
         .map(([k, n]) => reqNum[k] + ' ' + n)
         .join('　')}</p>

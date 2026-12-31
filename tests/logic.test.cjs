@@ -156,6 +156,21 @@ test('独立试销按样品、报价、来源和凭据核验，并与同期实�
     assert.equal(status.done, false)
   }
 })
+test('活动备份保留场次与退款，改签到日期即使金额不变也要重核', () => {
+  const event = { ...reconciled, q: '春季读书会', subject: 'event' }
+  const legacy = lib.readStudy(event)
+  assert.equal(lib.salesStatus(legacy).done, false)
+  assert.match(lib.salesStatus(legacy).detail, /补录活动场次/)
+  const batches = event.batches.map((b, i) => ({
+    ...b, session: '读书会-' + i, paid: 6, cancelled: 1, seats: 5, attendedOn: '2026-03-2' + i,
+  }))
+  const restored = lib.readStudy(JSON.parse(JSON.stringify(lib.readStudy({ ...event, batches }))))
+  assert.equal(lib.salesStatus(restored).done, true)
+  assert.equal(restored.batches[0].cancelled, 1)
+  assert.equal(restored.batches[1].attendedOn, '2026-03-21')
+  restored.batches[1].attendedOn = '2026-03-22'
+  assert.equal(lib.readStudy(restored).actual, false)
+})
 test('规格变更、重新打样、未验收及试销早于样品时旧批次仅供参照', () => {
   const spec = { id: 'spec1' }
   const a = { id: 'sample1', name: '首版', stage: '功能样', date: '2026-02-02', spec, checks: [{ result: 'pass' }] }

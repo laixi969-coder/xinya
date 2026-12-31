@@ -255,7 +255,7 @@ function sampleStatus(t, profile) {
   const nextStage = profile?.pilot && (advance || s.stage === profile.pilot) ? profile.pilot : initial
   return {
     nextStage,
-    title: result === 'pending' && profile?.pilot ? '补测' + s.stage + ' · ' + s.name : '',
+    title: result === 'pending' && profile ? '补测' + s.stage + ' · ' + s.name : '',
     label: result === 'fail' ? '需整改' : sampleResults[result],
     detail:
       s.name +

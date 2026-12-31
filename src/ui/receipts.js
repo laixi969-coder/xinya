@@ -5,13 +5,15 @@ const receiptHeaders = {
   sales:
     '日期,凭据,客源,渠道,样本,独立,触达,付款,交付,全退,每单价,变动成本,获客,固定费,未退件数,部分退款,到期,复购,完整一期,同期老款单量,缺货未付,原来不买,跨品类替代,同类竞品转入,自家旧品转入',
 }
-function receiptRows(text, mode) {
+const eventReceiptHeader = receiptHeaders.sales + ',场次编号,实际到场日,到场前全退,实际到场人次'
+function receiptRows(text, mode, event) {
   if (text.length > 2000000) throw Error('每次请导入不超过 2 MB 的 UTF-8 文件。')
   const lines = text
     .replace(/^\uFEFF/, '')
     .trim()
     .split(/\r?\n/)
-  const header = receiptHeaders[mode]
+  // Keep the legacy template importable. Missing attendance remains unverified.
+  const header = event && lines[0] === eventReceiptHeader ? eventReceiptHeader : receiptHeaders[mode]
   if (lines.shift() !== header) throw Error('列名或顺序不符，请下载模板。')
   if (!lines.length || lines.length > 1000) throw Error('每次请提供 1 至 1000 行数据。')
   const size = header.split(',').length
@@ -30,7 +32,7 @@ function receiptRows(text, mode) {
     return cells
   })
 }
-function receiptDraft(mode, text, t, study) {
+function receiptDraft(mode, text, t, study, subject = study?.subject) {
   const sales = mode === 'sales'
   const original = sales ? study?.batches : t.landscape?.rows
   const rows = [...(original || [])]
@@ -49,7 +51,8 @@ function receiptDraft(mode, text, t, study) {
     changes = []
   let added = 0,
     updated = 0
-  for (const [i, cells] of receiptRows(text, mode).entries()) {
+  const event = sales && (subject === 'event' || sample?.stage === deliveryProfiles.event.stage)
+  for (const [i, cells] of receiptRows(text, mode, event).entries()) {
     try {
       const bool = (s) => {
         if (!['是', '否'].includes(s)) throw Error('独立与完整一期均需填是或否。')
@@ -88,6 +91,10 @@ function receiptDraft(mode, text, t, study) {
           switched,
           competitor,
           own,
+          session,
+          attendedOn,
+          cancelled,
+          seats,
         ] = cells
         const bias = Object.keys(saleConditions).find((k) => saleConditions[k] === label)
         if (!bias) throw Error('样本条件应为 ' + Object.values(saleConditions).join('、') + '。')
@@ -120,6 +127,8 @@ function receiptDraft(mode, text, t, study) {
           competitor: n(competitor, true),
           own: n(own, true),
         }
+        if (session !== undefined)
+          Object.assign(item, { session, attendedOn, cancelled: n(cancelled, true), seats: n(seats, true) })
         if (bool(period)) {
           if (!t.commercial) throw Error('完整一期需要已选择的商业方案。')
           item.scope = trialScope(t.commercial)
@@ -159,9 +168,11 @@ function receiptDraft(mode, text, t, study) {
             saleReferenceKey(old.channel) !== saleReferenceKey(item.channel))
         )
           throw Error('相同凭据的样品、渠道或日期冲突。')
+        if (old?.session && item.session === undefined)
+          throw Error('请使用活动模板更正，保留场次、签到与退票记录。')
         // Missing follow-up columns do not reverse an already confirmed refund.
         if (old)
-          for (const k of [...Object.keys(saleOrigins), ...Object.keys(saleOptional), 'repeat', 'oldOrders'])
+          for (const k of [...Object.keys(saleOrigins), ...Object.keys(saleOptional), 'repeat', 'oldOrders', 'cancelled'])
             if (item[k] == null && old[k] != null) item[k] = old[k]
         item = readBatches([item])[0]
         if (old && saleBinding([item]) === saleBinding([old])) continue
@@ -194,7 +205,7 @@ function receiptDraft(mode, text, t, study) {
     const batches = readBatches(rows)
     const issue = saleReferenceIssue(batches)
     if (issue) throw Error(issue)
-    const current = scopedSales({ ...study, batches }, t)
+    const current = scopedSales({ ...study, batches }, t, subject)
     const totals = saleTotals(current.batches)
     if (!totals.valid) throw Error('金额合计过大，请拆分后核对。')
     changes.push(
@@ -220,7 +231,8 @@ function receiptForm(mode) {
   const t = temp,
     r = linkName(t),
     sales = mode === 'sales'
-  const header = receiptHeaders[mode]
+  const event = sales && brief.t === 'event'
+  const header = event ? eventReceiptHeader : receiptHeaders[mode]
   const sample = sales && currentSaleSample(t)
   const hint = sales
     ? '当前样品 · ' +
@@ -233,6 +245,7 @@ function receiptForm(mode) {
     sales ? '导入试销与退款' : '导入市场报价',
     `<form class="rdForm" id="receiptForm">
     <p class="rdNote">${safe(hint)}</p>
+    ${event ? '<p class="rdNote">日期填付款日（未付款填登记日）。同场跨渠道使用同一编号。付款、交付和全退按单，未退件数填到场未退人次。到场前全退填已退单数，实际到场人次含到场后全退。未到场时留空到场日和人次。</p>' : ''}
     ${sales && t.commercial ? '<div class="trialScope">' + scopeCaption(t) + '完整一期指上述客群、周期和费用全部可比。自定义期长请自行核对不重叠。</div>' : ''}
     <div class="rdActions"><button type="button" class="linkbtn" id="receiptTemplate">下载空白模板 ↓</button>
       <input type="file" accept=".csv,.txt" aria-label="选择 CSV" id="receiptFile"></div>
@@ -277,7 +290,7 @@ function receiptForm(mode) {
     try {
       if (temp !== t || linkName(t) !== r) throw Error('方案或研究已更新，请重新打开导入。')
       if (!pending || pending.text !== box.value) {
-        const draft = receiptDraft(mode, box.value, t, r)
+        const draft = receiptDraft(mode, box.value, t, r, brief.t)
         preview.textContent = draft.description
         if (!draft.added && !draft.updated) {
           preview.textContent += '\n没有变更，不重复写入。'
