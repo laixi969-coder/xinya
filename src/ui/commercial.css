@@ -81,6 +81,8 @@
 }
 .bizHead b {color:#875221;font-size:13px}
 .bizCards article {grid-template-rows:auto auto auto auto 1fr auto auto auto auto auto}
+.bizCards.aidCards {grid-template-columns:repeat(auto-fit,minmax(min(100%, 270px),1fr))}
+.bizCards.aidCards article {grid-template-rows:auto 1fr auto}
 .bizAssumption {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13px;color:var(--sub)}
 .bizAssumption .linkbtn {min-height:32px;width:auto;padding:0 4px}
 #bizSteps select {min-width:0;max-width:100%;font-size:14px}

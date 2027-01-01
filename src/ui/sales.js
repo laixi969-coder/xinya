@@ -77,7 +77,19 @@ function readPlatformRule(key) {
     throw Error('请核对平台付款方、收费方式和金额。')
   return { ...platform, payer, price }
 }
+function serviceRule(r) {
+  if (r?.subject !== 'service' || r.kind !== 'business') return ''
+  return JSON.stringify([r.payer?.trim() || '', r.price?.trim() || ''])
+}
+function sharedService(r) {
+  return r.subject === 'service' && r.kind === 'business' && !r.separateTeams
+}
 function scopeBilling(r, batches) {
+  if (r?.subject === 'service') {
+    const rule = serviceRule(r)
+    if (rule || r.kind === 'public') return batches.filter(b=>rule && b.serviceRule === rule)
+    batches = batches.filter(b=>!b.serviceRule)
+  }
   if (r?.enterprise) {
     const rule = enterpriseRule(r)
     return batches.filter(b => rule && b.contract?.rule === rule)
@@ -264,6 +276,13 @@ function readBatches(rows = []) {
       if (typeof item[k] !== 'string' || !item[k].trim() || item[k].length > max)
         throw Error('请填写' + label + '，限 ' + max + ' 字。')
       row[k] = item[k].trim()
+    }
+    if (item.serviceRule !== undefined) {
+      const pair = typeof item.serviceRule === 'string' && item.serviceRule.length <= 24000 && JSON.parse(item.serviceRule)
+      if (!Array.isArray(pair) || pair.length!==2 || !pair.every(v=>typeof v==='string' && v.length<=1800) ||
+          item.serviceRule!==serviceRule({subject:'service',kind:'business',payer:pair[0],price:pair[1]}))
+        throw Error('请核对服务采购的结算条件。')
+      row.serviceRule = item.serviceRule
     }
     if (item.contract !== undefined) {
       if (item.device || item.trade || item.session) throw Error('合同不能同时登记其他交付类型。')
@@ -464,6 +483,17 @@ function deliveryCapacityNotice(t, current) {
   if (!current?.batches?.length) return ''
   const plan = t?.supply?.scenarios.find((x) => x.id === t.supply.selected)
   if (!plan?.quote.capacity || !supplyCurrent(t, plan)) return ''
+  if (current.subject === 'service' && current.kind === 'business') {
+    const group = salesGroups(current).find(g => g.aligned)
+    if (!group) return ''
+    const orders = platformWindowRows(current, group)
+      .filter(b => sharedService(current) || saleReferenceKey(b.channel) === saleReferenceKey(group.rows[0].channel))
+      .reduce((n,b) => n + b.delivered, 0)
+    const limit = supplyCalc(plan.quote, plan).good
+    const budget = projectBudgetIssue(current, plan)
+    return [orders > limit && '服务容量偏差 · ' + group.period + ' 交付 ' + orders + ' 次，预留可用 ' +
+      limit + ' 次。请核对队伍、时段和追加资源。',budget].filter(Boolean).join(' ')
+  }
   if (current.kind === 'platform' && current.platform?.shared) {
     const group = salesGroups(current).find(g => g.aligned)
     if (!group) return ''
@@ -569,12 +599,12 @@ function ledgerRisk(r, groups) {
           if (!b.delivered || !resources.has(saleReferenceKey(b.resource))) return false
           return b.attendedOn >= match.firstVisit && b.attendedOn <= match.lastVisit
         }
-        if (saleReferenceKey(b.channel) !== key) return false
+        if (!sharedService(r) && saleReferenceKey(b.channel) !== key) return false
         return match.month ? b.date.startsWith(match.month) : b.date >= match.start && b.date <= match.end
       })
       const total = same.reduce((n, b) => n + b.delivered, 0)
       if (total > limit && total > match.total.orders) {
-        const scope = sharedCapacity ? '跨渠道共享容量 · 同期各渠道' :
+        const scope = sharedService(r) ? '同期服务采购各渠道' : sharedCapacity ? '跨渠道共享容量 · 同期各渠道' :
           sessions ? '核账场次各渠道' : resources ? '同期同一空间各渠道' : '同期同渠道'
         return { target: 'cost', detail: scope + '含其他价格和特殊样本共交付 ' + total + ' 单，超过可交付上限 ' + limit + ' 单。' }
       }
@@ -779,6 +809,7 @@ function salesEvidence(r) {
 }
 
 function salesStatus(r, j = judge(r || { ev: [] }), trading = false, connected = false) {
+  if (r?.kind === 'public') return {label:'按服务单核实',detail:'核对实际履约与回访。',done:false,blocked:false}
   if (j.noncommercial) return { label: '按使用目标评估', detail: j.items[2].why, done: false, blocked: false }
   if (r?.enterprise && !enterpriseRule(r)) return {
     label: '合同条件待确认', target: 'research', title: '确认企业合同条件', done: false, blocked: false,
@@ -946,7 +977,7 @@ function saleFollowUp(r, current) {
     if (!pending && !unused && !b.trade?.disputes) continue
     first ||= b.id
     disputes += b.trade?.disputes || 0
-    if ((b.trade && b.trade.rule !== platformRule(r)) || (b.device && b.device.rule !== deviceRule(r))) former += pending
+    if ((b.serviceRule && b.serviceRule !== serviceRule(r)) || (b.trade && b.trade.rule !== platformRule(r)) || (b.device && b.device.rule !== deviceRule(r))) former += pending
     else if (b.sampleId) {
       previous += pending
       remaining += unused
@@ -1016,6 +1047,11 @@ function connectedLedger(r) {
 function salesPanel(r, current) {
   const rows = r?.batches || []
   const sample = currentSaleSample(temp)
+  if (r?.kind === 'public')
+    return '<h3>历史收费服务 · 仅复核原单</h3>' + rows.map((b,i) =>
+      '<div class="rdRow"><span>第 ' + (i+1) + ' 批 · ' + safe(saleLabel(b)) + ' · ' +
+      safe(b.proof) + ' · ' + pendingOrders(b) + ' 单待交付</span>' +
+      saleButton('edit','核对原单',b.id) + '</div>').join('')
   const judgement = judge(current || { ev: [] })
   const platform = platformLedger(r)
   const connected = connectedLedger(r)
@@ -1032,6 +1068,10 @@ function salesPanel(r, current) {
     ${temp.spec ? '<p class="rdNote">' + (sample ? '仅采用当前验收通过的样品「' + safe(sample.name) + '」自登记日起的批次。' : '本版尚无通过验收的最新样品，已录批次仅供参照。') + '</p>' : ''}
     ${rule ? '<p class="rdNote">' + safe(tradeHint(rule)) + '</p>' : ''}
     ${connected && !missing ? '<p class="rdNote">' + safe(deviceHint(deviceRule(r))) + '</p>' : ''}
+    ${r?.subject === 'service' && r.kind === 'business' ?
+      '<p class="rdNote">服务采购按付款方和结算条件分别核账。' +
+      (sharedService(r) ? '同一周期默认跨渠道共用容量。' : '各渠道由独立队伍交付。') +
+      '可在验证条件中调整。旧批次如未标明条件，请凭原始单据逐批核实后编辑保存。</p>' : ''}
     ${connected && rows.some(b => !b.device) ? '<p class="rdNote">旧批次待核实设备收费规则与履约，请核对原始凭据后逐条编辑补录。</p>' : ''}
     ${platform && rows.some(b => !b.trade) ? '<p class="rdNote">旧批次未确认平台收费规则，暂不计入本版。请按原始凭据核实金额与履约后逐批编辑补录。</p>' : ''}
     ${r?.enterprise ? '<p class="rdNote">同一交付范围和渠道按独立客户核账。实施容量按每组每自然月的站点数跨渠道合计。试用与运维单列。</p>' : `<p class="rdNote">首单按样品、渠道和${r?.platform?.model === 'commission' ? '佣金规则' : '正常成交价'}分组，复购另记。凭据留在本机，不随模型材料发送。改动批次后须重新核账。</p>`}
@@ -1180,6 +1220,8 @@ function saleForm(b) {
     const rows = linkName(temp)?.batches || []
     let batches
     try {
+      const terms = b?.serviceRule || serviceRule(study)
+      if (terms) data.serviceRule = terms
       Object.assign(data, captureSaleScope(form, temp))
       batches = readBatches(b ? rows.map((x) => (x.id === b.id ? data : x)) : [...rows, data])
       const key = saleReferenceKey(data.proof)

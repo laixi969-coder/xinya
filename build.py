@@ -32,6 +32,7 @@ SCRIPTS = [
     "platform-ledger",
     "device-ledger",
     "enterprise",
+    "aid",
     "sales",
     "landscape",
     "supply",

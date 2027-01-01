@@ -34,7 +34,7 @@ function setupR() {
   const solution = s.subject === 'solution'
   const enterprise = solution && (s.enterprise || enterpriseDefaults(temp.commercial?.index))
   const integrated = solution && (s.enterprise || enterpriseDelivery(s.q, s.plan + s.trial))
-  const kinds = Object.entries(reqPurposes).filter(([k]) => integrated ? ['business', 'internal'].includes(k) : device
+  const kinds = Object.entries(reqPurposes).filter(([k]) => k === 'public' ? s.subject === 'service' : integrated ? ['business', 'internal'].includes(k) : device
     ? ['rare', 'goods', 'business', 'internal'].includes(k)
     : !marketplace || ['platform', 'internal'].includes(k))
   modal(
@@ -50,6 +50,9 @@ function setupR() {
         '交付与收费方式',
       ) +
       '</label>' +
+      (s.subject === 'service' ? aidTerms(s.aid || emptyAid()) +
+        '<label id="serviceCapacity"><input type="checkbox" name="separateTeams" ' +
+        (s.separateTeams ? 'checked' : '') + '>各渠道由独立队伍履约，单独核算容量</label>' : '') +
       ri('decision', s.decision) +
       ri('user', s.user, '谁遇到过这个问题') +
       ri('scene', s.scene, '具体时间和场所') +
@@ -94,6 +97,15 @@ function setupR() {
   const f = $('setupR')
   const { platformModel, platformRole, platformRate, platformShared } = f.elements
   function showTerms() {
+    if (s.subject === 'service') {
+      const on = $('rKind').value === 'public'
+      $('aidTerms').hidden = !on
+      $('serviceCapacity').hidden = $('rKind').value !== 'business'
+      const {aidMode,aidRate} = f.elements
+      aidRate.disabled = !on || !['purchase','mixed'].includes(aidMode.value)
+      aidRate.parentElement.hidden = aidRate.disabled
+      aidMode.onchange = showTerms
+    }
     if (solution) $('enterpriseTerms').hidden = $('rKind').value !== 'business'
     if (device) {
       const { deviceMode, membership } = f.elements
@@ -121,6 +133,13 @@ function setupR() {
     const changes = { kind: $('rKind').value }
     for (const k of ['decision', 'user', 'scene', 'alt', 'pain', 'price', 'payer', 'deadline', 'budget'])
       changes[k] = f.elements[k].value.trim()
+    if (s.subject === 'service' && changes.kind === 'business')
+      changes.separateTeams = f.elements.separateTeams.checked
+    if (changes.kind === 'public') {
+      const {aidMode,aidRate} = f.elements
+      changes.aid = {...(s.aid || emptyAid()), mode:aidMode.value,rate:aidRate.disabled ? 0 : Number(aidRate.value)}
+      if (!aidRule(changes)) return f.querySelector('.rdError').textContent='请填写受益人，非纯志愿模式还需付款方，按次采购应填写单价。'
+    }
     if (solution && changes.kind === 'business') {
       changes.enterprise = readEnterprise({
         mode: f.elements.deliveryMode.value, rate: f.elements.rate.value ? f.elements.rate.valueAsNumber : '',

@@ -26,7 +26,7 @@ async function commitRD(patch, message) {
 // A project hold or a known cash constraint limits recommended spending.
 // Neither changes what was observed about demand, acceptance or actual transactions.
 function recommendationHold(t, r) {
-  if (!r || r.kind === 'internal' || (r.enterprise && !enterpriseRule(r))) return ''
+  if (!r || r.kind === 'internal' || r.kind === 'public' || (r.enterprise && !enterpriseRule(r))) return ''
   if (r.pyramid && pyramidStale(r)) return pyramidReview
   if (!t.commercial && !r.cohorts && !r.batches?.length) return ''
   const current = scopedSales(r, t)
@@ -74,7 +74,7 @@ function investmentLimit(t, r, { includePending = true } = {}) {
   const comparison = mixLimit(t)
   if (comparison) return ['design', comparison.title, comparison.detail]
   if (trial) return ['gates', '先复核实验结果', trial.detail]
-  if (r?.enterprise && t.gates?.history.at(-1)?.stage === 7) {
+  if (versionedReview(r) && t.gates?.history.at(-1)?.stage === 7) {
     const state = gatesStatus(t, r)
     if (state.stale && gateChecks(t, { t: r.subject }, r)[7].done)
       return ['gates', '重新签署扩张决策', state.detail]
@@ -98,7 +98,7 @@ function trialLimit(t, stage, r) {
   const failed = cards.find(unresolvedTrial)
   if (failed)
     return { blocked: true, detail: '实验' + failed.result.outcome + ' · ' + failed.hypothesis + '。请在原实验卡按相同条件复测，达标后复核结案。' }
-  if (r?.enterprise && cards.some(c => needsTrialReview(t, c)))
+  if (versionedReview(r) && cards.some(c => needsTrialReview(t, c)))
     return { blocked: true, detail: '扩张实验仅在旧版达标，请在阶段决策中复核新版实验和适用凭证。' }
   const open = cards.filter((c) => !c.result).length
   return open ? { blocked: false, detail: '仍有 ' + open + ' 项实验未记录结果。请随本次评审复核。' } : null
@@ -118,6 +118,17 @@ function projectJudgement(r, t) {
   const j = judge(scopedSales(r, t))
   const supported = j.items.every((x) => x.tag === '有支持')
   const limit = investmentLimit(t, r, { includePending: supported })
+  if (r.kind === 'public' && t) {
+    const steps = gateChecks(t, { t: r.subject }, r)
+    for (const [i, state] of [[1, steps[6]], [2, steps[5]]]) {
+      if (j.items[i].tag !== '有反证')
+        Object.assign(j.items[i], {tag: state.done ? '有支持' : '待验证', why: state.detail})
+    }
+    const review = steps[7]
+    const detail = limit ? limit[2] : review.detail
+    return { ...j, resource: limit ? limit[1] : review.done ? '进入阶段决策' : review.label,
+      why: detail, what: detail, gap: detail }
+  }
   if (!limit && j.noncommercial && t?.spec && gateChecks(t, { t: r.subject }, r)[7].done)
     return { ...j, ...internalDecision }
   if (!limit || (!gatePaused(limit[1]) && !supported)) return j
@@ -172,7 +183,8 @@ function gateChecks(t, m, study) {
   const acceptance = sampleStatus(t, delivery)
   const definition = specStatus(t, m.connected || study?.device)
   const supply = supplyStatus(t, study)
-  const needsSupply = !j.noncommercial && (!delivery || !!t.supply)
+  const aid = r?.kind === 'public' && aidReview(t, study)
+  const needsSupply = !!aid || (!j.noncommercial && !delivery) || !!t.supply
   const row = (target, state) => ({ target, ...state })
   const test = (target, done, pass, gap, detail, blocked = false) => ({
     target,
@@ -208,7 +220,8 @@ function gateChecks(t, m, study) {
     sales.blocked ||= acceptance.blocked
   }
   const salesGroup = j.sales.group
-  const usage = j.items[1].plus.filter((e) => e.kind === 'use')
+  const usage = j.items[1].plus.filter(e=>e.kind==='use' && (r?.subject!=='service' ||
+    (technical && saleDate(e.when,new Date().toLocaleDateString('sv-SE')) && e.when>=sample.date)))
   const business = { ...sales }
   if (sales.done && salesGroup) {
     const amount = salesGroup.total
@@ -301,6 +314,33 @@ function gateChecks(t, m, study) {
     ),
     launch,
   ]
+  if (aid) {
+    rows[4] = aid.service
+    rows[6] = aid.launch
+  }
+  if (study?.subject === 'service' && sample) {
+    // Changing the payer, rate or study kind cannot discharge same-version obligations.
+    const debt = (study.batches || []).filter(b => b.sampleId === sample.id && (j.noncommercial || !r.batches.includes(b)))
+      .reduce((n,b) => n + pendingOrders(b), 0)
+    const outstanding = study.aid?.visits.filter(v => v.sampleId === sample.id && aidPending(v) &&
+      (!aid || !aid.current(v))).length
+    if (debt || outstanding) rows[4] = rows[6] = test('sales', false, '', '待履约',
+      [debt && debt + ' 单已付款未交付', outstanding && outstanding + ' 单原条件服务待履约'].filter(Boolean).join('，') +
+      '，请核对原服务单。', true)
+  }
+  if (j.noncommercial) {
+    const adverse = j.items.find(x => x.tag === '有反证')
+    const legacy = r.subject === 'service' && !aid && (r.aid || publicService(r.q, r.plan))
+    const risk = adverse ? test('research', false, '', '复核反证', adverse.why, true)
+      : legacy ? test('research', false, '', '核实公益服务条件',
+        '请在验证条件选择公益服务，按适用版本补录服务、排班与经费。', true) : null
+    if (risk && !rows[4].blocked) rows[4] = rows[6] = risk
+    if (supply.blocked || supply.stale) {
+      const problem = { ...supply, target: 'supply', blocked: true }
+      if (!rows[4].blocked || (legacy && rows[4] === risk)) rows[4] = problem
+      if (technical) rows[5] = problem
+    }
+  }
   if (t.technology?.selected) {
     const tech = technologyStatus(t, study)
     const proof = rows[3]
@@ -445,7 +485,7 @@ function dashboardEntry(z, today) {
       risk: !!risk && !paused,
       paused,
       open: !paused && !state.done,
-      done: state.done,
+      done: state.done && !(risk && r?.subject==='service'),
       trial: pending.length > 0,
       tasks: tasks.length > 0,
       approval: tasks.some((x) => x.status === '待复核'),

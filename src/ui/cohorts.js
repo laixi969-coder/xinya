@@ -630,7 +630,7 @@ function assessCohort({ batch, rows, plan, subscription }, proofCounts) {
   return { scope, lines, risks, projection, coverage }
 }
 function cohortsSummary(r, t) {
-  if (!r || r.kind === 'internal') return ''
+  if (!r || ['internal', 'public'].includes(r.kind)) return ''
   const renewal = subscriptionRisk(r)
   const list = cohortGroups(r).filter((g) => g.plan || g.rows.some((b) => b.mature != null))
   if (!list.length && renewal) return renewal
@@ -657,7 +657,7 @@ function cohortsSummary(r, t) {
   )
 }
 function cohortsRisk(r, t) {
-  if (!r?.cohorts?.length || r.kind === 'internal') return ''
+  if (!r?.cohorts?.length || ['internal', 'public'].includes(r.kind)) return ''
   for (const g of cohortGroups(r)) {
     if (!g.plan) continue
     const v = assessCohort(g, r.proofCounts)
@@ -666,7 +666,7 @@ function cohortsRisk(r, t) {
   return ''
 }
 function cohortsPanel(r, t) {
-  if (r?.enterprise || r?.kind === 'internal') return ''
+  if (r?.enterprise || ['internal', 'public'].includes(r?.kind)) return ''
   const groups = cohortGroups(r)
   const renewal = subscriptionRisk(r)
   if (!groups.length)

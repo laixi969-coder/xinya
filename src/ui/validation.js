@@ -414,7 +414,7 @@ function productLine(c, calc, observation) {
 // a correction, deletion, or a restored backup cannot leave a stale ranking.
 function trialRevision(t, current) {
   const c = t.commercial
-  if (!c || current?.kind === 'internal') return {}
+  if (!c || ['internal', 'public'].includes(current?.kind)) return {}
   const i = c.index,
     r = c.routes[i]
   const orig = c.routes.map((x) => x.row)
@@ -604,7 +604,7 @@ function marketStrip(t, own, c) {
 }
 function salesExtras(r, t, current) {
   const c = t.commercial
-  const lines = c && current?.kind !== 'internal' ? trialReviewLines(t, current) : []
+  const lines = c && !['internal', 'public'].includes(current?.kind) ? trialReviewLines(t, current) : []
   const latest = lines.length
     ? `<div class="revision"><b>原假设　${safe(routeSummary(c))}</b>
     ${lines.map((x) => '<p>' + safe(x) + '</p>').join('')}${rdButton('design', '复查三条商业路径 →')}</div>`

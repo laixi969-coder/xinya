@@ -15,6 +15,7 @@ const rdSections = {
   assets: '创新资产库',
 }
 function developmentSections(m) {
+  if (m.publicService) return {...rdSections,sample:'试点验收',sales:'公益服务台账',supply:'排班与经费'}
   return m.delivery ? { ...rdSections, sample: '试点验收', supply: '容量与资金' } : rdSections
 }
 function developmentState(t, m, stages) {
@@ -40,6 +41,7 @@ function developmentState(t, m, stages) {
     team: teamStatus(t, study),
     assets: assetsStatus(t, study),
   }
+  if (study?.kind === 'public') checks.sales = aidReview(t, study).service
   const { research, spec, sample, sales } = checks
   // Category work is optional. A stronger name cannot offset a failed sample or a losing order.
   function next() {
@@ -58,6 +60,20 @@ function developmentState(t, m, stages) {
     ]
     const saleStep = [sales.target, sales.title, sales.detail]
     // Switching versions archives current orders. Resolve actual ledger problems first.
+    if (j.noncommercial && study?.subject === 'service' && sample.done) {
+      const steps = stages || gateChecks(t, m, study)
+      const review = steps[7]
+      if (review.blocked || (review.target === 'research' && !review.done)) {
+        const reason = steps.find(x => x.blocked && x.target === review.target)
+        return [review.target, reason?.label || review.label, review.detail]
+      }
+      if (study.kind === 'public' && !checks.supply.done)
+        return ['supply', checks.supply.label, checks.supply.detail]
+      if (study.kind === 'public' && review.target === 'sales' && !review.done) {
+        const issue = steps[4].done ? steps[6] : steps[4]
+        return ['sales', issue.label, issue.detail]
+      }
+    }
     if (sales.blocked && (j.sales.ledgerIssue || j.items.some((x) => x.tag === '有反证'))) return saleStep
     // A route that cites the old version can only be retested against the new one.
     if (t.spec && !sample.done && t.samples?.length &&
@@ -80,6 +96,7 @@ function developmentState(t, m, stages) {
     if (pilot?.missingStage) return ['sample', '登记' + pilot.missingStage + '结果', pilot.detail]
     if (j.noncommercial) {
       const review = (stages || gateChecks(t, m, study))[7]
+      if (review.done && study?.kind==='public') return ['gates','进入阶段决策','核对服务成效、可用人手与经费后决定是否扩区。']
       if (review.done) return ['gates', internalDecision.resource, internalDecision.what]
       return [review.target, review.label, review.detail]
     }
@@ -149,10 +166,12 @@ function renderDevelopment(m) {
     team: () => teamPanel(temp, m, r),
     assets: () => assetsPanel(temp, m, r),
     gates: () => gatesPanel(temp, m, r),
-    supply: () => supplyPanel(temp, m, r),
+    supply: () => (r?.aid ? aidPanel(temp,r,true) : '') +
+      (r?.kind!=='public' || temp.supply ? supplyPanel(temp,m,r) : ''),
     spec: () => specPanel(temp, m, r),
     sample: () => samplePanel(temp, m, r),
-    sales: () => salesPanel(r, current),
+    sales: () => (r?.aid ? aidPanel(temp,r,false) : '') +
+      (r?.kind!=='public' || r.batches?.length ? salesPanel(r,current) : ''),
     category: () => {
       const origins = buyerOrigins(current?.batches || [])
       return (
@@ -185,6 +204,11 @@ function renderDevelopment(m) {
   }
   const parent = projects.find((z) => z.uid === temp.parentId)
   const notices = r?.enterprise && ['sales', 'review', 'gates', 'supply'].includes(rdView) ? contractNotices(temp, r, current) : []
+  if (r?.aid && ['sales', 'review', 'gates', 'supply'].includes(rdView)) {
+    const notes = aidReview(temp, r).notes
+    if (r.kind === 'public') notices.push(...notes)
+    else if (r.aid.visits.some(aidPending)) notices.push(notes[1])
+  }
   const followUp = ['sales', 'review', 'gates'].includes(rdView) && saleFollowUp(r, current)
   const notice = ['sales', 'review', 'gates', 'supply'].includes(rdView) && deliveryCapacityNotice(temp, current)
   const coverage = ['sales', 'review', 'gates'].includes(rdView) &&
@@ -193,12 +217,15 @@ function renderDevelopment(m) {
   panel.innerHTML = `<div class="rdContext"><b>${safe(m.name)}</b>
       ${parent ? labButton('load', '查看改动前方案', 'linkbtn', parent.uid) : ''}
       <span>${safe(checks[rdView]?.label || '团队判断 · ' + m.verdict)}</span></div>
-    ${notices.map(text => `<aside class="saleReminder">${safe(text)}
-      ${rdView === 'sales' ? '' : rdButton(text.startsWith('预算') ? 'supply' : 'sales', '核对记录 →')}</aside>`).join('')}
+    ${notices.map(text => {
+      const target = /^(预算|排班|经费)/.test(text) ? 'supply' : 'sales'
+      return `<aside class="saleReminder">${safe(text)}
+        ${rdView === target ? '' : rdButton(target, '核对记录 →')}</aside>`
+    }).join('')}
     ${followUp ? `<aside class="saleReminder"><b>${safe(followUp.message)}</b>
       ${saleButton('followUp', '查看待交付批次 →', followUp.first)}</aside>` : ''}
     ${notice ? `<aside class="saleReminder">${safe(notice)}
-      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.kind === 'platform' ? '核对各渠道 →' : current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
+      ${rdView === 'sales' ? rdButton('supply', '核对预留 →') : rdButton('sales', current.kind === 'platform' || current.subject === 'service' ? '核对各渠道 →' : current.subject === 'venue' ? '核对时段 →' : '核对场次 →')}</aside>` : ''}
     ${coverage ? `<aside class="saleReminder">${safe(coverage)}
       ${rdView === 'sales' ? '' : rdButton('sales', current.device ? '核对激活与同步 →' : '核对撮合 →')}</aside>` : ''}
     ${balance ? `<aside class="saleReminder">${safe(balance)}

@@ -29,6 +29,7 @@ const reqPurposes = {
     '免费或双边平台',
     '分开核实供给、求购、撮合、实际交接、争议与付款方。平台收入不含代收货款或融资。',
   ],
+  public: ['公益服务', '按实际服务、回访、排班与经费核销评估，受益人可免费。'],
   internal: ['个人或内部使用', '按个人目标或节省的工时、结果质量与长期维护判断，不要求对外收费。'],
 }
 function deviceTerms(r) {
@@ -175,7 +176,7 @@ function judge(r) {
     tested = match('use'),
     delivered = !!match('paid', 'cycle').length || sales.paid,
     sold = !!match('sale').length || sales.sold,
-    noncommercial = r.kind === 'internal',
+    noncommercial = r.kind === 'internal' || r.kind === 'public',
     platform = r.kind === 'platform',
     scope = r.kind === 'feature',
     pos = [match(...supportive), match('use', 'sale', 'paid', 'cycle'), []],
@@ -193,7 +194,7 @@ function judge(r) {
     needsKind = accountsReady && r.kind === 'undecided',
     moneySupported = accountsReady && !needsKind,
     economicsRisk = cost.loss || cost.over || cost.low || cost.conflict
-  if (r.batches?.length && r.kind !== 'internal') {
+  if (r.batches?.length && !noncommercial) {
     const total = saleTotals(r.batches)
     cost.out.unshift(['本版全批次累计结余', total.valid ? saleMoney(total.balance) : '金额超限'])
   }
@@ -260,9 +261,9 @@ function judge(r) {
     ),
   ]
   if (noncommercial) {
-    items[2] = {
-      tag: '不适用',
-      why: '以使用收益、时间投入和维护负担评价，不要求客户付费。',
+    if (!neg[2].length) items[2] = {
+      tag: r.kind === 'public' ? '待验证' : '不适用',
+      why: r.kind === 'public' ? '按服务试点的排班、经费到账与核销核对。' : '以使用收益、时间投入和维护负担评价，不要求客户付费。',
       plus: [],
       minus: [],
     }
@@ -321,6 +322,20 @@ function judge(r) {
     measure = '实际交付且未退人数 / 收到报价的目标人数，另列拒绝原因。'
     goOn = '当主要弃用原因可被单一改动消除，再复测。'
     halt = '若关键阻碍未变或影响履约，停止该版本。'
+  } else if (noncommercial && stop[2]) {
+    resource = '复核服务持续性'
+    why = items[2].why
+    what = '核对停班、资金或其他履约障碍，确认恢复后重新评审。'
+    measure = '未完成服务和可用资源。'
+    goOn = '核实恢复凭据后再继续。'
+    halt = '风险未解除时暂停扩区。'
+  } else if (r.kind === 'public') {
+    resource = '核实公益服务'
+    why = '分别核对本人确认、排班、履约支出和经费来源。'
+    what = '验收后登记服务单，补访、取消与回访沿用原单号。'
+    measure = '已确认服务次数、去重受益人数、回访覆盖、工时和净到账。'
+    goOn = '按当前版本核实跨日履约、资源和服务效果后再扩大。'
+    halt = '服务未完成、工时超限或经费不足时暂停扩大。'
   } else if (noncommercial) {
     resource = '按使用目标试做'
     why = '先验证投入的时间是否换来可感知的改善。'

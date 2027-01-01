@@ -236,6 +236,9 @@ function receiptDraft(mode, text, t, study, subject = study?.subject) {
             saleReferenceKey(old.channel) !== saleReferenceKey(item.channel))
         )
           throw Error('相同凭据的样品、渠道或日期冲突。')
+        const terms = serviceRule(study)
+        if (old?.serviceRule && old.serviceRule !== terms) throw Error('原采购凭据属于另一结算条件。请编辑原批次或使用新凭据。')
+        if (terms) item.serviceRule = terms
         if (old && (enterprise || old.contract) && (!old.contract || !item.contract ||
             old.contract.rule !== item.contract.rule || old.contract.kind !== item.contract.kind ||
             old.contract.number !== item.contract.number || old.contract.module !== item.contract.module ||

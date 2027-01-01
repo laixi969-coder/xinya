@@ -227,6 +227,11 @@ function supplyCurrent(t, scenario) {
   )
 }
 function supplyStatus(t, r) {
+  const baseline = quoteStatus(t, r)
+  if (r?.kind !== 'public' || baseline.blocked || baseline.stale) return baseline
+  return aidReview(t,r).resource
+}
+function quoteStatus(t,r) {
   const data = t.supply
   const s = data?.scenarios.find((x) => x.id === data.selected)
   const wait = (label, detail) => ({ label, detail, blocked: false, done: false })

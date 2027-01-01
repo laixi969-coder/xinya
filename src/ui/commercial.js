@@ -90,6 +90,7 @@ function lossWarning(study) {
 function commercialEvidence(t) {
   const own = linkName(t)
   const current = own && scopedSales(own,t)
+  if (current?.kind === 'public') return '当前按实际服务、回访、排班与经费核对，原商业假设只作历史参考。'
   if (current?.kind === 'internal') return '当前按内部使用目标评估，原商业假设只作历史参考。'
   const rows = current?.batches || []
   const report = rows.length ? saleTotals(rows) : null
@@ -187,6 +188,7 @@ function businessQuestion(route, i) {
   ]
 }
 function businessPanel(check) {
+  if (aidPath()) return aidOptions()
   const stop = businessBlocked(check)
   if (stop) return `<p class="rdNote">${safe(stop)}</p>`
   const c = businessDraft(check)

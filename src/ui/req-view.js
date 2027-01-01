@@ -233,7 +233,8 @@ function fromPlan(withExample = false) {
       alt: m.old,
       plan: m.plan,
       method: choice,
-      kind: brief.t === 'solution' && enterpriseDelivery(brief.q, [m.plan, m.trial, temp.base?.plan, temp.base?.acceptance].join(' ')) ? 'business'
+      kind: brief.t === 'service' && publicService(brief.q,[m.plan,m.trial,brief.signal].join(' ')) ? 'public'
+        : brief.t === 'solution' && enterpriseDelivery(brief.q, [m.plan, m.trial, temp.base?.plan, temp.base?.acceptance].join(' ')) ? 'business'
         : isConnectedDevice(brief.q, brief.t) ? 'rare'
         : isTradingPlatform(brief.q, brief.t) ? 'platform'
         : /订阅|包月|包年|按月付费|按年付费/.test(brief.q) ? 'subscription'
@@ -241,6 +242,7 @@ function fromPlan(withExample = false) {
       trial: m.trial,
       original: true,
     }
+  if (r.kind === 'public') r.aid = emptyAid(/购买服务|采购/.test(brief.q) ? 'purchase' : /捐赠|拨款/.test(brief.q) ? 'donation' : 'volunteer')
   if (r.kind === 'business') r.enterprise = enterpriseDefaults(temp.commercial?.index)
   if (isDeviceStudy(r)) {
     const mode = selectedRoute(temp)?.deviceMode || (/会员|订阅|包月|包年/.test(brief.q) ? 'bundle' : 'hardware')
@@ -273,7 +275,7 @@ function fromPlan(withExample = false) {
       via: '方案 · 小试记录',
       limit: '请确认选择标准、交付条件、样本来源与时间。',
     })
-    ;[r.cost.revenue, r.cost.variable, r.cost.fixed] = v.slice(4)
+    if (r.kind !== 'public' && temp.experimentUnit !== 'service') [r.cost.revenue, r.cost.variable, r.cost.fixed] = v.slice(4)
     r.stage = 'check'
   }
   return r
@@ -360,7 +362,14 @@ function revisedStudy(r, changes) {
   if (next.kind !== 'platform') delete next.platform
   if (next.kind === 'internal') delete next.device
   if (next.kind !== 'business') delete next.enterprise
-  const policyChanged = ((r.enterprise || next.enterprise) && enterpriseRule(r) !== enterpriseRule(next)) ||
+  // Confirming a previously unspecified subscription does not alter its receipts.
+  const serviceChanged = r.subject === 'service' && (
+    (r.kind === 'public') !== (next.kind === 'public') ||
+    serviceRule(r) !== serviceRule(next) ||
+    (r.kind === 'business' && !!r.separateTeams !== !!next.separateTeams)
+  )
+  const policyChanged = serviceChanged ||
+    ((r.enterprise || next.enterprise) && enterpriseRule(r) !== enterpriseRule(next)) ||
     deviceRule(r) !== deviceRule(next) ||
     ((r.kind === 'platform' || next.kind === 'platform') &&
       (r.kind !== next.kind || platformRule(r) !== platformRule(next) || r.platform?.shared !== next.platform?.shared))
@@ -609,9 +618,12 @@ function rReport() {
     '</p><div class="judges">' +
     j.items.map(st).join('') +
     '</div>' +
-    '<div class="rdActions"><button type="button" class="linkbtn" data-rd="sales">试销台账 · ' +
-    (r.batches?.length || 0) +
-    ' 批 →</button><button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
+    '<div class="rdActions">' +
+    (r.kind === 'public'
+      ? rdButton('sales', '公益服务台账 →') + rdButton('supply', '排班与经费 →')
+      : '<button type="button" class="linkbtn" data-rd="sales">试销台账 · ' + (r.batches?.length || 0) + ' 批 →</button>') +
+    '<button type="button" class="linkbtn" data-rd="spec">研发任务书 →</button></div>' +
+    (r.kind === 'public' ? section('公益服务', '<p>'+aidModes[r.aid.mode]+' · 记录服务与经费，受益人可免费。</p>'+rbutton('setup','核实公益条件 →','linkbtn')) : '') +
     (r.kind === 'platform' ? section('平台交易', '<p>' + safe(platformTerms(r)) + '</p><p>' +
       safe(platformCoverage(scopedSales(r, temp).batches)) + '</p>' + rbutton('setup', '核对平台收费规则 →', 'linkbtn')) : '') +
     (r.enterprise ? section('企业交付', '<p>' + safe(enterpriseTerms(r)) + '</p>' +
@@ -632,7 +644,7 @@ function rReport() {
     aiPanel() +
     '</div>' +
     (sessionNonce ? marketUI(r) : '') +
-    (cost.out.length || v
+    (r.kind !== 'public' && (cost.out.length || v)
       ? section(
           '经营边界',
           rMetrics(cost) +
@@ -657,7 +669,7 @@ function rReport() {
             '<p><b>反证</b>　' +
             (counter
               ? safe(counter.text.slice(0, 150)) + rCite([counter])
-              : cost.loss
+              : r.kind !== 'public' && cost.loss
                 ? '按输入成本，继续按当前条件交付无法覆盖变动成本。'
                 : '暂无记录') +
             '</p>' +
@@ -712,6 +724,8 @@ function rMetrics(cost) {
 }
 function rCosts() {
   const r = study
+  if (r.kind === 'public') return aidReview(temp, r).notes.map(text => '<p>' + safe(text) + '</p>').join('') +
+    rdButton('supply', '排班与经费 →') + rdButton('sales', '公益服务台账 →')
   const sales = salesEvidence(scopedSales(r, temp))
   return (
     '<div class="rdHead"><p class="guideR">单位为元，未知请留空。</p>' +

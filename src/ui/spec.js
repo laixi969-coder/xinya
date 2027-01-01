@@ -159,6 +159,16 @@ function solutionCriteria(m) {
     }
   })
 }
+function serviceCriteria(m) {
+  const parts = m.serviceTarget.split(/[。；;\n]|[，,](?=[^，,。]{0,28}(?:补访|回访|付费|费用|收费|支付))/).map(v=>v.trim()).filter(Boolean)
+  return (parts.length && parts.length<=40 ? parts : [m.serviceTarget]).map(target=>{
+    const follow = /补访|回访/.test(target)
+    const cost = /付费|费用|收费|支付/.test(target)
+    return {promise:cost?'核对受益人负担':follow?'跟踪未完成服务':m.goal,
+      metric:cost?'受益人实际支付金额':follow?'按时补访或回访次数':/预约/.test(target)?'本人确认且按时完成的次数 / 预约次数':m.metric, target,
+      method:cost?'核对个人分担与实际收款凭据':follow?'按原服务单核对期限、补访与回访凭据':'逐单核对申请、实际服务时间与本人确认凭据'}
+  })
+}
 function specDraft(m, r, t = {}) {
   const j = r && judge({ ...r, batches: [] })
   const d = autoDemand(t, r)
@@ -184,7 +194,7 @@ function specDraft(m, r, t = {}) {
       hypotheses.length && (d.fromPrior ? '前版参考 · 需重新验证' : '需求假设 · 保存时记录，验收前请复核'),
       ...hypotheses.map(s => [s.x.inferred && '从证据推测', s.title, s.status, s.refs, s.x.metric, s.x.guard].filter(Boolean).join(' · ')),
     ].filter(Boolean).join('\n').slice(0,4000),
-    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : m.acceptance ? solutionCriteria(m) : [{
+    items: m.connected ? deviceCriteria(m, m.deviceTarget || t.trial) : m.acceptance ? solutionCriteria(m) : m.serviceTarget ? serviceCriteria(m) : [{
       promise: r?.task || m.goal,
       metric: d.metric && !m.delivery?.trading ? [m.metric, d.metric].filter(Boolean).join('。另观察　').slice(0,4000) : m.metric,
       target: '',
@@ -454,17 +464,19 @@ function specButton(op, label, cls = 'outlined', id = '') {
 }
 function specPanel(t, m, r) {
   const s = t.spec || specDraft(m, r, t)
+  const changed = t.spec && r?.subject === 'service' && ((r.user && r.user !== s.user) || (r.scene && r.scene !== s.scene))
   return `<div class="rdHead"><div><h3>产品定义 · 研发任务书${t.spec ? ' V' + s.revision : '草稿'}</h3>
     <p>${safe(s.title)} · ${safe(s.user)}，${safe(s.scene)}</p></div>
     <div class="rdActions">${specButton('edit', t.spec ? '编辑任务书' : '制定验收标准', 'primary')}
     ${t.spec ? specButton('export', '导出任务书与验收 ↓') : ''}</div></div>
+    ${changed ? '<p class="rdNote">当前验证条件与已保存的任务书不同。原稿已保留，请核对使用者和场景，必要时编辑任务书并重新验收。</p>' : ''}
     <div class="rdSection specRead"><b>设计范围</b><p>${safe(s.design)}</p>
     <b>交付物</b><p>${safe(s.delivery)}</p>
     ${s.deviceVersion ? '<b>目标组合</b><p>' + safe(deviceScopeText(s)) + '</p>' : ''}
     ${s.constraints ? '<b>约束</b><p>' + safe(s.constraints) + '</p>' : ''}
     ${s.reference ? '<b>需求依据与反证</b><p>' + safe(s.reference) + '</p>' : ''}
     ${t.spec ? '<p>负责人　' + safe(s.owner || '待分配') + '　交付期限　' + safe(s.deadline || '待定') + '</p>' : ''}</div>
-    ${t.spec ? '<div class="rdActions">' + rdButton('supply', '按本版规格询价与试算 →') + '</div>' : ''}
+    ${t.spec ? '<div class="rdActions">' + rdButton('supply', m.publicService ? '核对排班与经费 →' : '按本版规格询价与试算 →') + '</div>' : ''}
     <div class="rdActions">${rdButton('technology', '查找技术与工艺 →')}${t.technology?.selected ? '<button type="button" class="linkbtn" data-tech-spec>带入已选技术路线</button>' : ''}</div>
     <div class="rdSection"><b>验收标准</b>
     ${s.items

@@ -219,7 +219,7 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
     '价值　' + valueLook(r),
     '验证缺口　' + j.gap,
     '运营　' + reqPurposes[r.kind][1],
-    ...(c.out.length
+    ...(r.kind !== 'public' && c.out.length
       ? [
           '## 同期经济估算 · ' + (j.sales.confirmed && r.period && r.book ? '用户实账' : '情景，未核对实账'),
           ...Object.keys(reqNum)
@@ -229,10 +229,11 @@ function reportText(r, t = salesPlan(r), includeMix = true) {
           '金额按元计。假设获客支出单列、未计其他未列费用，现金缓冲按稳定消耗估算。',
         ]
       : []),
+    r.aid && aidReport(t,r),
     salesReport(r, t),
     r.pyramid && pyramidReport(r),
     t && cohortsSummary(scopedSales(r, t), t),
-    includeMix && t?.commercial && trialReviewLines(t, scopedSales(r,t)).join('\n'),
+    includeMix && r.kind !== 'public' && t?.commercial && trialReviewLines(t, scopedSales(r,t)).join('\n'),
     ...marketSignals(r).map(
       ([k, ev, t]) => '市场核对 · ' + k + ' ' + ev.map((e) => e.id).join(' ') + '　' + t,
     ),
@@ -530,6 +531,14 @@ function readStudy(raw) {
     r.device = { mode: r.kind === 'subscription' ? 'bundle' : 'hardware', membership: '' }
     r.kind = 'rare'
     delete r.platform
+  }
+  if (raw.separateTeams !== undefined) {
+    if (r.subject !== 'service' || typeof raw.separateTeams !== 'boolean') throw Error()
+    r.separateTeams = raw.separateTeams
+  }
+  if (raw.aid !== undefined || r.kind === 'public') {
+    if (r.subject !== 'service') throw Error('公益台账应关联服务项目。')
+    r.aid = readAid(raw.aid)
   }
   if (raw.enterprise !== undefined) {
     if (r.subject !== 'solution' || r.kind !== 'business') throw Error('企业合同与验证类型不符。')

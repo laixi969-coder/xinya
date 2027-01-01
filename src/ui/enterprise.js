@@ -246,13 +246,13 @@ function contractNotices(t, r, current) {
   return messages
 }
 // A free-text budget can describe multiple periods. Compare only an unambiguous amount.
-function projectBudgetIssue(r, funding) {
+function projectBudgetIssue(r, funding, label = '情境可用现金') {
   const text = (r.budget || '').normalize('NFKC').replace(/[,，\s]/g, '')
   const found = [...text.matchAll(/(\d+(?:\.\d+)?)(万)?(?:元|人民币|$)/g)]
   if (found.length !== 1 || (text.match(/\d+(?:\.\d+)?/g) || []).length !== 1) return ''
   const limit = saleCents(Number(found[0][1]) * (found[0][2] ? 10000 : 1))
   return saleCents(funding.budget) > limit ? '预算与资金方案偏差 · 项目上限 ' + saleMoney(limit) +
-    '，情境可用现金 ' + saleMoney(saleCents(funding.budget)) + '。请调低情境金额或确认追加预算。' : ''
+    '，' + label + ' ' + saleMoney(saleCents(funding.budget)) + '。请核对适用周期和追加预算。' : ''
 }
 
 function enterpriseSaleForm(b, r) {

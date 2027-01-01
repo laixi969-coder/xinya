@@ -491,7 +491,7 @@ function technologyStatus(t, r) {
 
 function techProposal(t, m, r, start, card, asset) {
   const seed = ['tech', 'resource'].includes(start?.kind) ? start.seed : ''
-  const item = t.spec?.items[0]
+  const item = t.spec?.items[0] || (m.serviceTarget && serviceCriteria(m)[0])
   const begins = seed || m.part || m.name
   const product = m.name
   const role = item?.promise || r?.task || m.goal

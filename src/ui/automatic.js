@@ -88,7 +88,7 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
     own.ev?.find((e) => e.kind === 'old' && observedEvidence(e))
   const needs = own?.pyramid ? own : !outdated && prior?.pyramid ? prior : null
   const priority = needs ? (needs !== own ? '前版参考，按新客群复测。' : '') + pyramidFocus(needs) : ''
-  const revision = t.commercial && own?.kind !== 'internal' && own?.batches?.length ?
+  const revision = t.commercial && !['internal', 'public'].includes(own?.kind) && own?.batches?.length ?
     trialRevision(t,scopedSales(own,t)) : null
   const horizon = (own?.batches?.length && (isSubscription(own) || own.device?.mode === 'bundle') && subscriptionRisk(scopedSales(own,t))) ||
     (own?.cohorts?.length ? cohortsRisk(scopedSales(own,t),t) : '')
@@ -111,10 +111,10 @@ function autoDemand(t, own, prior = t.originStudy ? priorStudy(t) : undefined) {
             : ''
   return {
     source, priority, revision, horizon,
-    priceTest: t.commercial && t.landscape && own?.kind!=='internal' ?
+    priceTest: t.commercial && t.landscape && !['internal', 'public'].includes(own?.kind) ?
       priceStress(t.commercial,t.commercial.index,landState(t,own).current.filter(x=>x.topic==='competitor' && x.price)) : '',
     kind: own?.kind ?? source?.kind,
-    salesWarning: own?.kind !== 'internal' && [...new Set([
+    salesWarning: !['internal', 'public'].includes(own?.kind) && [...new Set([
       t.commercial && lossWarning(scopedSales(own,t)), revision?.hold, horizon,
     ].filter(Boolean))].join('。'),
     states,
@@ -197,7 +197,7 @@ function nextExperiment(t, m, d) {
     return hypothesis
   }
   const c = t.comparison && contribution(t)
-  const business = t.commercial && d.kind !== 'internal' && routeExperiment(t.commercial)
+  const business = t.commercial && !['internal', 'public'].includes(d.kind) && routeExperiment(t.commercial)
   if (business && d.revision?.calc) {
     business.threshold = d.revision.threshold + '。原方案已保留，复测销量与实际支出，未胜过对照前暂停扩大。'
     business.metric = t.commercial.period + ' · 最近完整一期实交未退 ' + d.revision.units +

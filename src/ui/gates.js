@@ -38,6 +38,15 @@ function gateCarry(t) {
   const { name, owner } = t.gates
   return { name, owner, deadline: '', next: '', history: [], cards: [] }
 }
+// These decisions and their expansion trials are scoped to one accepted pilot.
+function versionedReview(r) {
+  return !!r?.enterprise || (r?.subject === 'service' && ['public', 'business'].includes(r.kind))
+}
+function decisionRule(r) {
+  if (r?.enterprise) return enterpriseRule(r)
+  if (r?.subject !== 'service') return ''
+  return r.kind === 'public' ? aidRule(r) : serviceRule(r)
+}
 function gatesStatus(t, r, checks) {
   const { stage, decision, next } = gateSummary(t, r)
   const approved = t.gates?.history.at(-1)?.stage === 7 && decision === '继续投入'
@@ -45,8 +54,11 @@ function gatesStatus(t, r, checks) {
   if (approved) {
     const current = (checks || gateChecks(t, {t:r?.subject}, r))[7]
     const signed = t.gates.history.at(-1)
-    if (r?.enterprise && current.done && (signed.integrationId !== latestSample(t)?.id || signed.contractRule !== enterpriseRule(r)))
-      return { label:'原评审待复核', detail:'集成版本或合同条件已变化，请按本版证据重新签署 G7。', done:false, blocked:false, stale:true }
+    if (current.done && (versionedReview(r) || signed.contractRule) &&
+        (signed.integrationId !== latestSample(t)?.id || signed.contractRule !== decisionRule(r))) {
+      const changed = r?.subject === 'service' ? '服务版本或资助条件' : '集成版本或合同条件'
+      return { label:'原评审待复核', detail:changed + '已变化，请按本版证据重新签署 G7。', done:false, blocked:false, stale:true }
+    }
     if (!current.done) return {label:'原评审待复核', detail:current.detail, done:false, blocked:false, stale:true}
   }
   const done = approved
@@ -268,7 +280,7 @@ function gatesPanel(t, m, r) {
     .map((c, i) => {
       const lines = gateCardLines(c, i)
       let action = ''
-      if (!paused && r?.enterprise && needsTrialReview(t, c))
+      if (!paused && versionedReview(r) && needsTrialReview(t, c))
         action = gateButton('verifyVersion', '复核新版实验', 'outlined', i)
       if (!paused && !c.result) action = gateButton('result', '记录结果', 'outlined', i)
       if (!paused && unresolvedTrial(c)) {
@@ -392,9 +404,9 @@ function gateDecisionForm(op, g, s, m, r) {
       const { owner, deadline, next } = v,
         decision = review ? v.decision : title
       const to = op === 'back' ? Number(v.to) : decision === '继续投入' ? Math.min(stage + 1, 7) : stage
+      const contractRule = stage === 7 && decisionRule(r)
       const entry = {
-        ...(stage === 7 && r?.enterprise && enterpriseRule(r) && latestSample(temp) &&
-          { integrationId: latestSample(temp).id, contractRule: enterpriseRule(r) }),
+        ...(contractRule && latestSample(temp) && { integrationId: latestSample(temp).id, contractRule }),
         stage,
         to,
         decision,
@@ -468,7 +480,7 @@ function gateResultForm(g, i) {
     '保存结果',
     (v) => {
       const cards = g.cards.slice()
-      const sample = card.stage === 7 && linkName(temp)?.enterprise && currentSaleSample(temp)
+      const sample = card.stage === 7 && versionedReview(linkName(temp)) && currentSaleSample(temp)
       cards[i] = { ...card, ...(sample && { integrationId: sample.id }), result: { ...v, date: dayR() } }
       return { ...g, cards }
     },
@@ -543,7 +555,7 @@ if (typeof document !== 'undefined')
       const i = Number(b.dataset.index)
       const card = g.cards[i]
       const sample = currentSaleSample(temp)
-      if (!r?.enterprise || !sample || !needsTrialReview(temp, card)) return
+      if (!versionedReview(r) || !sample || !needsTrialReview(temp, card)) return
       return gateForm('复核新版实验',
         '<p class="rdNote">' + safe(sample.name + ' · ' + (sample.integration || sample.change)) + '</p>' +
         '<p>' + safe(card.hypothesis + ' · ' + card.threshold) + '</p>' +

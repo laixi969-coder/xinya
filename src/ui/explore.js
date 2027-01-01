@@ -153,7 +153,7 @@ function renderExplorer() {
     </div>
     <div class="mixLine"><span class="needState">${safe(check.label)}</span>
       <span class="needHint">${safe(gatePaused(gateSummary(temp).decision) ? '项目已暂停，请先复核阶段决策。' : hint)}</span>
-      ${mixButton('mode', '商业方案推演', 'business', 'linkbtn', `aria-pressed="${business}" ${businessBlocked(check) ? 'disabled' : ''}`)}
+      ${mixButton('mode', aidPath() ? '公益服务方案' : '商业方案推演', 'business', 'linkbtn', `aria-pressed="${business}" ${!aidPath() && businessBlocked(check) ? 'disabled' : ''}`)}
       ${mixButton('mode', sessionNonce ? '方法库 · AI 自由探索' : '方法库 · 自由组合', 'auto', 'linkbtn', `aria-pressed="${mode === 'auto'}" ${blocked ? 'disabled' : ''}`)}
     </div>
     ${!inResearch() && !additions && !temp.layers ? relationGuide(autoDemand(temp, linkName(temp))) : ''}

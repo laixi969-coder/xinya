@@ -125,7 +125,8 @@ function readPlan(z) {
     (b.signal != null && typeof b.signal !== 'string') ||
     (z.temp.experiment && (!Array.isArray(z.temp.experiment) || z.temp.experiment.length !== 7)) ||
     (z.temp.experimentUnit !== undefined &&
-      (!['site','device'].includes(z.temp.experimentUnit) || !z.temp.experiment?.[0] || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
+      (!['site','device','service'].includes(z.temp.experimentUnit) ||
+       !(z.temp.experimentUnit === 'service' ? z.temp.experiment?.some(Boolean) : z.temp.experiment?.[0]) || !experimentStats(z.temp.experiment, z.temp.experimentUnit).ok))
   )
     throw Error()
   return z
@@ -375,7 +376,7 @@ function model(b, c, ed = {}) {
   if (device && !b.custom && original && b.vals.every((v, i) => v === original[i + 2]))
     b = { ...b, vals: deviceBrief(b.q) }
   const solution = b.t === 'solution'
-  const study = (device || solution) && ed.review && linkName(ed)
+  const study = (device || solution || b.t === 'service') && ed.review && linkName(ed)
   if (study || ((device || solution) && ed.base)) {
     const vals = b.vals.slice()
     vals[0] = study?.user || ed.spec?.user || ed.base?.user || vals[0]
@@ -392,7 +393,9 @@ function model(b, c, ed = {}) {
     /交接|交付|验收|面交|匹配|撮合|成交|争议|纠纷/.test(ed.trial)
   const acceptance = solution ? ed.spec?.items.map(i => i.target).join('。') || ed.base?.acceptance ||
     (!ed.layers && /验收|联签|签收|达标|不超过|分钟内|至少|不低于|≤|≥/.test(ed.trial || '') ? ed.trial : '') : ''
-  const measure = criterion?.metric || (acceptance && acceptance.slice(0, 240)) || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
+  const serviceTarget = b.t === 'service' && (study?.kind === 'public' || publicService(b.q, ed.plan))
+    ? ed.spec?.items.map(i => i.target).join('。') || (/[0-9０-９]/.test(ed.trial || '') ? ed.trial : '') : ''
+  const measure = criterion?.metric || (serviceTarget && serviceTarget.split(/[，。；]/)[0].slice(0,240)) || (acceptance && acceptance.slice(0, 240)) || ed.base?.metric || (tradingTest || deviceTest ? ed.trial.slice(0, 240) : undefined)
   let d = design(b, c, measure),
     a = byid.get(c),
     n = d.n,
@@ -461,6 +464,8 @@ function model(b, c, ed = {}) {
     device,
     firstPair,
     deviceTarget,
+    publicService: study?.kind === 'public',
+    serviceTarget,
     acceptance,
     firstVisit: firstVisit(b),
     delivery,
